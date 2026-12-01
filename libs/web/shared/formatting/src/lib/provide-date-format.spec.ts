@@ -23,9 +23,8 @@ async function setUp(date: Date | null = null) {
   TestBed.configureTestingModule({ providers: [provideDateFormat()] });
   const fixture = TestBed.createComponent(PurchaseDate);
   fixture.componentInstance.model.set({ date });
-  const input = await TestbedHarnessEnvironment.loader(fixture).getHarness(
-    MatDatepickerInputHarness,
-  );
+  const input =
+    await TestbedHarnessEnvironment.loader(fixture).getHarness(MatDatepickerInputHarness);
   return { model: fixture.componentInstance.model, input };
 }
 
