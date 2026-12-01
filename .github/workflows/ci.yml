@@ -83,4 +83,38 @@ jobs:
         if: github.event_name == 'push'
         run: npm exec --no -- nx run-many -t lint test build
 
-  # The e2e job (15) goes here as a sibling of `quality`.
+  e2e:
+    name: E2E tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ env.NX_HEAD }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium for Playwright
+        run: npm exec --no -- playwright install --with-deps chromium
+      # Each run starts its own Postgres and MinIO in the runner's Docker and generates every secret,
+      # so this job needs none. Playwright runs 2 workers under CI (playwright.config.mts).
+      # No sharding yet: split this job into shards once e2e takes more than ~10 minutes.
+      - name: Run affected e2e projects
+        if: github.event_name == 'pull_request'
+        run: npm exec --no -- nx affected -t e2e-fullstack --base="$NX_BASE" --head="$NX_HEAD"
+      - name: Run all e2e projects
+        if: github.event_name == 'push'
+        run: npm exec --no -- nx run-many -t e2e-fullstack
+      - name: Upload the Playwright report, traces and stack logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-attempt-${{ github.run_attempt }}
+          path: dist/.playwright/
+          # `.playwright` is a dot-directory, which upload-artifact skips by default.
+          include-hidden-files: true
+          retention-days: 14

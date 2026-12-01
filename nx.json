@@ -12,7 +12,7 @@
       "!{projectRoot}/**/?(*.)+(spec|test).[jt]s?(x)?(.snap)",
       "!{projectRoot}/tsconfig.spec.json"
     ],
-    "sharedGlobals": ["{workspaceRoot}/.node-version"]
+    "sharedGlobals": ["{workspaceRoot}/.node-version", "{workspaceRoot}/.github/workflows/ci.yml"]
   },
   "plugins": [
     {
