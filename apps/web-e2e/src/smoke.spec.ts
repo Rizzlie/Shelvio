@@ -4,6 +4,6 @@ test('a signed-out visitor opening the app sees the sign-in screen', async ({ pa
   await page.goto('/');
 
   await expect(page).toHaveURL(/\/login(\?|$)/);
-  await expect(page.getByRole('heading', { name: 'Shelvio (deliberately broken)' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shelvio' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Zaloguj przez Google' })).toBeVisible();
 });
