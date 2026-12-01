@@ -1,0 +1,44 @@
+{
+  "name": "web-e2e",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "apps/web-e2e/src",
+  "tags": ["scope:e2e", "type:e2e"],
+  "implicitDependencies": ["web", "api"],
+  "targets": {
+    "e2e-fullstack": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "parallelism": false,
+      "dependsOn": [
+        "typecheck",
+        { "projects": ["api"], "target": "build-e2e" },
+        { "projects": ["web"], "target": "build" }
+      ],
+      "options": {
+        "command": "node apps/web-e2e/environment/run.mjs"
+      },
+      "configurations": {
+        "inspect": {
+          "command": "node apps/web-e2e/environment/run.mjs --inspect"
+        }
+      }
+    },
+    "e2e-report": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "continuous": true,
+      "options": {
+        "command": "playwright show-report dist/.playwright/apps/web-e2e/playwright-report --host=127.0.0.1"
+      }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default", "^production"],
+      "options": {
+        "command": "tsc --project apps/web-e2e/tsconfig.json"
+      }
+    }
+  }
+}

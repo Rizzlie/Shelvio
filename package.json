@@ -35,6 +35,7 @@
     "@nx/webpack": "24.0.6",
     "@nx/workspace": "24.0.6",
     "@oxc-project/runtime": "^0.115.0",
+    "@playwright/test": "1.63.0",
     "@schematics/angular": "22.2.8",
     "@swc/helpers": "~0.5.18",
     "@testcontainers/postgresql": "12.2.2",

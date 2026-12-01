@@ -11,4 +11,4 @@
 - [ ] Scenario: a deep link opened while signed out returns to that page after sign-in.
 - [ ] Scenario: `outsider` sees "Brak dostępu" and its button returns to the sign-in screen.
 - [ ] Scenario: an unknown route shows the 404 screen.
-- [ ] `e2e-fullstack:inspect` starts the same stack, prints the app URL and waits, so the developer can sign in as any synthetic account.
+- [x] `e2e-fullstack:inspect` starts the same stack, prints the app URL and waits, so the developer can sign in as any synthetic account. (Delivered with ticket 13.)

@@ -22,6 +22,13 @@ const scopeConstraints = [
     onlyDependOnLibsWithTags: ['scope:shared'],
     bannedExternalImports: ['@angular/*', '@nestjs/*'],
   },
+  {
+    // The Playwright project (`type:e2e`) drives the app through the browser only, so it imports
+    // no workspace library at all.
+    sourceTag: 'scope:e2e',
+    onlyDependOnLibsWithTags: [],
+    bannedExternalImports: ['@angular/*', '@nestjs/*'],
+  },
 ];
 
 /**
