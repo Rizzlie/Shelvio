@@ -8,6 +8,7 @@ import * as client from 'openid-client';
 import { AppModule } from '../src/app/app.module';
 import { configureApp } from '../src/app/configure-app';
 import { GOOGLE_OIDC } from '../src/app/identity/identity.wiring';
+import { e2eAccounts } from './accounts';
 import { assertE2eEnvironment } from './e2e-environment';
 import { writeReadyFile } from './ready-file';
 import { seed } from './seed';
@@ -42,7 +43,8 @@ async function fakeGoogle(config: Config, providerUrl: string): Promise<GoogleOi
 
 async function bootstrap(): Promise<void> {
   const { runId, providerUrl } = assertE2eEnvironment(process.env);
-  const config = parseConfig(process.env);
+  // The e2e allowlist is part of the seed's story (`accounts.ts`), so it is set here, not by the runner.
+  const config = parseConfig({ ...process.env, SIGNUP_ALLOWLIST: e2eAccounts.owner.email });
   await runMigrations(config.DATABASE_URL, BUNDLED_MIGRATIONS_FOLDER);
   await seed(config.DATABASE_URL);
   const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(config)] })
