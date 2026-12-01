@@ -84,6 +84,13 @@ const boundaries = (transform = (rules) => rules) => [
 
 const testFiles = ['**/*.{spec,test}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'];
 
+/**
+ * The boundary rule for test code. Exported for test-only folders that aren't named `*.spec.*`,
+ * such as the API's e2e-only bundle; a project applies it in its own config, since flat-config
+ * globs are relative to the config file that is in use.
+ */
+export const testBoundaries = boundaries(allowTesting);
+
 export default [
   ...nx.configs['flat/base'],
   ...nx.configs['flat/typescript'],

@@ -1,0 +1,67 @@
+/**
+ * The guard every e2e-only process (the seed, the fake Google, the e2e API) passes before it does
+ * anything: the fake sign-in exists only inside a stack the e2e runner created for one run.
+ */
+
+/** The runner names everything it creates after a random 12-byte run id, in hex. */
+const RUN_ID = /^[a-f0-9]{24}$/;
+
+/** What the e2e stack established for this run. */
+export interface E2eEnvironment {
+  runId: string;
+  /** The fake Google's origin on loopback. */
+  providerUrl: string;
+}
+
+export class E2eEnvironmentError extends Error {
+  override readonly name = 'E2eEnvironmentError';
+
+  constructor(reason: string) {
+    super(`Refusing to start outside an isolated e2e run: ${reason}`);
+  }
+}
+
+function parseUrl(value: string | undefined): URL | undefined {
+  return value && URL.canParse(value) ? new URL(value) : undefined;
+}
+
+/**
+ * Throws unless this process runs in test mode under a run id; returns the run id. Enough for the
+ * fake Google, which only ever listens on loopback and has no URL yet when it starts.
+ */
+export function assertE2eRun(env: Record<string, string | undefined>): string {
+  if (env['NODE_ENV'] !== 'test') throw new E2eEnvironmentError('NODE_ENV must be test');
+  const runId = env['SHELVIO_E2E_RUN_ID'] ?? '';
+  if (!RUN_ID.test(runId)) throw new E2eEnvironmentError('SHELVIO_E2E_RUN_ID is not a run id');
+  return runId;
+}
+
+/**
+ * Throws unless this process runs in test mode, against this run's own database on 127.0.0.1
+ * (`shelvio_e2e_<runId>`), with the fake provider on 127.0.0.1. Messages never contain the
+ * offending values, because the database URL carries a password.
+ */
+export function assertE2eEnvironment(env: Record<string, string | undefined>): E2eEnvironment {
+  const runId = assertE2eRun(env);
+
+  const database = parseUrl(env['DATABASE_URL']);
+  if (
+    !database ||
+    !['postgres:', 'postgresql:'].includes(database.protocol) ||
+    database.hostname !== '127.0.0.1' ||
+    database.pathname !== `/shelvio_e2e_${runId}`
+  ) {
+    throw new E2eEnvironmentError(
+      `DATABASE_URL must be this run's database, 127.0.0.1/shelvio_e2e_<run id>`,
+    );
+  }
+
+  const provider = parseUrl(env['SHELVIO_E2E_PROVIDER_URL']);
+  if (!provider || provider.protocol !== 'http:' || provider.hostname !== '127.0.0.1') {
+    throw new E2eEnvironmentError(
+      'SHELVIO_E2E_PROVIDER_URL must be the fake provider on 127.0.0.1',
+    );
+  }
+
+  return { runId, providerUrl: provider.origin };
+}

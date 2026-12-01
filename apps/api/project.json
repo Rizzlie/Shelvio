@@ -25,6 +25,19 @@
           "buildTarget": "api:build:production"
         }
       }
+    },
+    "build-e2e": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default", "^production"],
+      "outputs": ["{workspaceRoot}/dist/apps/api-e2e"],
+      "options": {
+        "cwd": "apps/api",
+        "command": "webpack-cli build --config webpack.e2e.config.js",
+        "env": {
+          "NODE_ENV": "test"
+        }
+      }
     }
   }
 }
