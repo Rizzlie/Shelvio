@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { FakeClock } from '@shelvio/api/clock/testing';
-import { sessions, users } from '@shelvio/api/db';
+import { jobRuns, sessions, users } from '@shelvio/api/db';
 import { useTestDatabase } from '@shelvio/api/db/testing';
-import { Forbidden, Unauthenticated } from '@shelvio/api/errors';
+import { Forbidden, NotFound, Unauthenticated } from '@shelvio/api/errors';
 import {
   type FakeOidcAccount,
   type FakeOidcProvider,
@@ -10,7 +10,7 @@ import {
 } from '@shelvio/api/testing/fake-oidc';
 import { eq, inArray } from 'drizzle-orm';
 import * as client from 'openid-client';
-import type { AccountHooks } from './account-hooks';
+import type { AccountHooks, Transaction } from './account-hooks';
 import type { Clock } from './clock';
 import type { GoogleOidc } from './google-oidc';
 import { Identity, type IdentityLogger } from './identity';
@@ -45,6 +45,14 @@ const hela = account('hela');
 const ida = account('ida');
 const jola = account('jola');
 const kasia = account('kasia');
+/** People whose accounts the operator deletes. */
+const lena = account('lena', { email: 'Lena@Example.TEST' });
+const mira = account('mira');
+const nina = account('nina');
+const ola = account('ola');
+const pola = account('pola');
+/** Invited rather than on the allowlist. */
+const rita = account('rita');
 
 const ALLOWLIST = [
   'ala@example.test',
@@ -59,6 +67,11 @@ const ALLOWLIST = [
   'ida@example.test',
   'jola@example.test',
   'kasia@example.test',
+  'lena@example.test',
+  'mira@example.test',
+  'nina@example.test',
+  'ola@example.test',
+  'pola@example.test',
 ];
 
 const MINUTE = 60_000;
@@ -81,6 +94,26 @@ class RecordingHooks implements AccountHooks {
   }
   async deleteAccountData(): Promise<void> {
     // nothing to delete
+  }
+}
+
+/** Account hooks with summary lines, whose data deletion does what the test says. */
+class DeletionHooks extends RecordingHooks {
+  readonly deletedUserIds: string[] = [];
+  constructor(
+    private readonly options: {
+      lines?: string[];
+      deleteAccountData?: (userId: string, tx: Transaction) => Promise<void>;
+    } = {},
+  ) {
+    super();
+  }
+  override async summariseAccount(): Promise<string[]> {
+    return this.options.lines ?? [];
+  }
+  override async deleteAccountData(userId: string, tx: Transaction): Promise<void> {
+    this.deletedUserIds.push(userId);
+    await this.options.deleteAccountData?.(userId, tx);
   }
 }
 
@@ -117,6 +150,12 @@ describe('signing in with Google', () => {
         ida,
         jola,
         kasia,
+        lena,
+        mira,
+        nina,
+        ola,
+        pola,
+        rita,
       ],
     });
     google = {
@@ -596,6 +635,152 @@ describe('signing in with Google', () => {
       await service.sweepExpiredSessions();
 
       expect(await service.sweepExpiredSessions()).toBe(0);
+    });
+  });
+  describe('deleting an account', () => {
+    const notFound = async (attempt: Promise<unknown>) => {
+      await expect(attempt).rejects.toBeInstanceOf(NotFound);
+      await expect(attempt).rejects.toMatchObject({ code: 'common.notFound' });
+    };
+
+    const storedUser = async (id: string) => {
+      const [row] = await database.db.select().from(users).where(eq(users.id, id));
+      return row;
+    };
+
+    const jobRunCount = (jobName: string) =>
+      database.db.$count(jobRuns, eq(jobRuns.jobName, jobName));
+
+    it('summarises the account by email, compared case-insensitively, with the hooks’ lines', async () => {
+      const lines = ['Kolekcja „Książki” (12 pozycji)', 'Kolekcja „Winyle” (3 pozycje, w koszu)'];
+      const service = identity({ hooks: new DeletionHooks({ lines }) });
+      const { user } = await signIn(lena, service);
+      await signIn(lena, service);
+
+      expect(await service.summariseAccount('LENA@example.test')).toEqual({
+        id: user.id,
+        name: lena.name,
+        email: 'lena@example.test',
+        sessionCount: 2,
+        lines,
+      });
+    });
+
+    it('turns the user into a tombstone with the same id and ends all their sessions', async () => {
+      const clock = new FakeClock();
+      const service = identity({ clock });
+      const laptop = await signIn(mira, service);
+      const phone = await signIn(mira, service);
+      const bystander = await signIn(nina, service);
+      clock.advance(DAY);
+
+      await service.deleteAccount('Mira@example.test');
+
+      expect(await storedUser(laptop.user.id)).toMatchObject({
+        id: laptop.user.id,
+        googleSub: null,
+        email: null,
+        name: null,
+        avatarUrl: null,
+        deletedAt: clock.now(),
+      });
+      expect(await database.db.$count(sessions, eq(sessions.userId, laptop.user.id))).toBe(0);
+      for (const { session } of [laptop, phone]) {
+        await expect(service.resolveSession(session.token)).rejects.toBeInstanceOf(Unauthenticated);
+      }
+      expect((await service.resolveSession(bystander.session.token)).actor).toEqual({
+        userId: bystander.user.id,
+      });
+      expect(await storedUser(bystander.user.id)).toMatchObject({ deletedAt: null });
+    });
+
+    it('lets the account hooks delete the user’s data inside the same transaction', async () => {
+      const jobName = 'account-hook-probe';
+      let visibleOutsideDuringHook: number | undefined;
+      const hooks = new DeletionHooks({
+        async deleteAccountData(_userId, tx) {
+          await tx.insert(jobRuns).values({ jobName, lastRunAt: new Date() });
+          visibleOutsideDuringHook = await jobRunCount(jobName);
+        },
+      });
+      const service = identity({ hooks });
+      const { user } = await signIn(ola, service);
+
+      await service.deleteAccount('ola@example.test');
+
+      expect(hooks.deletedUserIds).toEqual([user.id]);
+      // Uncommitted while the hook ran, then committed together with the tombstone.
+      expect(visibleOutsideDuringHook).toBe(0);
+      expect(await jobRunCount(jobName)).toBe(1);
+    });
+
+    it('rolls everything back when the account hooks fail', async () => {
+      const jobName = 'failed-account-hook';
+      const failure = new Error('collections could not be deleted');
+      const service = identity({
+        hooks: new DeletionHooks({
+          async deleteAccountData(_userId, tx) {
+            await tx.insert(jobRuns).values({ jobName, lastRunAt: new Date() });
+            throw failure;
+          },
+        }),
+      });
+      const { user, session } = await signIn(pola, service);
+      const before = await storedUser(user.id);
+
+      await expect(service.deleteAccount('pola@example.test')).rejects.toBe(failure);
+
+      expect(await storedUser(user.id)).toEqual(before);
+      expect((await service.resolveSession(session.token)).actor).toEqual({ userId: user.id });
+      expect(await jobRunCount(jobName)).toBe(0);
+    });
+
+    it('refuses an unknown email with NotFound', async () => {
+      const hooks = new DeletionHooks();
+      const service = identity({ hooks });
+
+      await notFound(service.summariseAccount('nobody@example.test'));
+      await notFound(service.deleteAccount('nobody@example.test'));
+      expect(hooks.deletedUserIds).toEqual([]);
+    });
+
+    it('refuses an already deleted email with NotFound, and keeps several tombstones', async () => {
+      const service = identity();
+      const { user } = await signIn(nina, service);
+      const earlier = await database.db
+        .insert(users)
+        .values({ deletedAt: new Date('2026-11-01T00:00:00Z') })
+        .returning();
+
+      await service.deleteAccount('nina@example.test');
+
+      await notFound(service.summariseAccount('nina@example.test'));
+      await notFound(service.deleteAccount('nina@example.test'));
+      for (const id of [earlier[0].id, user.id]) {
+        expect(await storedUser(id)).toMatchObject({ email: null, deletedAt: expect.any(Date) });
+      }
+    });
+
+    it('makes the next sign-in with the same Google account a first sign-in through the gate', async () => {
+      // Invited, not on the allowlist, so only the gate can let them back in.
+      const email = 'rita@example.test';
+      const first = await signIn(rita, identity({ hooks: new RecordingHooks([email]) }));
+      await identity().deleteAccount(email);
+
+      await expect(signIn(rita, identity({ allowlist: [] }))).rejects.toMatchObject({
+        code: 'auth.inviteOnly',
+      });
+
+      const hooks = new RecordingHooks([email]);
+      const again = await signIn(rita, identity({ allowlist: [], hooks }));
+
+      expect(hooks.invitationChecks).toEqual([email]);
+      expect(again.user.id).not.toBe(first.user.id);
+      expect(again.user).toMatchObject({ email, name: rita.name, avatarUrl: rita.picture });
+      expect(await storedUsers(email)).toEqual([
+        expect.objectContaining({ id: again.user.id, googleSub: rita.sub, deletedAt: null }),
+      ]);
+      expect(await storedUser(first.user.id)).toMatchObject({ googleSub: null, email: null });
     });
   });
 });

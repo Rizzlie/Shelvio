@@ -1,5 +1,5 @@
 import { type Database, sessions, signInAttempts, users } from '@shelvio/api/db';
-import { Forbidden, Unauthenticated } from '@shelvio/api/errors';
+import { Forbidden, NotFound, Unauthenticated } from '@shelvio/api/errors';
 import { and, eq, gt, isNull, lt, lte } from 'drizzle-orm';
 import * as client from 'openid-client';
 import type { AccountHooks } from './account-hooks';
@@ -33,6 +33,17 @@ export interface ResolvedSession {
    * token again with the new lifetime (for HTTP, re-issue the cookie). Absent otherwise.
    */
   readonly extendedUntil?: Date;
+}
+
+/** What the operator sees before deleting an account. */
+export interface AccountSummary {
+  readonly id: string;
+  readonly name: string | null;
+  readonly email: string;
+  /** Signed-in devices the deletion ends. */
+  readonly sessionCount: number;
+  /** What the account hooks report the deletion also removes (owned collections, …). */
+  readonly lines: readonly string[];
 }
 
 export interface SignedIn {
@@ -94,6 +105,22 @@ const googleProfile = (claims: client.IDToken) => ({
   avatarUrl: stringClaim(claims, 'picture'),
 });
 
+/** No live account has the email the operator gave: unknown, or already deleted. */
+const accountNotFound = () => new NotFound('common.notFound');
+
+/** A live account's row, by email compared lowercased. */
+const liveWithEmail = (email: string) =>
+  and(eq(users.email, email.toLowerCase()), isNull(users.deletedAt));
+
+/** What is left of a deleted account: same id, so references keep pointing at it; no profile. */
+const tombstone = (deletedAt: Date) => ({
+  googleSub: null,
+  email: null,
+  name: null,
+  avatarUrl: null,
+  deletedAt,
+});
+
 const toUser = (row: typeof users.$inferSelect): User => ({
   id: row.id,
   // Live users always have an email; only tombstones (never returned here) lack one.
@@ -104,7 +131,7 @@ const toUser = (row: typeof users.$inferSelect): User => ({
 
 /**
  * The Identity module's domain operations: signing in with Google behind the admission gate,
- * sessions, and the signed-in person's profile.
+ * sessions, the signed-in person's profile, and the operator's account deletion.
  * HTTP-agnostic; the REST adapter lives in `@shelvio/api/identity/feature`.
  */
 export class Identity {
@@ -224,6 +251,46 @@ export class Identity {
       .where(and(eq(users.id, actor.userId), isNull(users.deletedAt)));
     if (!row) throw unauthenticated();
     return toUser(row);
+  }
+
+  /**
+   * What deleting the live account with this email would remove, for the operator to confirm;
+   * `NotFound` for an unknown or already deleted email.
+   */
+  async summariseAccount(email: string): Promise<AccountSummary> {
+    const { db, accountHooks } = this.deps;
+    const [row] = await db.select().from(users).where(liveWithEmail(email));
+    if (!row) throw accountNotFound();
+    const user = toUser(row);
+    return {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      sessionCount: await db.$count(sessions, eq(sessions.userId, user.id)),
+      lines: await accountHooks.summariseAccount(user.id),
+    };
+  }
+
+  /**
+   * Deletes the live account with this email, in one transaction: the account hooks remove what
+   * the person owns, all their sessions end, and the user row becomes a tombstone (ADR-0003
+   * amendment). Their next sign-in is a first sign-in through the admission gate. A failing hook
+   * rolls everything back. `NotFound` for an unknown or already deleted email.
+   */
+  async deleteAccount(email: string): Promise<void> {
+    const { db, accountHooks, clock } = this.deps;
+    await db.transaction(async (tx) => {
+      // Locked so a concurrent sign-in can't refresh the profile between the check and the update.
+      const [user] = await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(liveWithEmail(email))
+        .for('update');
+      if (!user) throw accountNotFound();
+      await accountHooks.deleteAccountData(user.id, tx);
+      await tx.delete(sessions).where(eq(sessions.userId, user.id));
+      await tx.update(users).set(tombstone(clock.now())).where(eq(users.id, user.id));
+    });
   }
 
   private async createSession(user: User): Promise<SignedIn['session']> {
