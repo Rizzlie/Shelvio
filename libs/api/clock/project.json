@@ -1,0 +1,9 @@
+{
+  "name": "api-clock",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/api/clock/src",
+  "projectType": "library",
+  "tags": ["scope:api", "type:util"],
+  "// targets": "to see all targets run: nx show project api-clock --web",
+  "targets": {}
+}

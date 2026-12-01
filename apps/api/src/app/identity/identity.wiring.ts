@@ -1,9 +1,11 @@
 import type { Config } from '@shelvio/api/config';
 import { createDatabase } from '@shelvio/api/db';
-import { discoverGoogle, type GoogleOidc, systemClock } from '@shelvio/api/identity/domain';
+import type { Clock } from '@shelvio/api/clock';
+import { discoverGoogle, type GoogleOidc } from '@shelvio/api/identity/domain';
 import { IdentityModule } from '@shelvio/api/identity/feature';
 import type { Pool } from 'pg';
 import { APP_CONFIG } from '../app-config';
+import { CLOCK } from '../clock';
 import { DATABASE_POOL, DatabaseModule } from '../database/database.module';
 import { noAccountHooks } from './no-account-hooks';
 
@@ -21,16 +23,16 @@ export const googleOidcProvider = {
     }),
 };
 
-/** Identity, wired to the app's database, configuration and (for now) no-op account hooks. */
+/** Identity, wired to the app's database, clock, configuration and (for now) no-op account hooks. */
 export const identityModule = IdentityModule.forRootAsync({
   imports: [DatabaseModule],
-  inject: [APP_CONFIG, DATABASE_POOL, GOOGLE_OIDC],
-  useFactory: (config: Config, pool: Pool, google: GoogleOidc) => ({
+  inject: [APP_CONFIG, DATABASE_POOL, GOOGLE_OIDC, CLOCK],
+  useFactory: (config: Config, pool: Pool, google: GoogleOidc, clock: Clock) => ({
     db: createDatabase(pool),
     google,
     signupAllowlist: config.SIGNUP_ALLOWLIST,
     accountHooks: noAccountHooks,
-    clock: systemClock,
+    clock,
     appOrigin: config.APP_ORIGIN,
   }),
 });

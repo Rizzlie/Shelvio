@@ -5,6 +5,7 @@
 - `src/lib/schema/`: one file per table or group of tables, all re-exported from `schema/index.ts` (the file `drizzle-kit` reads).
 - `src/lib/columns.ts`: the column builders behind the conventions below.
 - `migrations/`: generated SQL plus drizzle-kit's `meta/` snapshots. Commit all of it, and never edit a migration that has reached `main`.
+- `src/lib/daily-jobs.ts`: the in-process runner for periodic jobs (see "Daily jobs").
 - `@shelvio/api/db/testing`: Testcontainers helpers for spec files only.
 
 ## Table conventions
@@ -44,6 +45,12 @@ CI runs `nx run api-db:check-migrations` and fails when the schema has changes t
 
 - **Expand → contract.** Each migration must work with the _previous_ app version as well, because the old release keeps serving while the new one starts and migrates. Add first (a nullable column, a new table, a backfill), switch the code over in that release, and ship destructive steps (drop, rename, `NOT NULL` on existing data, a narrower CHECK) in a later release, once no running code depends on the old shape. A rename is therefore add + copy + later drop.
 - **No down migrations; fix forward.** Nothing rolls a migration back. If one is wrong, write a new migration that corrects it.
+
+## Daily jobs
+
+Periodic jobs run inside the API process, with no queue (`pg-boss` is the upgrade path). A job is a `DailyJob`: a unique, stable `name` and an idempotent `run()`. The API registers every job in `apps/api/src/app/jobs/daily-jobs.ts`; add yours to that list.
+
+`startDailyJobs({ db, jobs, clock, logger })` runs the due jobs at startup and every 24 hours while the process lives. Each job has a "last run" row in `job_runs`. A job is claimed by moving that row to now in one statement that only succeeds when the last run started at least a day ago (less five minutes' slack for timer drift), so a job runs at most once a day across restarts and instances. A job that throws is logged and its claim released, so the next tick or the next process to start runs it again. The other jobs still run.
 
 ## Testing with a real Postgres
 

@@ -7,13 +7,21 @@ import type { CookieOptions, Request } from 'express';
  */
 export const SESSION_COOKIE = '__Host-session';
 
-/** Attributes of the session cookie, which lives as long as the session. */
-export const sessionCookieOptions = (expiresAt: Date, now: Date): CookieOptions => ({
+/**
+ * What the cookie is, apart from how long it lives. Clearing it must repeat these: a browser only
+ * accepts a `__Host-` cookie, even an expired one, with `Secure` and `Path=/`.
+ */
+export const clearedSessionCookieOptions: CookieOptions = {
   httpOnly: true,
   secure: true,
   // Sent on the top-level navigation back from Google and on the web app's own requests.
   sameSite: 'lax',
   path: '/',
+};
+
+/** Attributes of the session cookie, which lives as long as the session. */
+export const sessionCookieOptions = (expiresAt: Date, now: Date): CookieOptions => ({
+  ...clearedSessionCookieOptions,
   // Express writes whole seconds, rounding down; round up so the milliseconds since the session
   // started don't shave a second off `Max-Age`.
   maxAge: Math.ceil((expiresAt.getTime() - now.getTime()) / 1000) * 1000,

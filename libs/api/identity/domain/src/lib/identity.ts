@@ -1,6 +1,6 @@
 import { type Database, sessions, signInAttempts, users } from '@shelvio/api/db';
 import { Forbidden, Unauthenticated } from '@shelvio/api/errors';
-import { and, eq, gt, isNull, lt } from 'drizzle-orm';
+import { and, eq, gt, isNull, lt, lte } from 'drizzle-orm';
 import * as client from 'openid-client';
 import type { AccountHooks } from './account-hooks';
 import type { Actor } from './actor';
@@ -25,6 +25,16 @@ export interface IdentityDependencies {
   logger: IdentityLogger;
 }
 
+/** A live session: who it acts for, and whether this request moved its expiry. */
+export interface ResolvedSession {
+  readonly actor: Actor;
+  /**
+   * Set when resolving the session slid it forward to this new expiry: hand the person the same
+   * token again with the new lifetime (for HTTP, re-issue the cookie). Absent otherwise.
+   */
+  readonly extendedUntil?: Date;
+}
+
 export interface SignedIn {
   user: User;
   /** The validated path in the web app to go back to. */
@@ -36,8 +46,16 @@ export interface SignedIn {
 /** How long a started sign-in may take to come back from Google. */
 const SIGN_IN_ATTEMPT_TTL_MS = 10 * 60_000;
 
-/** How long a session lasts after sign-in. */
-const SESSION_TTL_MS = 30 * 24 * 60 * 60_000;
+const DAY_MS = 24 * 60 * 60_000;
+
+/** How long a session lasts after the person's last activity on that device. */
+const SESSION_TTL_MS = 30 * DAY_MS;
+
+/**
+ * How often an active session slides forward. Refreshing at most daily keeps ordinary requests
+ * read-only, at the cost of a session ending up to a day before "30 days after the last activity".
+ */
+const SESSION_REFRESH_INTERVAL_MS = DAY_MS;
 
 /** Fixed parts of every authorization request (spec "Identity module"). */
 const AUTHORIZATION_PARAMS = {
@@ -142,21 +160,60 @@ export class Identity {
     return { user, returnTo: attempt.returnTo, session: await this.createSession(user) };
   }
 
-  /** The person a session token belongs to, or `Unauthenticated` for an unknown or expired one. */
-  async resolveSession(token: string): Promise<Actor> {
-    const [session] = await this.deps.db
-      .select({ userId: sessions.userId })
+  /**
+   * The person a session token belongs to, or `Unauthenticated` for an unknown or expired token, or
+   * one whose account was deleted. Sliding: a session last refreshed more than a day ago is extended
+   * to 30 days from now (`extendedUntil`); otherwise nothing is written.
+   */
+  async resolveSession(token: string): Promise<ResolvedSession> {
+    const { db, clock } = this.deps;
+    const now = clock.now();
+    const [session] = await db
+      .select({
+        id: sessions.id,
+        userId: sessions.userId,
+        lastRefreshedAt: sessions.lastRefreshedAt,
+      })
       .from(sessions)
       .innerJoin(users, eq(users.id, sessions.userId))
       .where(
         and(
           eq(sessions.tokenHash, hashSessionToken(token)),
-          gt(sessions.expiresAt, this.deps.clock.now()),
+          gt(sessions.expiresAt, now),
           isNull(users.deletedAt),
         ),
       );
     if (!session) throw unauthenticated();
-    return { userId: session.userId };
+    const actor = { userId: session.userId };
+    if (now.getTime() - session.lastRefreshedAt.getTime() <= SESSION_REFRESH_INTERVAL_MS) {
+      return { actor };
+    }
+    const extendedUntil = new Date(now.getTime() + SESSION_TTL_MS);
+    await db
+      .update(sessions)
+      .set({ expiresAt: extendedUntil, lastRefreshedAt: now })
+      .where(eq(sessions.id, session.id));
+    return { actor, extendedUntil };
+  }
+
+  /**
+   * Ends the session this token belongs to, and no other: the person's other devices stay signed
+   * in. An unknown or already ended token is fine, so signing out twice does no harm.
+   */
+  async signOut(token: string): Promise<void> {
+    await this.deps.db.delete(sessions).where(eq(sessions.tokenHash, hashSessionToken(token)));
+  }
+
+  /**
+   * Deletes every expired session; returns how many. Idempotent, registered as a daily job.
+   * Expired sessions are already refused, so this only keeps the table small.
+   */
+  async sweepExpiredSessions(): Promise<number> {
+    const swept = await this.deps.db
+      .delete(sessions)
+      .where(lte(sessions.expiresAt, this.deps.clock.now()))
+      .returning({ id: sessions.id });
+    return swept.length;
   }
 
   /** The signed-in person's own profile. */
