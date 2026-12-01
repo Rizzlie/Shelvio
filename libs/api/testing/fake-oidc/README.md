@@ -2,7 +2,7 @@
 
 `@shelvio/api/testing/fake-oidc` (`scope:api`, `type:testing`): a fake of Google's OIDC HTTP surface on a random loopback port, so the Identity integration tests and the e2e stack run the real `openid-client` code flow without Google.
 
-It is **test-only**. The module-boundary rule in the root `eslint.config.mjs` lets only `*.spec.*` / `*.test.*` files import a `type:testing` library, so it never reaches a production bundle.
+It is **test-only**. The module-boundary rule in the root `eslint.config.mjs` lets only test code import a `type:testing` library: `*.spec.*` / `*.test.*` files, and test-only folders that apply its exported `testBoundaries` (the API's e2e-only bundle, `apps/api/e2e`). So it never reaches a production bundle.
 
 ## Use
 

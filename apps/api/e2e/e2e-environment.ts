@@ -3,7 +3,10 @@
  * anything: the fake sign-in exists only inside a stack the e2e runner created for one run.
  */
 
-/** The runner names everything it creates after a random 12-byte run id, in hex. */
+/**
+ * The runner names everything it creates after a random 12-byte run id, in hex. Keep this and the
+ * database name below in step with `apps/web-e2e/environment/safety.mjs`, which creates them.
+ */
 const RUN_ID = /^[a-f0-9]{24}$/;
 
 /** What the e2e stack established for this run. */
