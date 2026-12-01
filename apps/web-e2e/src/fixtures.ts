@@ -36,10 +36,15 @@ export const test = base.extend<{ actors: Actors }>({
       deviceScaleFactor,
       isMobile,
       hasTouch,
+      locale,
+      timezoneId,
+      colorScheme,
     },
     use,
   ) => {
     // The project's device and `use` settings, so every actor gets the same browser as `page`.
+    // `browser.newContext` applies none of them by itself: a `use` option the config starts
+    // setting must be added here too.
     const options: BrowserContextOptions = {
       ...contextOptions,
       baseURL,
@@ -47,6 +52,9 @@ export const test = base.extend<{ actors: Actors }>({
       userAgent,
       deviceScaleFactor,
       isMobile,
+      locale,
+      timezoneId,
+      colorScheme,
       hasTouch,
     };
     const contexts: BrowserContext[] = [];
