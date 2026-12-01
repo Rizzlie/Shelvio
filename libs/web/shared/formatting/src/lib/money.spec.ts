@@ -30,7 +30,10 @@ describe('parseAmount', () => {
     expect(parseAmount(text)).toBe(minor);
   });
 
-  it.each(['14,234', '-1', '1,2,3', '14,', ',50', '1 420', 'abc', ''])('rejects %j', (text) => {
-    expect(parseAmount(text)).toBeNull();
-  });
+  it.each(['14,234', '-1', '1,2,3', '14,', ',50', '1 420', 'abc', ''])(
+    'rejects %j',
+    (text) => {
+      expect(parseAmount(text)).toBeNull();
+    },
+  );
 });
