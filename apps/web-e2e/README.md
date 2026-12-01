@@ -33,3 +33,5 @@ Prints the address and waits. Sign in as `owner` (allowlisted), `contributor`, `
 ## Writing tests
 
 Specs live in `src/` and run on `chromium-desktop` and `chromium-mobile` (Pixel 7). A test creates its own data as the signed-in actor and never changes seeded data.
+
+Import `test` and `expect` from `src/fixtures.ts`. Its `actors.login(account)` signs a synthetic account in through the real browser flow ("Zaloguj przez Google", then the account on the fake Google page) in a fresh browser context, and returns that actor's page; `{ openingAt }` opens a deep link first. Several actors in one test each get their own context.

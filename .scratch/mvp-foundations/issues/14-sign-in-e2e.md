@@ -4,11 +4,11 @@
 
 **Blocked by:** 13 (E2E environment).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Playwright fixture `actors.login(account)` gives each actor a fresh browser context and signs in by clicking "Zaloguj przez Google" and choosing the account on the fake provider's page.
-- [ ] Scenario: `owner` signs in and sees their name.
-- [ ] Scenario: a deep link opened while signed out returns to that page after sign-in.
-- [ ] Scenario: `outsider` sees "Brak dostępu" and its button returns to the sign-in screen.
-- [ ] Scenario: an unknown route shows the 404 screen.
+- [x] Playwright fixture `actors.login(account)` gives each actor a fresh browser context and signs in by clicking "Zaloguj przez Google" and choosing the account on the fake provider's page.
+- [x] Scenario: `owner` signs in and sees their name.
+- [x] Scenario: a deep link opened while signed out returns to that page after sign-in.
+- [x] Scenario: `outsider` sees "Brak dostępu" and its button returns to the sign-in screen.
+- [x] Scenario: an unknown route shows the 404 screen.
 - [x] `e2e-fullstack:inspect` starts the same stack, prints the app URL and waits, so the developer can sign in as any synthetic account. (Delivered with ticket 13.)
