@@ -85,8 +85,9 @@ export async function confirmAndDeleteAccount(
 
 /**
  * The `delete-account` command: validates the arguments and configuration, boots the API's
- * application context without HTTP (so the account hooks are the ones the API runs with), and
- * runs {@link confirmAndDeleteAccount}. Never applies migrations: it expects a migrated database.
+ * application context without HTTP or daily jobs (so the account hooks are the ones the API runs
+ * with), and runs {@link confirmAndDeleteAccount}. Never applies migrations: it expects a migrated
+ * database.
  */
 export async function deleteAccountCommand(
   argv: readonly string[],
@@ -106,9 +107,12 @@ export async function deleteAccountCommand(
     console.print(error.message);
     return 'misconfigured';
   }
-  const app = await NestFactory.createApplicationContext(AppModule.register(config), {
-    logger: ['error', 'warn'],
-  });
+  const app = await NestFactory.createApplicationContext(
+    AppModule.register(config, { dailyJobs: false }),
+    {
+      logger: ['error', 'warn'],
+    },
+  );
   try {
     return await confirmAndDeleteAccount(email, app.get(Identity), console);
   } finally {
