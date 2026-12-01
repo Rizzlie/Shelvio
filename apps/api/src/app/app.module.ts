@@ -15,13 +15,23 @@ import { googleOidcProvider, identityModule } from './identity/identity.wiring';
 import { DailyJobsRunner, dailyJobsProvider } from './jobs/daily-jobs';
 import { loggerOptions } from './logging/logger-options';
 
+export interface AppModuleOptions {
+  /** Receives the logs instead of stdout, so tests can capture them. */
+  logDestination?: Writable;
+  /**
+   * Whether the daily jobs run while the app lives (default). Operator commands turn them off: a
+   * one-off command shouldn't run the sweeps.
+   */
+  dailyJobs?: boolean;
+}
+
 @Module({})
 export class AppModule {
-  /**
-   * The API's composition root, built from the configuration validated at startup.
-   * `logDestination` lets tests capture the logs; by default they go to stdout.
-   */
-  static register(config: Config, logDestination?: Writable): DynamicModule {
+  /** The API's composition root, built from the configuration validated at startup. */
+  static register(
+    config: Config,
+    { logDestination, dailyJobs = true }: AppModuleOptions = {},
+  ): DynamicModule {
     return {
       module: AppModule,
       global: true,
@@ -34,8 +44,7 @@ export class AppModule {
         { provide: APP_CONFIG, useValue: config },
         clockProvider,
         googleOidcProvider,
-        dailyJobsProvider,
-        DailyJobsRunner,
+        ...(dailyJobs ? [dailyJobsProvider, DailyJobsRunner] : []),
         { provide: APP_FILTER, useClass: ProblemDetailsFilter },
         { provide: APP_GUARD, useClass: OriginGuard },
         { provide: APP_PIPE, useClass: ContractValidationPipe },

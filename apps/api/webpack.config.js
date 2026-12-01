@@ -14,6 +14,10 @@ module.exports = {
       target: 'node',
       compiler: 'tsc',
       main: './src/main.ts',
+      // Operator commands, bundled next to `main.js` so they run wherever the API is deployed.
+      additionalEntryPoints: [
+        { entryName: 'delete-account', entryPath: './src/operator/delete-account.ts' },
+      ],
       tsConfig: './tsconfig.app.json',
       assets: [
         './src/assets',
