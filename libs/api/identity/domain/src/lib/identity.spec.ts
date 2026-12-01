@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { FakeClock } from '@shelvio/api/clock/testing';
 import { sessions, users } from '@shelvio/api/db';
 import { useTestDatabase } from '@shelvio/api/db/testing';
 import { Forbidden, Unauthenticated } from '@shelvio/api/errors';
@@ -7,7 +8,7 @@ import {
   type FakeOidcProvider,
   startFakeOidcProvider,
 } from '@shelvio/api/testing/fake-oidc';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import * as client from 'openid-client';
 import type { AccountHooks } from './account-hooks';
 import type { Clock } from './clock';
@@ -59,17 +60,6 @@ const ALLOWLIST = [
   'jola@example.test',
   'kasia@example.test',
 ];
-
-/** Time stands still unless a test moves it. */
-class FakeClock implements Clock {
-  private current = Date.parse('2026-11-20T12:00:00Z');
-  now(): Date {
-    return new Date(this.current);
-  }
-  advance(ms: number): void {
-    this.current += ms;
-  }
-}
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -174,6 +164,16 @@ describe('signing in with Google', () => {
 
   const storedUsers = (email: string) =>
     database.db.select().from(users).where(eq(users.email, email));
+
+  /** What the `sessions` table keeps instead of a token. */
+  const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
+
+  /** The sessions the table holds for these tokens. */
+  const storedSessions = (...tokens: string[]) =>
+    database.db
+      .select()
+      .from(sessions)
+      .where(inArray(sessions.tokenHash, tokens.map(tokenHash)));
 
   describe('beginSignIn', () => {
     it('asks Google for the profile and email with PKCE S256, a state, a nonce and the account picker', async () => {
@@ -299,7 +299,8 @@ describe('signing in with Google', () => {
         avatarUrl: changes.picture,
       };
       expect(user).toEqual(refreshed);
-      expect(await service.getMe(await service.resolveSession(session.token))).toEqual(refreshed);
+      const { actor } = await service.resolveSession(session.token);
+      expect(await service.getMe(actor)).toEqual(refreshed);
     });
 
     it('signs in someone no longer on the allowlist, without asking about Invitations', async () => {
@@ -428,7 +429,7 @@ describe('signing in with Google', () => {
       const service = identity();
       const { user, session } = await signIn(fela, service);
 
-      const actor = await service.resolveSession(session.token);
+      const { actor } = await service.resolveSession(session.token);
 
       expect(actor).toEqual({ userId: user.id });
       expect(await service.getMe(actor)).toEqual({
@@ -439,17 +440,64 @@ describe('signing in with Google', () => {
       });
     });
 
-    it('last 30 days from sign-in', async () => {
+    it('last 30 days from sign-in when not used', async () => {
       const clock = new FakeClock();
       const service = identity({ clock });
       const signedInAt = clock.now().getTime();
+      const used = await signIn(fela, service);
+      const unused = await signIn(fela, service);
+
+      expect(unused.session.expiresAt).toEqual(new Date(signedInAt + 30 * DAY));
+      clock.advance(30 * DAY - 1);
+      expect(await service.resolveSession(used.session.token)).toMatchObject({
+        actor: { userId: used.user.id },
+      });
+      clock.advance(1);
+      await unauthenticated(service.resolveSession(unused.session.token));
+    });
+
+    it('slide forward to 30 days from now when last refreshed more than a day ago', async () => {
+      const clock = new FakeClock();
+      const service = identity({ clock });
       const { user, session } = await signIn(fela, service);
 
-      expect(session.expiresAt).toEqual(new Date(signedInAt + 30 * DAY));
+      clock.advance(DAY + 1);
+      const resolved = await service.resolveSession(session.token);
+
+      const extendedUntil = new Date(clock.now().getTime() + 30 * DAY);
+      expect(resolved).toEqual({ actor: { userId: user.id }, extendedUntil });
       clock.advance(30 * DAY - 1);
-      expect(await service.resolveSession(session.token)).toEqual({ userId: user.id });
-      clock.advance(1);
+      expect((await service.resolveSession(session.token)).actor).toEqual({ userId: user.id });
+    });
+
+    it('expire 30 days after their last refresh', async () => {
+      const clock = new FakeClock();
+      const service = identity({ clock });
+      const { session } = await signIn(fela, service);
+      clock.advance(DAY + 1);
+      await service.resolveSession(session.token);
+
+      clock.advance(30 * DAY);
+
       await unauthenticated(service.resolveSession(session.token));
+    });
+
+    it('are refreshed at most once a day, and otherwise not written to', async () => {
+      const clock = new FakeClock();
+      const service = identity({ clock });
+      const { session } = await signIn(fela, service);
+      const [signedIn] = await storedSessions(session.token);
+
+      clock.advance(DAY);
+      expect(await service.resolveSession(session.token)).not.toHaveProperty('extendedUntil');
+      expect(await storedSessions(session.token)).toEqual([signedIn]);
+
+      clock.advance(1);
+      expect(await service.resolveSession(session.token)).toHaveProperty('extendedUntil');
+      clock.advance(DAY);
+      expect(await service.resolveSession(session.token)).not.toHaveProperty('extendedUntil');
+      clock.advance(1);
+      expect(await service.resolveSession(session.token)).toHaveProperty('extendedUntil');
     });
 
     it('refuse a token no sign-in issued', async () => {
@@ -457,16 +505,28 @@ describe('signing in with Google', () => {
       await unauthenticated(identity().resolveSession(''));
     });
 
+    it('refuse a deleted account, even before the session expires', async () => {
+      const service = identity();
+      const { user, session } = await signIn(fela, service);
+      // The tombstone `deleteAccount` leaves behind (spec "Account deletion").
+      await database.db
+        .update(users)
+        .set({ googleSub: null, email: null, name: null, avatarUrl: null, deletedAt: new Date() })
+        .where(eq(users.id, user.id));
+
+      await unauthenticated(service.resolveSession(session.token));
+    });
+
     it('are many per person, one per sign-in, each with its own token', async () => {
       const service = identity();
-      const laptop = await signIn(fela, service);
-      const phone = await signIn(fela, service);
+      const laptop = await signIn(bea, service);
+      const phone = await signIn(bea, service);
 
       expect(phone.session.token).not.toBe(laptop.session.token);
-      expect(await service.resolveSession(laptop.session.token)).toEqual({
+      expect((await service.resolveSession(laptop.session.token)).actor).toEqual({
         userId: laptop.user.id,
       });
-      expect(await service.resolveSession(phone.session.token)).toEqual({
+      expect((await service.resolveSession(phone.session.token)).actor).toEqual({
         userId: laptop.user.id,
       });
     });
@@ -478,9 +538,64 @@ describe('signing in with Google', () => {
 
       expect(stored.length).toBeGreaterThan(0);
       for (const row of stored) expect(Object.values(row)).not.toContain(session.token);
-      expect(stored.map((row) => row.tokenHash)).toContain(
-        createHash('sha256').update(session.token).digest('hex'),
+      expect(stored.map((row) => row.tokenHash)).toContain(tokenHash(session.token));
+    });
+  });
+
+  describe('signOut', () => {
+    it('ends only the session it is given: the person stays signed in on other devices', async () => {
+      const service = identity();
+      const laptop = await signIn(cela, service);
+      const phone = await signIn(cela, service);
+
+      await service.signOut(laptop.session.token);
+
+      await expect(service.resolveSession(laptop.session.token)).rejects.toBeInstanceOf(
+        Unauthenticated,
       );
+      expect((await service.resolveSession(phone.session.token)).actor).toEqual({
+        userId: phone.user.id,
+      });
+    });
+
+    it('accepts a token that is already signed out, or was never issued', async () => {
+      const service = identity();
+      const { session } = await signIn(cela, service);
+      await service.signOut(session.token);
+
+      await expect(service.signOut(session.token)).resolves.toBeUndefined();
+      await expect(service.signOut('never-issued')).resolves.toBeUndefined();
+    });
+  });
+
+  describe('sweepExpiredSessions', () => {
+    it('deletes expired sessions and keeps live ones', async () => {
+      const clock = new FakeClock();
+      const service = identity({ clock });
+      const expired = await signIn(dora, service);
+      clock.advance(DAY);
+      const live = await signIn(dora, service);
+      clock.advance(29 * DAY);
+
+      const swept = await service.sweepExpiredSessions();
+
+      expect(swept).toBeGreaterThanOrEqual(1);
+      expect(await storedSessions(expired.session.token, live.session.token)).toEqual([
+        expect.objectContaining({ tokenHash: tokenHash(live.session.token) }),
+      ]);
+      expect((await service.resolveSession(live.session.token)).actor).toEqual({
+        userId: live.user.id,
+      });
+    });
+
+    it('is idempotent: a second run finds nothing more to delete', async () => {
+      const clock = new FakeClock();
+      const service = identity({ clock });
+      await signIn(dora, service);
+      clock.advance(60 * DAY);
+      await service.sweepExpiredSessions();
+
+      expect(await service.sweepExpiredSessions()).toBe(0);
     });
   });
 });

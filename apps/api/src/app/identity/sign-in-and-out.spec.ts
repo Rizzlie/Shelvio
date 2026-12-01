@@ -1,3 +1,4 @@
+import { FakeClock } from '@shelvio/api/clock/testing';
 import { useTestDatabase } from '@shelvio/api/db/testing';
 import {
   type FakeOidcAccount,
@@ -7,6 +8,7 @@ import {
 import type { GoogleOidc } from '@shelvio/api/identity/domain';
 import * as client from 'openid-client';
 import { LogCapture, TestApp, startTestApp, testConfig } from '../../testing/test-app';
+import { CLOCK } from '../clock';
 import { GOOGLE_OIDC } from './identity.wiring';
 
 const APP_ORIGIN = 'https://app.shelvio.test';
@@ -14,6 +16,7 @@ const GOOGLE_CLIENT_ID = 'shelvio-http-test.apps.googleusercontent.com';
 const GOOGLE_CLIENT_SECRET = 'shelvio-http-test-secret';
 const GOOGLE_REDIRECT_URI = 'https://app.shelvio.test/api/auth/google/callback';
 const THIRTY_DAYS_S = 30 * 24 * 60 * 60;
+const DAY_MS = 24 * 60 * 60_000;
 
 const owner: FakeOidcAccount = {
   sub: '100000000000000000001',
@@ -60,11 +63,12 @@ function parseSetCookie(header: string) {
   };
 }
 
-describe('signing in over HTTP', () => {
+describe('signing in and out over HTTP', () => {
   const database = useTestDatabase();
   let provider: FakeOidcProvider;
   let api: TestApp;
   let logs: LogCapture;
+  const clock = new FakeClock();
 
   beforeAll(async () => {
     provider = await startFakeOidcProvider({
@@ -96,7 +100,13 @@ describe('signing in over HTTP', () => {
         SIGNUP_ALLOWLIST: `${owner.email},${contributor.email}`,
         LOG_LEVEL: 'warn',
       }),
-      { providers: [{ provide: GOOGLE_OIDC, useValue: fakeGoogle }], logStream: logs },
+      {
+        providers: [
+          { provide: GOOGLE_OIDC, useValue: fakeGoogle },
+          { provide: CLOCK, useValue: clock },
+        ],
+        logStream: logs,
+      },
     );
   });
 
@@ -253,6 +263,93 @@ describe('signing in over HTTP', () => {
         code: 'auth.unauthenticated',
         params: {},
       });
+    });
+  });
+
+  describe('staying signed in', () => {
+    it('re-issues the cookie with 30 more days on the first request a day after the last refresh', async () => {
+      const [signedIn] = sessionCookies(await signInAs(owner));
+      const cookie = `__Host-session=${signedIn.value}`;
+
+      clock.advance(DAY_MS);
+      const sameDay = await getMe(cookie);
+      clock.advance(1);
+      const nextDay = await getMe(cookie);
+      const rightAfter = await getMe(cookie);
+
+      expect(sameDay.status).toBe(200);
+      expect(sessionCookies(sameDay)).toEqual([]);
+      expect(nextDay.status).toBe(200);
+      expect(sessionCookies(nextDay)).toEqual([
+        {
+          name: '__Host-session',
+          value: signedIn.value,
+          attributes: {
+            'max-age': String(THIRTY_DAYS_S),
+            path: '/',
+            expires: expect.any(String),
+            httponly: true,
+            secure: true,
+            samesite: 'Lax',
+          },
+        },
+      ]);
+      expect(sessionCookies(rightAfter)).toEqual([]);
+    });
+  });
+
+  describe('POST /api/auth/sign-out', () => {
+    const signOut = (headers: Record<string, string>) =>
+      fetch(`${api.baseUrl}/api/auth/sign-out`, { method: 'POST', headers });
+
+    it('ends this device’s session, clears the cookie and leaves other devices signed in', async () => {
+      const [laptop] = sessionCookies(await signInAs(owner));
+      const [phone] = sessionCookies(await signInAs(owner));
+
+      const response = await signOut({
+        origin: APP_ORIGIN,
+        cookie: `__Host-session=${laptop.value}`,
+      });
+
+      expect(response.status).toBe(204);
+      expect(sessionCookies(response)).toEqual([
+        {
+          name: '__Host-session',
+          value: '',
+          attributes: {
+            path: '/',
+            expires: 'Thu, 01 Jan 1970 00:00:00 GMT',
+            httponly: true,
+            secure: true,
+            samesite: 'Lax',
+          },
+        },
+      ]);
+      expect((await getMe(`__Host-session=${laptop.value}`)).status).toBe(401);
+      expect((await getMe(`__Host-session=${phone.value}`)).status).toBe(200);
+    });
+
+    it('clears the cookie even when nobody is signed in', async () => {
+      const response = await signOut({ origin: APP_ORIGIN });
+
+      expect(response.status).toBe(204);
+      expect(sessionCookies(response)).toEqual([
+        expect.objectContaining({ value: '', attributes: expect.objectContaining({ path: '/' }) }),
+      ]);
+    });
+
+    it.each([
+      ['without an Origin', {}],
+      ['from another origin', { origin: 'https://evil.example' }],
+    ])('is refused %s, and the session stays', async (_, origin) => {
+      const [cookie] = sessionCookies(await signInAs(owner));
+
+      const response = await signOut({ ...origin, cookie: `__Host-session=${cookie.value}` });
+
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({ code: 'request.foreignOrigin' });
+      expect(sessionCookies(response)).toEqual([]);
+      expect((await getMe(`__Host-session=${cookie.value}`)).status).toBe(200);
     });
   });
 });

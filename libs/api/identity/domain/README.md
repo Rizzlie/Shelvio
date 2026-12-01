@@ -14,11 +14,13 @@ Identity owns the `users`, `sessions` and `sign_in_attempts` tables in `@shelvio
   - a known Google account (`sub`) signs in without the admission gate, even off the allowlist, and its name, avatar and lowercased email are refreshed from the ID token. If another account already holds the new email, the old one is kept, the sign-in goes on and `logger.warn` reports it (user id only, never tokens);
   - someone new passes the admission gate (email on `signupAllowlist`, compared lowercased, or `accountHooks.isInvited(email)`), or gets `Forbidden('auth.inviteOnly')` and no account;
   - `accountHooks.afterSignIn(user)` runs on every successful sign-in, with the refreshed profile;
-  - a new session starts, valid for 30 days. Its raw token is returned this once; the `sessions` table keeps only its SHA-256 hash.
+  - a new session starts, valid for 30 days. Its raw token is returned this once; the `sessions` table keeps only its SHA-256 hash. A person has one session per device they signed in on.
 
   A callback that doesn't prove a fresh Google sign-in (unknown, used or expired state, PKCE or nonce mismatch, an error from Google) is `Unauthenticated('auth.unauthenticated')`: start again.
 
-- `resolveSession(token)` → the `Actor` (`{ userId }`) every operation acting for a person receives, or `Unauthenticated('auth.unauthenticated')` for an unknown or expired token.
+- `resolveSession(token)` → `{ actor, extendedUntil? }`: the `Actor` (`{ userId }`) every operation acting for a person receives, or `Unauthenticated('auth.unauthenticated')` for an unknown or expired token or a deleted account (`deleted_at` set). Sessions slide: when the session was last refreshed more than a day ago, its expiry moves to 30 days from now and `extendedUntil` tells the adapter to hand the token out again with the new lifetime. Otherwise nothing is written.
+- `signOut(token)` ends that session only; the person's other devices stay signed in. An unknown token is not an error.
+- `sweepExpiredSessions()` deletes expired sessions and returns how many. The API runs it as a daily job.
 - `getMe(actor)` → the signed-in person's `User` (id, email, name, avatar URL).
 
 ## Seams
