@@ -24,7 +24,12 @@ main {
 
 h1 {
   margin: 0;
+  font: var(--mat-sys-headline-small);
   color: var(--mat-sys-on-surface);
+}
+
+.wordmark {
+  font: var(--mat-sys-headline-large);
 }
 
 p {

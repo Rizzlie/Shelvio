@@ -12,7 +12,7 @@ import { googleSignInHref } from '@shelvio/web/identity/data-access';
   selector: 'app-sign-in-page',
   template: `
     <main>
-      <h1>{{ 'identity.signIn.wordmark' | transloco }}</h1>
+      <h1 class="wordmark">{{ 'identity.signIn.wordmark' | transloco }}</h1>
       <p>{{ 'identity.signIn.tagline' | transloco }}</p>
       <a mat-flat-button [href]="googleSignInHref()">{{ 'identity.signIn.google' | transloco }}</a>
     </main>

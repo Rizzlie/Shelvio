@@ -18,6 +18,7 @@ import { CurrentUserStore } from '@shelvio/web/identity/data-access';
       margin: 0;
       font: var(--mat-sys-headline-small);
       color: var(--mat-sys-on-surface);
+      overflow-wrap: anywhere;
     }
   `,
 })
