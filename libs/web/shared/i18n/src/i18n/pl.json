@@ -21,6 +21,7 @@
       },
       "unknown": "Coś poszło nie tak. Spróbuj ponownie za chwilę."
     },
+    "signOut": "Wyloguj",
     "theme": {
       "label": "Motyw",
       "light": "Jasny",
