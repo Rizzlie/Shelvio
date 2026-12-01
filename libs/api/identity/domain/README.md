@@ -1,6 +1,6 @@
 # api-identity-domain
 
-`@shelvio/api/identity/domain` (`scope:api`, `type:domain`): the Identity module's domain operations (ADR-0001). Signing in with Google behind the admission gate, as plain TypeScript with Drizzle persistence inside and no Nest imports, so the REST adapter (`@shelvio/api/identity/feature`) and the later MCP server call the same code.
+`@shelvio/api/identity/domain` (`scope:api`, `type:domain`): the Identity module's domain operations (ADR-0001). Signing in with Google behind the admission gate, sessions and the operator's account deletion, as plain TypeScript with Drizzle persistence inside and no Nest imports, so the REST adapter (`@shelvio/api/identity/feature`) and the later MCP server call the same code.
 
 Identity owns the `users`, `sessions` and `sign_in_attempts` tables in `@shelvio/api/db`; no other module touches them.
 
@@ -22,6 +22,10 @@ Identity owns the `users`, `sessions` and `sign_in_attempts` tables in `@shelvio
 - `signOut(token)` ends that session only; the person's other devices stay signed in. An unknown token is not an error.
 - `sweepExpiredSessions()` deletes expired sessions and returns how many. The API runs it as a daily job.
 - `getMe(actor)` → the signed-in person's `User` (id, email, name, avatar URL).
+- `summariseAccount(email)` → `{ id, name, email, sessionCount, lines }` for the operator to confirm a deletion; `lines` come from `accountHooks.summariseAccount(userId)`.
+- `deleteAccount(email)`, in one transaction: `accountHooks.deleteAccountData(userId, tx)`, then all the user's sessions are hard-deleted and the user row becomes a tombstone (same id; `google_sub`, `email`, `name`, `avatar_url` NULL; `deleted_at` set), per the ADR-0003 amendment. A throwing hook rolls everything back. The same Google account then matches nothing, so its next sign-in is a first sign-in through the admission gate.
+
+  Both compare the email lowercased and refuse an unknown or already deleted one with `NotFound('common.notFound')`. The operator runs them through the API's `delete-account` target.
 
 ## Seams
 
