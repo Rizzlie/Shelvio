@@ -1,4 +1,4 @@
-import { sessions, users } from '@shelvio/api/db';
+import { jobRuns, sessions, users } from '@shelvio/api/db';
 import { useTestDatabase } from '@shelvio/api/db/testing';
 import { eq } from 'drizzle-orm';
 import {
@@ -102,6 +102,12 @@ describe('the delete-account command', () => {
     expect(operator.printed.at(-1)).toBe('Aborted; nothing was deleted.');
     expect(await storedUser(user.id)).toMatchObject({ email: user.email, deletedAt: null });
     expect(await sessionCount(user.id)).toBe(2);
+  });
+
+  it('boots without starting the daily jobs', async () => {
+    await deleteAccountCommand(['--email=nobody@example.test'], env(), new ScriptedOperator());
+
+    expect(await database.db.select().from(jobRuns)).toEqual([]);
   });
 
   it('reports an unknown or already deleted email without asking', async () => {

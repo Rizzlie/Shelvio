@@ -61,7 +61,7 @@ export async function startTestApp(
   { logStream, controllers = [], providers = [] }: TestAppOptions = {},
 ): Promise<TestApp> {
   const builder = Test.createTestingModule({
-    imports: [AppModule.register(config, logStream)],
+    imports: [AppModule.register(config, { logDestination: logStream })],
     controllers,
   });
   for (const { provide, useValue } of providers)
