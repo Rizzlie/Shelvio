@@ -10,6 +10,7 @@
 - [ ] Sidebar bottom area: the theme switch (Jasny / Ciemny / Systemowy), then avatar, name and email with a sign-out icon (replacing the temporary control from ticket 16).
 - [ ] Empty slots for the navigation entries ("Wszystko", "Lista życzeń", "Moje kolekcje", "Udostępnione mi"), the top-bar search and "Dodaj" button, and the mobile FAB, documented for `mvp-browse`, `mvp-catalog` and `mvp-sharing`.
 - [ ] The signed-in landing route shows the empty shell.
+- [ ] The deep-link e2e scenario from ticket 14 (`sign-in.spec.ts`) opens a nested signed-in route instead of `/?widok=lista`, so it also catches a lost path.
 - [ ] No profile page, no language picker, no "PL" badge.
 - [ ] All text via Transloco; light and dark modes render correctly.
 - [ ] E2E (desktop and mobile emulation): signed-in `owner` sees name and email in the sidebar or drawer; the theme choice persists across a reload; signing out from the sidebar works.
