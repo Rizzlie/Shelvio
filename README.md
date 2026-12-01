@@ -21,3 +21,15 @@ Local development signs in with real Google, through a separate OAuth client for
 4. Open `http://localhost:4200` and click "Zaloguj przez Google". The first sign-in creates your account. An email outside the allowlist (with no Invitation) sees "Brak dostępu" and no account is created.
 
 The session cookie is `__Host-session`, which needs `Secure`; Chromium and Firefox accept it on `http://localhost`, Safari does not, so use one of those locally.
+
+## Operator commands
+
+### Deleting an account
+
+```sh
+npx nx run api:delete-account --email=someone@example.com
+```
+
+Builds the API, boots it without HTTP against the `DATABASE_URL` in the environment, prints the account (id, name, email, number of sessions, and what else goes with it), and deletes it only if you type `yes`. Anything else, or the end of input, aborts. Where the API is deployed, run `node delete-account.js --email=…` next to `main.js` instead.
+
+Deleting leaves a tombstone: the user row keeps its id, its Google account, email, name and avatar are cleared, and all its sessions end. Signing in again with the same Google account is a first sign-in through the allowlist or an Invitation. It cannot be undone. Exit code 0 means deleted; 1 means aborted, not found (unknown or already deleted email) or misconfigured; 2 means wrong arguments.

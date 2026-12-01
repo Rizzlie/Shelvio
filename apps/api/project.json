@@ -38,6 +38,14 @@
           "NODE_ENV": "test"
         }
       }
+    },
+    "delete-account": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["build"],
+      "options": {
+        "command": "node dist/apps/api/delete-account.js",
+        "tty": true
+      }
     }
   }
 }
