@@ -21,7 +21,10 @@
             "input": "apps/web/public"
           }
         ],
-        "styles": ["apps/web/src/styles.scss"]
+        "styles": ["apps/web/src/styles.scss"],
+        "define": {
+          "SHELVIO_RIGHTS_CONTACT_EMAIL": "'prawa@shelvio.test'"
+        }
       },
       "configurations": {
         "production": {

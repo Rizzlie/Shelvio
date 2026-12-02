@@ -81,4 +81,24 @@ describe('app routes', () => {
 
     await vi.waitFor(() => expect(shownText()).toContain('Shelvio działa na zaproszenia.'));
   });
+
+  it('shows anyone the "O aplikacji" page, with the credits and the rights contact, without asking who is signed in', async () => {
+    await harness.navigateByUrl('/o-aplikacji');
+
+    await vi.waitFor(() => expect(shownText()).toContain('is a trademark of Zink Media, LLC.'));
+    const page = harness.routeNativeElement;
+    for (const source of [
+      'Biblioteka Narodowa',
+      'e-ISBN',
+      'Open Library',
+      'MusicBrainz',
+      'Cover Art Archive',
+    ]) {
+      expect(page?.textContent).toContain(source);
+    }
+    // The build define's value, which `vite.config.mts` sets for the tests as the build does.
+    expect(page?.querySelector('a[href="mailto:prawa@shelvio.test"]')?.textContent).toBe(
+      'prawa@shelvio.test',
+    );
+  });
 });
