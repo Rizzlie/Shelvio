@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 /**
  * `GET /api/auth/google`: starts a Google sign-in. `returnTo` is the web app path to come back
