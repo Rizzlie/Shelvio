@@ -1,16 +1,24 @@
 import { expect, test } from './fixtures';
+import { openSidebar } from './shell';
 
-test('owner signs in with Google and sees their name', async ({ actors }) => {
+test('owner signs in with Google and sees their name and email in the sidebar', async ({
+  actors,
+}) => {
   const owner = await actors.login('owner');
 
-  await expect(owner.getByRole('heading', { name: 'Ola Właścicielka' })).toBeVisible();
+  await expect(owner).toHaveURL('/');
+  const sidebar = await openSidebar(owner);
+  await expect(sidebar.getByText('Ola Właścicielka')).toBeVisible();
+  await expect(sidebar.getByText('owner@example.test')).toBeVisible();
 });
 
+// Opens the root with a query only: Shelvio has no nested signed-in route until `mvp-browse`,
+// which moves this scenario to one so it also catches a lost path.
 test('a page opened while signed out is where sign-in comes back to', async ({ actors }) => {
   const owner = await actors.login('owner', { openingAt: '/?widok=lista' });
 
   await expect(owner).toHaveURL('/?widok=lista');
-  await expect(owner.getByRole('heading', { name: 'Ola Właścicielka' })).toBeVisible();
+  await expect((await openSidebar(owner)).getByText('Ola Właścicielka')).toBeVisible();
 });
 
 test('an outsider is refused on "Brak dostępu" and can go back to sign in', async ({ actors }) => {

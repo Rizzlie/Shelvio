@@ -64,11 +64,16 @@ describe('app routes', () => {
     await vi.waitFor(() => expect(shownText()).toContain('Zaloguj przez Google'));
   });
 
-  it('shows a signed-in person their landing page with their name', async () => {
+  it('shows a signed-in person the empty shell, with their name and email in the sidebar', async () => {
     await open('/', ada);
 
     expect(TestBed.inject(Router).url).toBe('/');
-    expect(shownText()).toBe('Ada Lovelace');
+    await vi.waitFor(() => {
+      const sidebar = harness.routeNativeElement?.querySelector('mat-sidenav')?.textContent;
+      expect(sidebar).toContain('Ada Lovelace');
+      expect(sidebar).toContain('ada@example.com');
+    });
+    expect(harness.routeNativeElement?.querySelector('main')?.textContent?.trim()).toBe('');
   });
 
   it('shows the no-access screen without asking who is signed in', async () => {
