@@ -1,0 +1,10 @@
+{
+  "name": "web-shell",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/web/shell/src",
+  "prefix": "app",
+  "projectType": "library",
+  "tags": ["scope:web", "type:shell"],
+  "// targets": "to see all targets run: nx show project web-shell --web",
+  "targets": {}
+}
