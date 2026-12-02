@@ -2,6 +2,7 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatSidenavHarness } from '@angular/material/sidenav/testing';
 import { provideRouter, Router } from '@angular/router';
 import { provideI18n } from '@shelvio/web/shared/i18n';
@@ -21,12 +22,14 @@ import { ShellLayout } from './shell-layout';
     </app-shell-layout>
   `,
 })
-class Host {}
+class LayoutHost {}
 
 @Component({ template: '' })
 class Blank {}
 
-/** Renders the layout as on a phone (`handset`) or a desktop. */
+const menuButton = MatButtonHarness.with({ selector: '[aria-label="Otwórz menu"]' });
+
+/** Renders the layout as on a phone (`handset`) or a desktop, once its text has loaded. */
 async function renderLayout({ handset }: { handset: boolean }) {
   TestBed.configureTestingModule({
     providers: [
@@ -38,17 +41,16 @@ async function renderLayout({ handset }: { handset: boolean }) {
       },
     ],
   });
-  const fixture = TestBed.createComponent(Host);
+  const fixture = TestBed.createComponent(LayoutHost);
   const element: HTMLElement = fixture.nativeElement;
   const loader = TestbedHarnessEnvironment.loader(fixture);
   const sidenav = await loader.getHarness(MatSidenavHarness);
-  const menuButton = () =>
-    element.querySelector<HTMLButtonElement>('button[aria-label="Otwórz menu"]');
-  await vi.waitFor(() => {
-    fixture.detectChanges();
+  // The shared scope loads asynchronously; the wordmark shows once it has.
+  await vi.waitFor(async () => {
+    await fixture.whenStable();
     expect(element.querySelector('.wordmark')?.textContent?.trim()).toBe('Shelvio');
   });
-  return { fixture, element, sidenav, menuButton };
+  return { element, loader, sidenav };
 }
 
 /** The ids of the projected elements inside `region`, in order. */
@@ -57,11 +59,11 @@ const slotsIn = (element: HTMLElement, region: string) =>
 
 describe('ShellLayout', () => {
   it('keeps the sidebar open beside the content on a desktop, with no menu button', async () => {
-    const { sidenav, menuButton } = await renderLayout({ handset: false });
+    const { loader, sidenav } = await renderLayout({ handset: false });
 
     expect(await sidenav.getMode()).toBe('side');
     expect(await sidenav.isOpen()).toBe(true);
-    expect(menuButton()).toBeNull();
+    expect(await loader.hasHarness(menuButton)).toBe(false);
   });
 
   it('puts navigation and the account in the sidebar, search and Dodaj in the top bar', async () => {
@@ -73,24 +75,21 @@ describe('ShellLayout', () => {
   });
 
   it('hides the sidebar behind a menu button on a phone', async () => {
-    const { fixture, sidenav, menuButton } = await renderLayout({ handset: true });
+    const { loader, sidenav } = await renderLayout({ handset: true });
 
     expect(await sidenav.getMode()).toBe('over');
     expect(await sidenav.isOpen()).toBe(false);
 
-    menuButton()?.click();
-    fixture.detectChanges();
+    await (await loader.getHarness(menuButton)).click();
 
     expect(await sidenav.isOpen()).toBe(true);
   });
 
   it('closes the drawer once the person goes somewhere', async () => {
-    const { fixture, sidenav, menuButton } = await renderLayout({ handset: true });
-    menuButton()?.click();
-    fixture.detectChanges();
+    const { loader, sidenav } = await renderLayout({ handset: true });
+    await (await loader.getHarness(menuButton)).click();
 
     await TestBed.inject(Router).navigateByUrl('/gdzie-indziej');
-    fixture.detectChanges();
 
     expect(await sidenav.isOpen()).toBe(false);
   });

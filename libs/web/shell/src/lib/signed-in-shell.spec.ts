@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Component, DOCUMENT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatButtonToggleHarness } from '@angular/material/button-toggle/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -39,21 +40,13 @@ async function renderShell() {
   api.expectOne('/api/me').flush(anna);
   await signingIn;
 
-  const harness = await RouterTestingHarness.create('/');
-  const element: HTMLElement = harness.fixture.nativeElement;
-  const signOutButton = () =>
-    element.querySelector<HTMLButtonElement>('button[aria-label="Wyloguj"]');
-  await vi.waitFor(() => {
-    harness.detectChanges();
-    expect(signOutButton()).not.toBeNull();
-  });
-  return {
-    harness,
-    element,
-    api,
-    signOutButton,
-    loader: TestbedHarnessEnvironment.loader(harness.fixture),
-  };
+  const { fixture } = await RouterTestingHarness.create('/');
+  const loader = TestbedHarnessEnvironment.loader(fixture);
+  // The shared scope loads asynchronously; the button is labelled once it has.
+  const signOutButton = await vi.waitFor(() =>
+    loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Wyloguj"]' })),
+  );
+  return { element: fixture.nativeElement as HTMLElement, api, loader, signOutButton };
 }
 
 describe('SignedInShell', () => {
@@ -78,12 +71,12 @@ describe('SignedInShell', () => {
   });
 
   it('signs out of this device from the sidebar and goes to the sign-in screen', async () => {
-    const { harness, api, signOutButton } = await renderShell();
+    const { api, signOutButton } = await renderShell();
 
-    signOutButton()?.click();
+    await signOutButton.click();
     api.expectOne({ method: 'POST', url: '/api/auth/sign-out' }).flush(null);
 
+    // The store navigates once the API has answered.
     await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/login'));
-    harness.detectChanges();
   });
 });

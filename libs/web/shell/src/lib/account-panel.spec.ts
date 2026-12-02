@@ -1,5 +1,7 @@
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MatButtonHarness } from '@angular/material/button/testing';
 import type { Me } from '@shelvio/shared/contracts';
 import { provideI18n } from '@shelvio/web/shared/i18n';
 import { AccountPanel } from './account-panel';
@@ -15,22 +17,22 @@ const anna: Me = {
   imports: [AccountPanel],
   template: `<app-account-panel [me]="me()" (signOut)="signOuts = signOuts + 1" />`,
 })
-class Sidebar {
+class PanelHost {
   readonly me = signal<Me>(anna);
   signOuts = 0;
 }
 
+/** Renders the panel for `me`, once its "Wyloguj" label has loaded. */
 async function renderPanel(me: Me) {
   TestBed.configureTestingModule({ providers: [provideI18n()] });
-  const fixture = TestBed.createComponent(Sidebar);
+  const fixture = TestBed.createComponent(PanelHost);
   fixture.componentInstance.me.set(me);
-  const element: HTMLElement = fixture.nativeElement;
-  const signOutButton = () => element.querySelector<HTMLButtonElement>('button');
-  await vi.waitFor(() => {
-    fixture.detectChanges();
-    expect(signOutButton()?.getAttribute('aria-label')).toBe('Wyloguj');
-  });
-  return { fixture, element, signOutButton };
+  const loader = TestbedHarnessEnvironment.loader(fixture);
+  // The shared scope loads asynchronously; the button is labelled once it has.
+  const signOutButton = await vi.waitFor(() =>
+    loader.getHarness(MatButtonHarness.with({ selector: '[aria-label="Wyloguj"]' })),
+  );
+  return { fixture, element: fixture.nativeElement as HTMLElement, signOutButton };
 }
 
 const text = (element: HTMLElement) => element.textContent?.replace(/\s+/g, ' ').trim();
@@ -73,7 +75,7 @@ describe('AccountPanel', () => {
   it('reports a click on the sign-out icon', async () => {
     const { fixture, signOutButton } = await renderPanel(anna);
 
-    signOutButton()?.click();
+    await signOutButton.click();
 
     expect(fixture.componentInstance.signOuts).toBe(1);
   });

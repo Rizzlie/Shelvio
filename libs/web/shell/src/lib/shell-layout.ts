@@ -1,4 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, inject, linkedSignal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatIconButton } from '@angular/material/button';
@@ -31,11 +32,16 @@ const handsetQuery = '(max-width: 767.98px)';
     MatSidenavContent,
     MatIconButton,
     MatIcon,
+    NgTemplateOutlet,
     TranslocoPipe,
   ],
   selector: 'app-shell-layout',
   host: { '[class.handset]': 'handset()' },
   template: `
+    <!-- In the sidebar, and in the top bar while the sidebar is a closed drawer. -->
+    <ng-template #wordmark>
+      <span class="wordmark">{{ 'shared.wordmark' | transloco }}</span>
+    </ng-template>
     <mat-sidenav-container>
       <mat-sidenav
         [mode]="handset() ? 'over' : 'side'"
@@ -43,7 +49,7 @@ const handsetQuery = '(max-width: 767.98px)';
         (openedChange)="menuOpen.set($event)"
       >
         <div class="sidebar">
-          <span class="wordmark">{{ 'shared.shell.wordmark' | transloco }}</span>
+          <ng-container [ngTemplateOutlet]="wordmark" />
           <div class="nav"><ng-content select="[shellNav]" /></div>
           <div class="account"><ng-content select="[shellAccount]" /></div>
         </div>
@@ -59,7 +65,7 @@ const handsetQuery = '(max-width: 767.98px)';
             >
               <mat-icon fontIcon="menu" />
             </button>
-            <span class="wordmark">{{ 'shared.shell.wordmark' | transloco }}</span>
+            <ng-container [ngTemplateOutlet]="wordmark" />
           }
           <div class="search"><ng-content select="[shellSearch]" /></div>
           <div class="add" [hidden]="handset()"><ng-content select="[shellAdd]" /></div>
@@ -83,6 +89,7 @@ const handsetQuery = '(max-width: 767.98px)';
     mat-sidenav {
       width: 260px;
       border-right: 1px solid var(--mat-sys-outline-variant);
+      /* Material rounds the drawer's open edge; the shell is flat with a hairline (theme). */
       border-radius: 0;
       background: var(--mat-sys-surface-container);
     }
@@ -138,6 +145,10 @@ const handsetQuery = '(max-width: 767.98px)';
       bottom: 16px;
     }
 
+    /*
+     * Projected content can't sit in an @if, so the desktop-only and phone-only slots use the
+     * hidden attribute instead, which must win over the display set on them above.
+     */
     [hidden] {
       display: none !important;
     }

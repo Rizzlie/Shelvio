@@ -21,6 +21,7 @@
       },
       "unknown": "Coś poszło nie tak. Spróbuj ponownie za chwilę."
     },
+    "wordmark": "Shelvio",
     "signOut": "Wyloguj",
     "theme": {
       "label": "Motyw",
@@ -29,7 +30,6 @@
       "system": "Systemowy"
     },
     "shell": {
-      "wordmark": "Shelvio",
       "openMenu": "Otwórz menu"
     }
   }
