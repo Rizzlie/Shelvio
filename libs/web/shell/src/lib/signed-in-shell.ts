@@ -2,18 +2,18 @@ import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { CurrentUserStore } from '@shelvio/web/identity/data-access';
 import { ThemeModeStore } from '@shelvio/web/shared/theme';
-import { ThemeSwitch } from '@shelvio/web/shared/ui';
+import { AboutLink, ThemeSwitch } from '@shelvio/web/shared/ui';
 import { AccountPanel } from './account-panel';
 import { ShellLayout } from './shell-layout';
 
 /**
- * The layout route for every signed-in page: the shell with the theme switch and the signed-in
- * person's account row in the sidebar, and the child route's page as its content. Mount it
- * behind the `signedIn` guard, which loads `CurrentUserStore` first. Later specs fill the
- * remaining slots of `ShellLayout` here.
+ * The layout route for every signed-in page: the shell with the theme switch, the signed-in
+ * person's account row and the "O aplikacji" link in the sidebar, and the child route's page as
+ * its content. Mount it behind the `signedIn` guard, which loads `CurrentUserStore` first. Later
+ * specs fill the remaining slots of `ShellLayout` here.
  */
 @Component({
-  imports: [ShellLayout, ThemeSwitch, AccountPanel, RouterOutlet],
+  imports: [ShellLayout, ThemeSwitch, AccountPanel, AboutLink, RouterOutlet],
   selector: 'app-signed-in-shell',
   template: `
     <app-shell-layout>
@@ -22,6 +22,7 @@ import { ShellLayout } from './shell-layout';
         @if (currentUser.me(); as me) {
           <app-account-panel [me]="me" (signOut)="currentUser.signOut()" />
         }
+        <app-about-link />
       </ng-container>
       <router-outlet />
     </app-shell-layout>
