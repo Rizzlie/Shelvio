@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { pgTable } from 'drizzle-orm/pg-core';
 import { Pool } from 'pg';
 import { version as uuidVersion } from 'uuid';
-import { z } from 'zod';
+import * as z from 'zod';
 import { useTestPostgres } from '../testing/postgres-container';
 import { enumCheck, primaryId, textEnum, timestamps } from './columns';
 import { CASING, Database, createDatabase } from './database';

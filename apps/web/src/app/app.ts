@@ -5,5 +5,12 @@ import { RouterOutlet } from '@angular/router';
   imports: [RouterOutlet],
   selector: 'app-root',
   template: '<router-outlet />',
+  // The full height, so the signed-in shell's sidebar runs to the bottom of the window.
+  styles: `
+    :host {
+      display: block;
+      height: 100%;
+    }
+  `,
 })
 export class App {}

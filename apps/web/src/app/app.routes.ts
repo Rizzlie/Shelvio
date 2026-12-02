@@ -21,13 +21,10 @@ export const appRoutes: Routes = [
   {
     path: '',
     canActivate: [signedIn],
+    loadComponent: () => import('@shelvio/web/shell').then((m) => m.SignedInShell),
     children: [
-      // Until the app shell (ticket 17), the signed-in landing page only names the person.
-      {
-        path: '',
-        pathMatch: 'full',
-        loadComponent: () => import('./home-page').then((m) => m.HomePage),
-      },
+      // The landing route shows the empty shell until `mvp-browse` makes it "Wszystko".
+      { path: '', pathMatch: 'full', children: [] },
     ],
   },
   {

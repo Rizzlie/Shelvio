@@ -18,3 +18,4 @@
 - [ ] Domain tests: scope (visible, ids, `NotFound`), deleted items/collections excluded, 50 per page with `total`, keyset stable when items are added between pages, foreign cursor refused, `purchase` present for the Owner, no `*_by_user_id`; `listVisibleCollections` order, role and permissions.
 - [ ] Frontend unit tests: first-creator text with "i inni", year choice.
 - [ ] E2E: sign in lands on Wszystko with items from both seeded collections; sidebar collection opens its single-collection view; another account opening the collection route sees "Nie znaleziono".
+- [ ] E2E: the deep-link scenario in `sign-in.spec.ts` (still `/?widok=lista`, moved here from `mvp-foundations` ticket 17, which had no nested signed-in route) opens the seeded collection's route while signed out, so it also catches a lost path.

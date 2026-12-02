@@ -132,7 +132,15 @@ export default [
     plugins: { '@angular-eslint/template': angular.templatePlugin },
     languageOptions: { parser: angular.templateParser },
     rules: {
-      '@angular-eslint/template/i18n': ['error', { checkId: false, checkDuplicateId: false }],
+      '@angular-eslint/template/i18n': [
+        'error',
+        {
+          checkId: false,
+          checkDuplicateId: false,
+          // Values that are never text: a Material Symbols ligature name, a referrer policy.
+          ignoreAttributes: ['fontIcon', 'referrerpolicy'],
+        },
+      ],
       'no-restricted-syntax': [
         'error',
         {

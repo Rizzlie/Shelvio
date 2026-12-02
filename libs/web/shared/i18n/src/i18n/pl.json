@@ -27,6 +27,10 @@
       "light": "Jasny",
       "dark": "Ciemny",
       "system": "Systemowy"
+    },
+    "shell": {
+      "wordmark": "Shelvio",
+      "openMenu": "Otwórz menu"
     }
   }
 }
