@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { createZodDto } from 'nestjs-zod';
-import { z } from 'zod';
+import * as z from 'zod';
 import { TestApp, startTestApp, testConfig } from '../../testing/test-app';
 
 // A contract written the way `@shelvio/shared/contracts` defines real ones.
