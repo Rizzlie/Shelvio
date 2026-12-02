@@ -1,7 +1,6 @@
 import { Routes } from '@angular/router';
-import { NO_ACCESS_PATH } from '@shelvio/shared/contracts';
+import { ABOUT_PATH, NO_ACCESS_PATH } from '@shelvio/shared/contracts';
 import { SIGN_IN_PATH, signedIn } from '@shelvio/web/identity/data-access';
-import { ABOUT_PATH } from '@shelvio/web/shared/ui';
 
 /** A router path is the URL path without its leading `/`. */
 const routePath = (urlPath: string) => urlPath.slice(1);
