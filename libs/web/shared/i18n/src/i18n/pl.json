@@ -21,12 +21,16 @@
       },
       "unknown": "Coś poszło nie tak. Spróbuj ponownie za chwilę."
     },
+    "wordmark": "Shelvio",
     "signOut": "Wyloguj",
     "theme": {
       "label": "Motyw",
       "light": "Jasny",
       "dark": "Ciemny",
       "system": "Systemowy"
+    },
+    "shell": {
+      "openMenu": "Otwórz menu"
     }
   }
 }
