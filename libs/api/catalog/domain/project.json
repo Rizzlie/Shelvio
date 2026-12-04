@@ -1,0 +1,9 @@
+{
+  "name": "api-catalog-domain",
+  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/api/catalog/domain/src",
+  "projectType": "library",
+  "tags": ["scope:api", "type:domain"],
+  "// targets": "to see all targets run: nx show project api-catalog-domain --web",
+  "targets": {}
+}

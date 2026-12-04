@@ -1,0 +1,23 @@
+# api-catalog-domain
+
+`@shelvio/api/catalog/domain` (`scope:api`, `type:domain`): the Catalog module's domain operations (ADR-0001). Items, with their per-type details. Plain TypeScript with Drizzle persistence inside and no Nest imports, so the REST adapter (`@shelvio/api/catalog/feature`) and the later MCP server call the same code.
+
+Catalog owns the `items`, `book_details` and `vinyl_details` tables in `@shelvio/api/db`; no other module touches them. Before every operation it asks Collections & Access (`Collections`) whether the actor may act in the item's collection. Credits, creators, genres, shelves, tags and images join with their own tickets.
+
+## Operations
+
+`new Catalog({ db, collections })`:
+
+- `createItem(actor, collectionId, input)` → `Item`. Needs `item:edit`. Inserts the `items` row and the details row of its type in one transaction (ADR-0002). `input` is `CreateItem` as parsed by its contract: only the type, the title and the ownership status are required, every other field is `null` when empty. The ISBN may be typed as ISBN-10 or ISBN-13, with hyphens or spaces; it is stored as ISBN-13, and one that isn't a valid ISBN throws `ValidationFailed('item.invalidIsbn', { field: 'isbn' })`. Sets `created_by_user_id` and `updated_by_user_id`, and builds `search_text`.
+- `getItem(actor, id)` → `Item`. Needs `collection:view`. The `purchase` field (price and date) is there only when `canSeePurchaseDetails` allows it, and then whatever the ownership status, so a kept value comes back when a wanted item becomes owned again.
+- `listCollectionItems(actor, collectionId, { cursor? })` → `CollectionItemsPage`. Needs `collection:view`. The temporary collection list until `mvp-browse`: id, type and title, newest first, 50 per page; pass the previous page's `nextCursor` for the next one.
+
+An unknown item, an id that isn't a UUID, a deleted item and an item in someone else's or a deleted collection all give `NotFound('common.notFound')`. No response carries `created_by_user_id`, `updated_by_user_id` or `deleted_by_user_id` (ticket 21).
+
+## `search_text`
+
+`items.search_text` is the item's title, subtitle, series, publisher, ISBN-13, label, catalogue number and barcode, lowercased, without diacritics (ł → l, as Postgres' `unaccent`) and joined by spaces. Catalog writes it on every change; nothing reads it until `mvp-browse` adds search.
+
+## Tests
+
+Integration tests against a real Postgres (Testcontainers) through the operations, and unit tests for the folding of `search_text`. Run `nx test api-catalog-domain` with Docker running.

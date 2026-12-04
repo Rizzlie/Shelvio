@@ -19,6 +19,9 @@
         "inviteOnly": "Shelvio działa na zaproszenia. Poproś właściciela kolekcji o dostęp.",
         "emailNotVerified": "Google nie potwierdził Twojego adresu e-mail. Potwierdź go i spróbuj ponownie."
       },
+      "item": {
+        "invalidIsbn": "Ten ISBN jest nieprawidłowy. Sprawdź cyfry."
+      },
       "unknown": "Coś poszło nie tak. Spróbuj ponownie za chwilę."
     },
     "actions": {

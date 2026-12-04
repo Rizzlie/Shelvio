@@ -19,6 +19,7 @@ export const errorMessageKeys = {
   'auth.unauthenticated': marker('shared.errors.auth.unauthenticated'),
   'auth.inviteOnly': marker('shared.errors.auth.inviteOnly'),
   'auth.emailNotVerified': marker('shared.errors.auth.emailNotVerified'),
+  'item.invalidIsbn': marker('shared.errors.item.invalidIsbn'),
 } as const satisfies { readonly [Code in ErrorCode]: `shared.errors.${Code}` };
 
 /** For an error without a code this app knows: an older API, a network failure, a bug. */

@@ -28,6 +28,9 @@ export const ErrorCode = z.enum([
   'auth.inviteOnly',
   /** Sign-in refused: Google has not verified the account's email. */
   'auth.emailNotVerified',
+
+  /** The ISBN typed for a book is neither a valid ISBN-10 nor a valid ISBN-13. */
+  'item.invalidIsbn',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 
