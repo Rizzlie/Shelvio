@@ -6,6 +6,7 @@ import { LoggerModule } from 'nestjs-pino';
 import { APP_CONFIG } from './app-config';
 import { AppController } from './app.controller';
 import { CLOCK, clockProvider } from './clock';
+import { collectionsModule } from './collections/collections.wiring';
 import { DatabaseModule } from './database/database.module';
 import { HealthController } from './health/health.controller';
 import { ContractValidationPipe } from './http/contract-validation.pipe';
@@ -39,6 +40,7 @@ export class AppModule {
         LoggerModule.forRoot(loggerOptions(config, logDestination)),
         DatabaseModule,
         identityModule,
+        collectionsModule,
       ],
       providers: [
         { provide: APP_CONFIG, useValue: config },

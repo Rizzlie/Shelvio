@@ -1,5 +1,6 @@
 import { createDatabase, type Database } from '@shelvio/api/db';
 import { Pool } from 'pg';
+import { seedCatalog } from './catalog';
 import { seedIdentity } from './identity';
 
 /**
@@ -8,8 +9,8 @@ import { seedIdentity } from './identity';
  */
 export type SeedPart = (tx: Database) => Promise<void>;
 
-/** `mvp-catalog` appends the seed collection; `mvp-sharing` the Shares and the Invitation. */
-const SEED_PARTS: readonly SeedPart[] = [seedIdentity];
+/** `mvp-sharing` appends the Shares and the Invitation. */
+const SEED_PARTS: readonly SeedPart[] = [seedIdentity, seedCatalog];
 
 /** Seeds a freshly migrated e2e database. Run once per run, before the API starts. */
 export async function seed(databaseUrl: string): Promise<void> {

@@ -33,6 +33,7 @@
       "@shelvio/web/identity/feature": ["./libs/web/identity/feature/src/index.ts"],
       "@shelvio/api/collections/domain": ["./libs/api/collections/domain/src/index.ts"],
       "@shelvio/api/auth": ["./libs/api/auth/src/index.ts"],
+      "@shelvio/api/collections/feature": ["./libs/api/collections/feature/src/index.ts"],
       "@shelvio/api/clock": ["./libs/api/clock/src/index.ts"],
       "@shelvio/api/clock/testing": ["./libs/api/clock/src/testing/index.ts"],
       "@shelvio/web/shell": ["./libs/web/shell/src/index.ts"],
