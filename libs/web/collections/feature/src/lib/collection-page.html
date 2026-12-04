@@ -8,10 +8,6 @@
       <mat-icon fontIcon="settings" />
       {{ t('page.settings') }}
     </a>
-    <a mat-flat-button [routerLink]="addPath" [queryParams]="addContext()">
-      <mat-icon fontIcon="add" />
-      {{ t('page.add') }}
-    </a>
   </header>
   @if (empty()) {
   <section class="empty">

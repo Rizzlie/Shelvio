@@ -16,8 +16,9 @@ const TYPE_ICONS = { book: 'menu_book', vinyl: 'album' } as const satisfies Reco
 
 /**
  * The collection route's page until `mvp-browse` replaces it: the name, the person's role, the
- * settings link, "Dodaj", and a plain list of the collection's items, newest first, 50 at a
- * time, each opening its item; an empty collection shows "Ta kolekcja jest pusta".
+ * settings link, and a plain list of the collection's items, newest first, 50 at a time, each
+ * opening its item; an empty collection shows "Ta kolekcja jest pusta". "Dodaj" is the shell's,
+ * which opens "Dodaj pozycję" in the collection on screen.
  */
 @Component({
   imports: [MatButton, MatIcon, RouterLink, TranslocoDirective],

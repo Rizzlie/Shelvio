@@ -160,7 +160,6 @@ describe('collections', () => {
       expect(links()).toEqual(
         expect.arrayContaining([
           ['Ustawienia kolekcji', `/collections/${dom.id}/settings`],
-          ['Dodaj', `/add?collection=${dom.id}`],
           ['Dodaj pierwszą pozycję', `/add?collection=${dom.id}`],
         ]),
       );
