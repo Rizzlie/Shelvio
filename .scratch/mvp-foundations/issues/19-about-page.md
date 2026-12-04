@@ -6,7 +6,7 @@
 
 **Status:** done
 
-- [x] A public route (no sign-in needed) with the Discogs non-affiliation notice, credits to Biblioteka Narodowa, e-ISBN, Open Library, MusicBrainz and Cover Art Archive, and a contact address for rights holders taken from frontend build configuration (the `SHELVIO_RIGHTS_CONTACT_EMAIL` build define; a placeholder `.test` address until the deploy sets the real one).
+- [x] A public route (no sign-in needed) with the Discogs non-affiliation notice, credits to Biblioteka Narodowa, e-ISBN, Open Library, MusicBrainz and Cover Art Archive, and a contact address for rights holders (decided during review: for now a static placeholder, `contact@example.com`, in the page itself rather than build configuration; the real address comes later).
 - [x] A small "O aplikacji" link under the sign-in card and in the sidebar's account area.
 - [x] All text via Transloco in its own lazy scope (the Discogs notice keeps Discogs' English wording); follows the stored or system theme mode; works at desktop and 390 px.
 - [x] E2E: the page is reachable signed out from the sign-in screen and signed in from the sidebar.

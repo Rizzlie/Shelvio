@@ -10,7 +10,7 @@ class Page {}
 describe('AboutLink', () => {
   it('links to the "O aplikacji" page', async () => {
     TestBed.configureTestingModule({
-      providers: [provideI18n(), provideRouter([{ path: 'o-aplikacji', component: Page }])],
+      providers: [provideI18n(), provideRouter([{ path: 'about', component: Page }])],
     });
     const fixture = TestBed.createComponent(AboutLink);
     const link = (fixture.nativeElement as HTMLElement).querySelector('a');
@@ -19,6 +19,6 @@ describe('AboutLink', () => {
       fixture.detectChanges();
       expect(link?.textContent).toBe('O aplikacji');
     });
-    expect(link?.getAttribute('href')).toBe('/o-aplikacji');
+    expect(link?.getAttribute('href')).toBe('/about');
   });
 });

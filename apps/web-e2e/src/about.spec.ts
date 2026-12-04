@@ -9,12 +9,12 @@ test('a signed-out visitor opens "O aplikacji" from the sign-in screen', async (
 
   await page.getByRole('link', { name: 'O aplikacji' }).click();
 
-  await expect(page).toHaveURL('/o-aplikacji');
+  await expect(page).toHaveURL('/about');
   await expect(page.getByRole('heading', aboutHeading)).toBeVisible();
   await expect(page.getByText("'Discogs' is a trademark of Zink Media, LLC.")).toBeVisible();
-  await expect(page.getByRole('link', { name: 'prawa@shelvio.test' })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'contact@example.com' })).toHaveAttribute(
     'href',
-    'mailto:prawa@shelvio.test',
+    'mailto:contact@example.com',
   );
 
   await page.getByRole('link', { name: 'Wróć do Shelvio' }).click();
@@ -28,7 +28,7 @@ test('a signed-in person opens "O aplikacji" from the sidebar', async ({ actors 
   const sidebar = await openSidebar(owner);
   await sidebar.getByRole('link', { name: 'O aplikacji' }).click();
 
-  await expect(owner).toHaveURL('/o-aplikacji');
+  await expect(owner).toHaveURL('/about');
   await expect(owner.getByRole('heading', aboutHeading)).toBeVisible();
 
   await owner.getByRole('link', { name: 'Wróć do Shelvio' }).click();
