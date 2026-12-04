@@ -1,0 +1,10 @@
+{
+  "name": "web-catalog-data-access",
+  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/web/catalog/data-access/src",
+  "prefix": "app",
+  "projectType": "library",
+  "tags": ["scope:web", "type:data-access"],
+  "// targets": "to see all targets run: nx show project web-catalog-data-access --web",
+  "targets": {}
+}

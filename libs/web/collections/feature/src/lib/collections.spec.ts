@@ -14,7 +14,7 @@ import {
   withRouterConfig,
 } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import type { Collection } from '@shelvio/shared/contracts';
+import type { Collection, CollectionItemsPage } from '@shelvio/shared/contracts';
 import { provideI18n } from '@shelvio/web/shared/i18n';
 import { CollectionsNav } from './collections-nav';
 import { collectionRoutes } from './collections.routes';
@@ -74,6 +74,26 @@ describe('collections', () => {
     await vi.waitFor(() => expect(text()).toContain(collection.name));
   }
 
+  /** Answers the collection page's request for a page of its items. */
+  const answerItems = (collection: Collection, page: CollectionItemsPage, cursor?: string) =>
+    vi.waitFor(() =>
+      api
+        .expectOne(
+          ({ url, params }) =>
+            url === `/api/collections/${collection.id}/items` &&
+            params.get('cursor') === (cursor ?? null),
+        )
+        .flush(page),
+    );
+
+  const noItems: CollectionItemsPage = { items: [], nextCursor: null };
+
+  const links = () =>
+    [...(harness.fixture.nativeElement as HTMLElement).querySelectorAll('a')].map((link) => [
+      link.textContent?.trim(),
+      link.getAttribute('href'),
+    ]);
+
   const button = (loader: HarnessLoader, text: string | RegExp) =>
     vi.waitFor(() => loader.getHarness(MatButtonHarness.with({ text })));
 
@@ -112,6 +132,7 @@ describe('collections', () => {
 
       await vi.waitFor(() => api.expectOne(`/api/collections/${plyty.id}`).flush(plyty));
       await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe(`/collections/${plyty.id}`));
+      await answerItems(plyty, noItems);
       expect(await overlay.getAllHarnesses(MatDialogHarness)).toEqual([]);
     });
 
@@ -128,15 +149,56 @@ describe('collections', () => {
   });
 
   describe('the collection page', () => {
-    it('shows the name, the role, the settings link and the empty state', async () => {
+    it('shows the name, the role, the settings link and, once the API says so, the empty state', async () => {
       await openCollection(`/collections/${dom.id}`, dom);
+      expect(text()).not.toContain('Ta kolekcja jest pusta');
 
+      await answerItems(dom, noItems);
+
+      await vi.waitFor(() => expect(text()).toContain('Ta kolekcja jest pusta'));
       expect(text()).toContain('Właściciel');
-      expect(text()).toContain('Ta kolekcja jest pusta');
-      const settings = (harness.fixture.nativeElement as HTMLElement).querySelector(
-        'a[href$="/settings"]',
+      expect(links()).toEqual(
+        expect.arrayContaining([
+          ['Ustawienia kolekcji', `/collections/${dom.id}/settings`],
+          ['Dodaj', `/add?collection=${dom.id}`],
+          ['Dodaj pierwszą pozycję', `/add?collection=${dom.id}`],
+        ]),
       );
-      expect(settings?.getAttribute('href')).toBe(`/collections/${dom.id}/settings`);
+    });
+
+    it('lists the items newest first, each opening its page, and loads 50 more on demand', async () => {
+      const solaris = {
+        id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4e70',
+        itemType: 'book',
+        title: 'Solaris',
+      } as const;
+      const astigmatic = {
+        id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4e71',
+        itemType: 'vinyl',
+        title: 'Astigmatic',
+      } as const;
+      await openCollection(`/collections/${dom.id}`, dom);
+      await answerItems(dom, { items: [solaris], nextCursor: solaris.id });
+
+      await vi.waitFor(() => expect(text()).toContain('Solaris'));
+      expect(links()).toContainEqual(['Solaris', `/items/${solaris.id}`]);
+      expect(text()).not.toContain('Ta kolekcja jest pusta');
+
+      // A harness click would wait for the app to settle, which it does only once the page arrives.
+      const more = [
+        ...(harness.fixture.nativeElement as HTMLElement).querySelectorAll('button'),
+      ].find((b) => b.textContent?.trim() === 'Pokaż więcej');
+      more?.click();
+      await answerItems(dom, { items: [astigmatic], nextCursor: null }, solaris.id);
+
+      await vi.waitFor(() => expect(text()).toContain('Astigmatic'));
+      const titles = [
+        ...(harness.fixture.nativeElement as HTMLElement).querySelectorAll('ul.items li'),
+      ].map((li) => li.textContent?.trim());
+      expect(titles).toEqual(['Solaris', 'Astigmatic']);
+      expect(await page.getAllHarnesses(MatButtonHarness.with({ text: 'Pokaż więcej' }))).toEqual(
+        [],
+      );
     });
   });
 

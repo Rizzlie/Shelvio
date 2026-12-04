@@ -1,0 +1,131 @@
+import { Location } from '@angular/common';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  linkedSignal,
+} from '@angular/core';
+import { form, FormField, required, submit } from '@angular/forms/signals';
+import { MatButton } from '@angular/material/button';
+import { MatOption } from '@angular/material/core';
+import { MatError, MatFormField, MatLabel } from '@angular/material/form-field';
+import { MatSelect } from '@angular/material/select';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatTab, MatTabGroup } from '@angular/material/tabs';
+import { Router } from '@angular/router';
+import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { marker } from '@jsverse/transloco-keys-manager/marker';
+import { type Item, ItemType, OwnershipStatus } from '@shelvio/shared/contracts';
+import { itemLink, ItemsClient } from '@shelvio/web/catalog/data-access';
+import { CollectionsStore } from '@shelvio/web/collections/data-access';
+import { ItemFormFields } from '../item-form/item-form-fields';
+import { emptyItemForm, itemFormSchema, toCreateItem } from '../item-form/item-form-model';
+
+const ADDED = marker('add.added', undefined, 'catalog');
+const VIEW = marker('add.view', undefined, 'catalog');
+
+/**
+ * "Dodaj pozycję" (UI brief 3.4): the header with "Do kolekcji", and for now only the "Ręcznie"
+ * tab with the empty item form (Szukaj and Skanuj come with tickets 11 and 21). Query
+ * parameters carry where "Dodaj" was pressed: `collection`, `itemType` and `ownershipStatus`.
+ * After saving, the form starts over with the type and collection kept, and a snackbar offers
+ * the new item.
+ */
+@Component({
+  imports: [
+    FormField,
+    ItemFormFields,
+    MatButton,
+    MatError,
+    MatFormField,
+    MatLabel,
+    MatOption,
+    MatSelect,
+    MatTab,
+    MatTabGroup,
+    TranslocoDirective,
+    TranslocoPipe,
+  ],
+  selector: 'app-add-item-page',
+  templateUrl: './add-item-page.html',
+  styleUrl: './add-item-page.scss',
+})
+export class AddItemPage {
+  /** Query parameters: the context "Dodaj" was pressed in. */
+  readonly collection = input<string>();
+  readonly itemType = input<string>();
+  readonly ownershipStatus = input<string>();
+
+  private readonly collections = inject(CollectionsStore);
+  private readonly items = inject(ItemsClient);
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly transloco = inject(TranslocoService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
+  protected readonly targets = this.collections.addTargets;
+
+  /** "Do kolekcji": the collection from the context if it may be added to, else the first one. */
+  private readonly target = linkedSignal(() => {
+    const targets = this.targets();
+    return targets.find(({ id }) => id === this.collection())?.id ?? targets[0]?.id ?? '';
+  });
+  protected readonly targetForm = form(this.target, (path) => required(path));
+
+  private readonly startType = computed(() => ItemType.safeParse(this.itemType()).data ?? 'book');
+  private readonly startStatus = computed(
+    () => OwnershipStatus.safeParse(this.ownershipStatus()).data ?? 'owned',
+  );
+
+  private readonly model = linkedSignal(() => emptyItemForm(this.startType(), this.startStatus()));
+  protected readonly itemForm = form(this.model, itemFormSchema);
+
+  protected async save(event: Event): Promise<void> {
+    event.preventDefault();
+    this.targetForm().markAsTouched();
+    await submit(this.itemForm, async () => {
+      if (!this.target()) return;
+      const item = await this.items.create(this.target(), toCreateItem(this.model()));
+      this.startOver();
+      this.announce(item);
+    });
+    if (this.itemForm().invalid()) this.showFirstError();
+  }
+
+  protected cancel(): void {
+    this.location.back();
+  }
+
+  /** An empty form again, of the same type, for the next item. */
+  private startOver(): void {
+    this.model.set(emptyItemForm(this.model().itemType, this.startStatus()));
+    this.itemForm().reset();
+  }
+
+  /** "Dodano do kolekcji …" with "Zobacz", which opens the new item. */
+  private announce(item: Item): void {
+    const message = this.transloco.translate(`catalog.${ADDED}`, { name: item.collection.name });
+    this.snackBar
+      .open(message, this.transloco.translate(`catalog.${VIEW}`), { duration: 6000 })
+      .onAction()
+      .subscribe(() => this.router.navigate(itemLink(item.id)));
+  }
+
+  /** Scrolls to the first field with an error, once the errors are drawn, and focuses it. */
+  private showFirstError(): void {
+    afterNextRender(
+      () => {
+        const field = this.host.nativeElement.querySelector('.mat-form-field-invalid');
+        field?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        field?.querySelector<HTMLElement>('input, textarea')?.focus({ preventScroll: true });
+      },
+      { injector: this.injector },
+    );
+  }
+}

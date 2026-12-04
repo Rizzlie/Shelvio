@@ -1,0 +1,36 @@
+<ng-container *transloco="let t; prefix: 'catalog'">
+  <form (submit)="save($event)">
+    <header>
+      <h1>{{ t('add.title') }}</h1>
+      <mat-form-field class="target" subscriptSizing="dynamic">
+        <mat-label>{{ t('add.collection') }}</mat-label>
+        <mat-select [formField]="targetForm">
+          @for (target of targets(); track target.id) {
+          <mat-option [value]="target.id">{{ target.name }}</mat-option>
+          }
+        </mat-select>
+        @if (targetForm().touched() && targetForm().invalid()) {
+        <mat-error>{{ t('add.noCollection') }}</mat-error>
+        }
+      </mat-form-field>
+    </header>
+
+    <mat-tab-group mat-stretch-tabs="false" animationDuration="0ms">
+      <mat-tab [label]="t('add.manual')">
+        <app-item-form-fields [form]="itemForm" />
+      </mat-tab>
+    </mat-tab-group>
+
+    <div class="save-bar">
+      @if (itemForm().dirty()) {
+      <span class="unsaved">{{ t('form.unsaved') }}</span>
+      }
+      <button mat-button type="button" (click)="cancel()">
+        {{ 'shared.actions.cancel' | transloco }}
+      </button>
+      <button mat-flat-button type="submit" [disabled]="itemForm().submitting()">
+        {{ 'shared.actions.save' | transloco }}
+      </button>
+    </div>
+  </form>
+</ng-container>

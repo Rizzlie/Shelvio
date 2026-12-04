@@ -28,6 +28,7 @@
       "cancel": "Anuluj",
       "save": "Zapisz"
     },
+    "rating": "Ocena: {{ rating }} z 5",
     "wordmark": "Shelvio",
     "signOut": "Wyloguj",
     "about": "O aplikacji",

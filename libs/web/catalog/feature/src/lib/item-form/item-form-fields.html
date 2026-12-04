@@ -1,0 +1,293 @@
+<ng-container *transloco="let t; prefix: 'catalog'">
+  <nav class="index" [attr.aria-label]="t('form.sectionIndex')">
+    @for (section of sections; track section.id) {
+    <button
+      type="button"
+      [class.current]="current() === section.id"
+      [attr.aria-current]="current() === section.id ? 'true' : null"
+      (click)="goTo(section.id)"
+    >
+      {{ t(section.key) }}
+    </button>
+    }
+  </nav>
+
+  <div class="sections">
+    <section id="section-basics">
+      <h2>{{ t('form.sections.basics') }}</h2>
+      <div class="field">
+        <span class="field-label" id="item-type-label">{{ t('form.itemType') }}</span>
+        <mat-button-toggle-group
+          aria-labelledby="item-type-label"
+          hideSingleSelectionIndicator
+          [formField]="form().itemType"
+        >
+          @for (type of itemTypes; track type) {
+          <mat-button-toggle [value]="type">{{ t(itemTypeKeys[type]) }}</mat-button-toggle>
+          }
+        </mat-button-toggle-group>
+      </div>
+      <mat-form-field>
+        <mat-label>{{ t('form.title') }}</mat-label>
+        <input matInput [formField]="form().title" />
+        @if (errorKey(form().title().errors()); as key) {
+        <mat-error>{{ t(key) }}</mat-error>
+        }
+      </mat-form-field>
+      @if (model().itemType === 'book') {
+      <mat-form-field>
+        <mat-label>{{ t('form.subtitle') }}</mat-label>
+        <input matInput [formField]="form().book.subtitle" />
+        @if (errorKey(form().book.subtitle().errors()); as key) {
+        <mat-error>{{ t(key) }}</mat-error>
+        }
+      </mat-form-field>
+      }
+    </section>
+
+    <section id="section-details">
+      <h2>{{ t('form.sections.details') }}</h2>
+      @switch (model().itemType) { @case ('book') {
+      <div class="grid">
+        <mat-form-field class="wide">
+          <mat-label>{{ t('form.book.publisher') }}</mat-label>
+          <input matInput [formField]="form().book.publisher" />
+          @if (errorKey(form().book.publisher().errors()); as key) {
+          <mat-error>{{ t(key) }}</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ t('form.book.year') }}</mat-label>
+          <input matInput inputmode="numeric" [formField]="form().book.year" />
+          @if (errorKey(form().book.year().errors()); as key) {
+          <mat-error>{{ t(key) }}</mat-error>
+          }
+        </mat-form-field>
+        <app-code-field
+          [label]="t('form.book.language')"
+          [options]="languages"
+          [formField]="form().book.language"
+        />
+        <mat-form-field>
+          <mat-label>{{ t('form.book.pageCount') }}</mat-label>
+          <input matInput inputmode="numeric" [formField]="form().book.pageCount" />
+          @if (errorKey(form().book.pageCount().errors()); as key) {
+          <mat-error>{{ t(key) }}</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field class="wide">
+          <mat-label>{{ t('form.book.series') }}</mat-label>
+          <input matInput [formField]="form().book.series" />
+          @if (errorKey(form().book.series().errors()); as key) {
+          <mat-error>{{ t(key) }}</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ t('form.book.volumeNumber') }}</mat-label>
+          <input matInput [formField]="form().book.volumeNumber" />
+          @if (errorKey(form().book.volumeNumber().errors()); as key) {
+          <mat-error>{{ t(key) }}</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ t('form.book.binding') }}</mat-label>
+          <mat-select [formField]="form().book.binding">
+            <mat-option value="">{{ t('form.none') }}</mat-option>
+            @for (binding of bindings; track binding) {
+            <mat-option [value]="binding">{{ t(bindingKeys[binding]) }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field class="wide">
+          <mat-label>{{ t('form.book.isbn') }}</mat-label>
+          <input matInput [formField]="form().book.isbn" />
+          @if (errorKey(form().book.isbn().errors()); as key) {
+          <mat-error>{{ t(key) }}</mat-error>
+          } @else if (convertedIsbn(); as isbn) {
+          <mat-hint>{{ t('form.book.isbn13', { isbn }) }}</mat-hint>
+          }
+        </mat-form-field>
+      </div>
+      } @case ('vinyl') {
+      <div class="grid">
+        <mat-form-field class="wide">
+          <mat-label>{{ t('form.vinyl.label') }}</mat-label>
+          <input matInput [formField]="form().vinyl.label" />
+          @if (errorKey(form().vinyl.label().errors()); as key) {
+          <mat-error>{{ t(key) }}</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ t('form.vinyl.catalogueNumber') }}</mat-label>
+          <input matInput [formField]="form().vinyl.catalogueNumber" />
+          @if (errorKey(form().vinyl.catalogueNumber().errors()); as key) {
+          <mat-error>{{ t(key) }}</mat-error>
+          }
+        </mat-form-field>
+        <app-code-field
+          [label]="t('form.vinyl.country')"
+          [options]="countries"
+          [formField]="form().vinyl.country"
+        />
+        <mat-form-field>
+          <mat-label>{{ t('form.vinyl.year') }}</mat-label>
+          <input matInput inputmode="numeric" [formField]="form().vinyl.year" />
+          @if (errorKey(form().vinyl.year().errors()); as key) {
+          <mat-error>{{ t(key) }}</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ t('form.vinyl.originalYear') }}</mat-label>
+          <input matInput inputmode="numeric" [formField]="form().vinyl.originalYear" />
+          @if (errorKey(form().vinyl.originalYear().errors()); as key) {
+          <mat-error>{{ t(key) }}</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ t('form.vinyl.discCount') }}</mat-label>
+          <input matInput inputmode="numeric" [formField]="form().vinyl.discCount" />
+          @if (errorKey(form().vinyl.discCount().errors()); as key) {
+          <mat-error>{{ t(key) }}</mat-error>
+          }
+        </mat-form-field>
+        <div class="field">
+          <span class="field-label" id="size-label">{{ t('form.vinyl.size') }}</span>
+          <mat-button-toggle-group
+            aria-labelledby="size-label"
+            hideSingleSelectionIndicator
+            [formField]="form().vinyl.size"
+          >
+            @for (size of sizes; track size) {
+            <mat-button-toggle [value]="size">{{ sizeText[size] }}</mat-button-toggle>
+            }
+          </mat-button-toggle-group>
+        </div>
+        <div class="field">
+          <span class="field-label" id="speed-label">{{ t('form.vinyl.speed') }}</span>
+          <mat-button-toggle-group
+            aria-labelledby="speed-label"
+            hideSingleSelectionIndicator
+            [formField]="form().vinyl.speed"
+          >
+            @for (speed of speeds; track speed) {
+            <mat-button-toggle [value]="speed">{{ speedText[speed] }}</mat-button-toggle>
+            }
+          </mat-button-toggle-group>
+        </div>
+        <mat-form-field>
+          <mat-label>{{ t('form.vinyl.releaseKind') }}</mat-label>
+          <mat-select [formField]="form().vinyl.releaseKind">
+            <mat-option value="">{{ t('form.none') }}</mat-option>
+            @for (kind of releaseKinds; track kind) {
+            <mat-option [value]="kind">{{ t(releaseKindKeys[kind]) }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <mat-checkbox class="checkbox" [formField]="form().vinyl.reissue">
+          {{ t('form.vinyl.reissue') }}
+        </mat-checkbox>
+        <mat-form-field class="wide">
+          <mat-label>{{ t('form.vinyl.formatNotes') }}</mat-label>
+          <input matInput [formField]="form().vinyl.formatNotes" />
+          @if (errorKey(form().vinyl.formatNotes().errors()); as key) {
+          <mat-error>{{ t(key) }}</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ t('form.vinyl.barcode') }}</mat-label>
+          <input matInput inputmode="numeric" [formField]="form().vinyl.barcode" />
+          @if (errorKey(form().vinyl.barcode().errors()); as key) {
+          <mat-error>{{ t(key) }}</mat-error>
+          }
+        </mat-form-field>
+      </div>
+      } }
+    </section>
+
+    <section id="section-status">
+      <h2>{{ t('form.sections.status') }}</h2>
+      <div class="field">
+        <span class="field-label" id="status-label">{{ t('form.ownershipStatus') }}</span>
+        <mat-button-toggle-group
+          aria-labelledby="status-label"
+          hideSingleSelectionIndicator
+          [formField]="form().ownershipStatus"
+        >
+          @for (status of ownershipStatuses; track status) {
+          <mat-button-toggle [value]="status">
+            {{ t(ownershipStatusKeys[status]) }}
+          </mat-button-toggle>
+          }
+        </mat-button-toggle-group>
+      </div>
+      @if (model().ownershipStatus === 'wanted') {
+      <mat-form-field>
+        <mat-label>{{ t('form.priority') }}</mat-label>
+        <mat-select [formField]="form().priority">
+          <mat-option value="">{{ t('form.noPriority') }}</mat-option>
+          @for (priority of priorities; track priority) {
+          <mat-option [value]="priority">{{ t(priorityKeys[priority]) }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      }
+      <div class="field">
+        <span class="field-label" id="rating-label">{{ t('form.rating') }}</span>
+        <div class="rating" role="group" aria-labelledby="rating-label">
+          @for (star of stars; track star) {
+          <button
+            mat-icon-button
+            type="button"
+            [attr.aria-label]="t('form.rateStars', { count: star })"
+            [attr.aria-pressed]="model().rating === star"
+            (click)="rate(star)"
+          >
+            <mat-icon [fontIcon]="star <= model().rating ? 'star' : 'star_outline'" />
+          </button>
+          } @if (model().rating) {
+          <button mat-button type="button" (click)="rate(0)">{{ t('form.clearRating') }}</button>
+          }
+        </div>
+      </div>
+      <mat-slide-toggle [formField]="form().consumed">
+        {{ t(consumedKeys[model().itemType]) }}
+      </mat-slide-toggle>
+    </section>
+
+    <section id="section-purchase">
+      <h2>{{ t('form.sections.purchase') }}</h2>
+      @if (model().ownershipStatus === 'owned') {
+      <div class="grid">
+        <mat-form-field>
+          <mat-label>{{ t('form.price') }}</mat-label>
+          <input matInput inputmode="decimal" [formField]="form().price" />
+          <span matTextSuffix>{{ t('form.currency') }}</span>
+          @if (errorKey(form().price().errors()); as key) {
+          <mat-error>{{ t(key) }}</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ t('form.purchaseDate') }}</mat-label>
+          <input matInput [matDatepicker]="purchasePicker" [formField]="form().purchaseDate" />
+          <mat-datepicker-toggle matIconSuffix [for]="purchasePicker" />
+          <mat-datepicker #purchasePicker />
+        </mat-form-field>
+      </div>
+      } @else {
+      <p class="note">{{ t('form.purchaseKept') }}</p>
+      }
+    </section>
+
+    <section id="section-notes">
+      <h2>{{ t('form.sections.notes') }}</h2>
+      <mat-form-field>
+        <mat-label>{{ t('form.notes') }}</mat-label>
+        <textarea matInput rows="5" [formField]="form().notes"></textarea>
+        <mat-hint align="end">{{ model().notes.length }} / {{ notesLimit }}</mat-hint>
+        @if (errorKey(form().notes().errors()); as key) {
+        <mat-error>{{ t(key) }}</mat-error>
+        }
+      </mat-form-field>
+    </section>
+  </div>
+</ng-container>

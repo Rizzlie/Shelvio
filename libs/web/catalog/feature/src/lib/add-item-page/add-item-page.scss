@@ -1,0 +1,56 @@
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-bottom: 8px;
+}
+
+h1 {
+  margin: 0;
+  font: var(--mat-sys-headline-medium);
+  color: var(--mat-sys-on-surface);
+}
+
+.target {
+  width: min(100%, 280px);
+}
+
+app-item-form-fields {
+  padding-top: 24px;
+}
+
+/* The tab body would otherwise clip the sticky section index. */
+:host ::ng-deep .mat-mdc-tab-body-wrapper,
+:host ::ng-deep .mat-mdc-tab-body.mat-mdc-tab-body-active,
+:host ::ng-deep .mat-mdc-tab-body-content {
+  overflow: visible;
+}
+
+.save-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 24px -32px -32px;
+  padding: 12px 32px;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+  background: var(--mat-sys-background);
+}
+
+.unsaved {
+  margin-right: auto;
+  font: var(--mat-sys-label-large);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+@media (max-width: 767.98px) {
+  .save-bar {
+    margin: 24px -16px -88px;
+    padding: 12px 16px;
+  }
+}

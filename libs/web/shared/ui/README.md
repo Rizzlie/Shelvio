@@ -4,3 +4,5 @@
 
 - `ThemeSwitch` (`app-theme-switch`): the Jasny / Ciemny / Systemowy toggle for the sidebar. Inputs `mode`, output `modeChange`. See `@shelvio/web/shared/theme`.
 - `AboutLink` (`app-about-link`): the small "O aplikacji" link to the public page (`ABOUT_PATH` in `@shelvio/shared/contracts`), under the sign-in card and in the sidebar's account area.
+- `RatingStars` (`app-rating-stars`): a 1–5 rating as stars filled up to the value, with no number; screen readers hear "Ocena: 4 z 5" (`shared.rating`). Input `rating`.
+- `ItemPicture` (`app-item-picture`): an item's picture in its type's fixed area (2:3 for a book, 1:1 for a record). Inputs `itemType` and `title`. For now always the placeholder (type icon and title); covers and photos join with tickets 09 and 15.

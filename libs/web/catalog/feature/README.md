@@ -1,0 +1,15 @@
+# web-catalog-feature
+
+`@shelvio/web/catalog/feature` (`scope:web`, `type:feature`): the item screens. Its text is in the lazy `catalog` scope (`src/i18n/pl.json`). The router needs `withComponentInputBinding()`.
+
+- `addItemRoutes`: mount at `add` inside the signed-in shell. This is "Dodaj pozycję" (UI brief 3.4). For now it has only the "Ręcznie" tab; Szukaj and Skanuj come with tickets 11 and 21.
+  - "Do kolekcji" offers the collections the person may add to (`CollectionsStore.addTargets`). It starts on the `collection` query parameter, or on the first collection.
+  - `itemType` and `ownershipStatus` start the form (Książka and Mam by default).
+  - After saving, the form starts over with the same type and collection, and a snackbar "Dodano do kolekcji …" offers "Zobacz".
+- `itemRoutes`: mount at `items/:itemId` inside the signed-in shell. This is the item page (UI brief 3.3). It shows the breadcrumb (one back arrow on a phone) and a placeholder picture. It shows status, consumed and priority chips, the title and subtitle, and rating stars. "Szczegóły wydania" lists only the filled fields. It also shows "Szczegóły zakupu" with "Prywatne" for owned items, the collection with the role chip, and the notes.
+
+The item form (`ItemFormFields` over `ItemFormModel`) uses Signal Forms. `itemFormSchema` checks what the API's `CreateItem` contract would refuse, next to each field, and `toCreateItem` turns the form into the request. The sections are Podstawowe, Szczegóły (book or vinyl fields), Status i ocena, Zakup (only for Mam) and Notatki. A sticky index shows which section is in view.
+
+Language and country are searchable by their Polish names (`CodeField` over `code-options.ts`). The names come from `Intl.DisplayNames`, except for the former countries records were pressed in (Związek Radziecki, Jugosławia, NRD, Czechosłowacja), which ICU would read as today's countries.
+
+Label keys for the shared enums live in `labels.ts` as typed maps. `vinylFormatParts` builds a record's single format line ("1 × 12″, 33⅓ RPM, album").

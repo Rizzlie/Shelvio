@@ -3,14 +3,21 @@ import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
-import type { Collection } from '@shelvio/shared/contracts';
+import type { Collection, ItemType } from '@shelvio/shared/contracts';
+import { ADD_ITEM_PATH, collectionItems, itemLink } from '@shelvio/web/catalog/data-access';
 import { collectionSettingsLink, CollectionsStore } from '@shelvio/web/collections/data-access';
 import { ROLE_KEYS } from './role-keys';
 
+/** The Material Symbols icon beside each item in the list. */
+const TYPE_ICONS = { book: 'menu_book', vinyl: 'album' } as const satisfies Record<
+  ItemType,
+  string
+>;
+
 /**
  * The collection route's page until `mvp-browse` replaces it: the name, the person's role, the
- * settings link and "Dodaj". Items arrive with "Dodaj pozycję" (ticket 02), so for now every
- * collection is empty and both add buttons wait for it.
+ * settings link, "Dodaj", and a plain list of the collection's items, newest first, 50 at a
+ * time, each opening its item; an empty collection shows "Ta kolekcja jest pusta".
  */
 @Component({
   imports: [MatButton, MatIcon, RouterLink, TranslocoDirective],
@@ -28,4 +35,14 @@ export class CollectionPage {
   protected readonly current = computed(() => this.collections.latest(this.collection()));
   protected readonly roleKey = computed(() => ROLE_KEYS[this.current().role]);
   protected readonly settingsLink = computed(() => collectionSettingsLink(this.current().id));
+
+  protected readonly items = collectionItems(() => this.collection().id);
+  protected readonly empty = computed(
+    () => this.items.loaded() && !this.items.loading() && this.items.items().length === 0,
+  );
+
+  protected readonly addPath = ADD_ITEM_PATH;
+  protected readonly addContext = computed(() => ({ collection: this.collection().id }));
+  protected readonly itemLink = itemLink;
+  protected readonly typeIcons = TYPE_ICONS;
 }

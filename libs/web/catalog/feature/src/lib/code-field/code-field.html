@@ -1,0 +1,20 @@
+<mat-form-field>
+  <mat-label>{{ label() }}</mat-label>
+  <input
+    matInput
+    [matAutocomplete]="list"
+    [value]="query()"
+    (input)="query.set($any($event.target).value)"
+    (blur)="settle()"
+  />
+  <mat-autocomplete
+    #list="matAutocomplete"
+    [displayWith]="displayName()"
+    (optionSelected)="choose($event.option.value)"
+    (closed)="settle()"
+  >
+    @for (option of matches(); track option.code) {
+    <mat-option [value]="option.code">{{ option.name }}</mat-option>
+    }
+  </mat-autocomplete>
+</mat-form-field>

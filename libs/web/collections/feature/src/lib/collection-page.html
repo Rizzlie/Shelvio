@@ -8,13 +8,32 @@
       <mat-icon fontIcon="settings" />
       {{ t('page.settings') }}
     </a>
-    <button mat-flat-button type="button" disabled>
+    <a mat-flat-button [routerLink]="addPath" [queryParams]="addContext()">
       <mat-icon fontIcon="add" />
       {{ t('page.add') }}
-    </button>
+    </a>
   </header>
+  @if (empty()) {
   <section class="empty">
     <p>{{ t('page.empty') }}</p>
-    <button mat-stroked-button type="button" disabled>{{ t('page.addFirst') }}</button>
+    <a mat-stroked-button [routerLink]="addPath" [queryParams]="addContext()">
+      {{ t('page.addFirst') }}
+    </a>
   </section>
+  } @else {
+  <ul class="items">
+    @for (item of items.items(); track item.id) {
+    <li>
+      <a [routerLink]="itemLink(item.id)">
+        <mat-icon [fontIcon]="typeIcons[item.itemType]" aria-hidden="true" />
+        <span>{{ item.title }}</span>
+      </a>
+    </li>
+    }
+  </ul>
+  @if (items.hasMore()) {
+  <button mat-stroked-button type="button" class="more" (click)="items.loadMore()">
+    {{ t('page.loadMore') }}
+  </button>
+  } }
 </ng-container>

@@ -1,0 +1,21 @@
+<ng-container *transloco="let t; prefix: 'collections.page'">
+  @if (fab()) { @if (needsCollection()) {
+  <button mat-fab type="button" [attr.aria-label]="t('add')" (click)="createCollectionFirst()">
+    <mat-icon fontIcon="add" />
+  </button>
+  } @else {
+  <a mat-fab [routerLink]="addPath" [queryParams]="context()" [attr.aria-label]="t('add')">
+    <mat-icon fontIcon="add" />
+  </a>
+  } } @else { @if (needsCollection()) {
+  <button mat-flat-button type="button" (click)="createCollectionFirst()">
+    <mat-icon fontIcon="add" />
+    {{ t('add') }}
+  </button>
+  } @else {
+  <a mat-flat-button [routerLink]="addPath" [queryParams]="context()">
+    <mat-icon fontIcon="add" />
+    {{ t('add') }}
+  </a>
+  } }
+</ng-container>

@@ -93,6 +93,9 @@ describe('app routes', () => {
     await vi.waitFor(() => api.expectOne(`/api/collections/${dom.id}`).flush(dom));
     await opening;
     await answerSidebar([dom]);
+    await vi.waitFor(() =>
+      api.expectOne(`/api/collections/${dom.id}/items`).flush({ items: [], nextCursor: null }),
+    );
 
     await vi.waitFor(() => {
       const page = harness.routeNativeElement?.querySelector('main')?.textContent ?? '';
