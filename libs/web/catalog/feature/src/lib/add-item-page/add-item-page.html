@@ -17,11 +17,28 @@
       </div>
     </header>
 
-    <mat-tab-group mat-stretch-tabs="false" animationDuration="0ms">
-      <mat-tab [label]="t('add.manual')">
-        <app-item-form-fields [form]="itemForm" />
-      </mat-tab>
-    </mat-tab-group>
+    <div class="tabs" role="tablist">
+      @for (tab of tabs; track tab.id) {
+      <button
+        type="button"
+        role="tab"
+        [id]="'add-tab-' + tab.id"
+        [attr.aria-selected]="tab.id === activeTab"
+        [attr.aria-controls]="'add-panel-' + tab.id"
+      >
+        <mat-icon [fontIcon]="tab.icon" aria-hidden="true" />
+        {{ t(tab.key) }}
+      </button>
+      }
+    </div>
+
+    <div
+      role="tabpanel"
+      [id]="'add-panel-' + activeTab"
+      [attr.aria-labelledby]="'add-tab-' + activeTab"
+    >
+      <app-item-form-fields [form]="itemForm" />
+    </div>
 
     <div class="save-bar">
       @if (itemForm().dirty()) {

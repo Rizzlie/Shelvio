@@ -21,7 +21,6 @@ import {
 import { MatIcon } from '@angular/material/icon';
 import { MatSelect } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { MatTab, MatTabGroup } from '@angular/material/tabs';
 import { Router } from '@angular/router';
 import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
@@ -36,6 +35,16 @@ const FORM_FIELDS: MatFormFieldDefaultOptions = {
   appearance: 'outline',
   subscriptSizing: 'dynamic',
 };
+
+/**
+ * The page's tabs, in order (UI brief 3.4). Szukaj and Skanuj join with tickets 11 and 21; until
+ * then "Ręcznie" is the only one and always active.
+ */
+const TABS = [
+  { id: 'manual', icon: 'edit_note', key: marker('add.manual', undefined, 'catalog') },
+] as const;
+
+type TabId = (typeof TABS)[number]['id'];
 
 const ADDED = marker('add.added', undefined, 'catalog');
 const VIEW = marker('add.view', undefined, 'catalog');
@@ -57,8 +66,6 @@ const VIEW = marker('add.view', undefined, 'catalog');
     MatIcon,
     MatOption,
     MatSelect,
-    MatTab,
-    MatTabGroup,
     TranslocoDirective,
     TranslocoPipe,
   ],
@@ -83,6 +90,8 @@ export class AddItemPage {
   private readonly injector = inject(Injector);
 
   protected readonly targets = this.collections.addTargets;
+  protected readonly tabs = TABS;
+  protected readonly activeTab: TabId = 'manual';
 
   /** "Do kolekcji": the collection from the context if it may be added to, else the first one. */
   private readonly target = linkedSignal(() => {

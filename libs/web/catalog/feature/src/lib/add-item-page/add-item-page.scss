@@ -18,39 +18,85 @@
 header {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 16px 24px;
-  margin-bottom: 16px;
+  margin-bottom: 24px;
 }
 
 h1 {
   margin: 0;
-  font: var(--mat-sys-headline-medium);
+  font: var(--mat-sys-headline-large);
   color: var(--mat-sys-on-surface);
 }
 
+/* "Do kolekcji": a tinted pill with the label beside a plain select (mockup 10). */
 .target {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: min(100%, 280px);
+  align-items: center;
+  gap: 12px;
+  padding: 6px 6px 6px 16px;
+  border-radius: var(--mat-sys-corner-medium);
+  background: var(--mat-sys-surface-container);
 }
 
-.label {
-  font: var(--mat-sys-label-medium);
+.target .label {
+  font: var(--mat-sys-label-small);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
   color: var(--mat-sys-on-surface-variant);
 }
 
-app-item-form-fields {
-  padding-top: 24px;
+.target mat-form-field {
+  width: 180px;
+
+  @include mat.form-field-overrides(
+    (
+      outlined-outline-color: transparent,
+      outlined-hover-outline-color: var(--mat-sys-outline-variant),
+    )
+  );
 }
 
-/* The tab body would otherwise clip the sticky section index. */
-:host ::ng-deep .mat-mdc-tab-body-wrapper,
-:host ::ng-deep .mat-mdc-tab-body.mat-mdc-tab-body-active,
-:host ::ng-deep .mat-mdc-tab-body-content {
-  overflow: visible;
+.target ::ng-deep .mat-mdc-text-field-wrapper {
+  border-radius: var(--mat-sys-corner-small);
+  background: var(--mat-sys-surface);
+}
+
+/* The tabs: a segmented bar whose active tab sits on a raised card (mockup 10). */
+.tabs {
+  display: inline-flex;
+  gap: 4px;
+  margin-bottom: 24px;
+  padding: 4px;
+  border-radius: var(--mat-sys-corner-medium);
+  background: var(--mat-sys-surface-container);
+}
+
+.tabs button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 18px;
+  border: 0;
+  border-radius: var(--mat-sys-corner-small);
+  background: none;
+  font: var(--mat-sys-title-small);
+  color: var(--mat-sys-on-surface-variant);
+  cursor: pointer;
+}
+
+.tabs button[aria-selected='true'] {
+  background: var(--mat-sys-surface);
+  box-shadow: 0 1px 3px rgb(44 42 39 / 8%);
+  color: var(--mat-sys-on-surface);
+}
+
+.tabs mat-icon {
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
 }
 
 .save-bar {
