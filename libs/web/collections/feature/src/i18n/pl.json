@@ -1,0 +1,44 @@
+{
+  "nav": {
+    "mine": "Moje kolekcje",
+    "new": "Nowa"
+  },
+  "name": {
+    "required": "Podaj nazwę",
+    "tooLong": "Nazwa może mieć najwyżej 80 znaków"
+  },
+  "roles": {
+    "owner": "Właściciel"
+  },
+  "newDialog": {
+    "title": "Nowa kolekcja",
+    "name": "Nazwa",
+    "create": "Utwórz"
+  },
+  "page": {
+    "settings": "Ustawienia kolekcji",
+    "add": "Dodaj",
+    "empty": "Ta kolekcja jest pusta",
+    "addFirst": "Dodaj pierwszą pozycję"
+  },
+  "settings": {
+    "subtitle": "Ustawienia kolekcji",
+    "tabs": {
+      "general": "Ogólne"
+    },
+    "general": {
+      "name": "Nazwa kolekcji",
+      "saved": "Zapisano nazwę kolekcji",
+      "deleteTitle": "Usuń kolekcję",
+      "deleteWarning": "Kolekcja i wszystkie jej pozycje znikną dla wszystkich osób z dostępem.",
+      "delete": "Usuń kolekcję",
+      "deleted": "Usunięto kolekcję „{{ name }}”"
+    }
+  },
+  "deleteDialog": {
+    "title": "Usunąć kolekcję „{{ name }}”?",
+    "warning": "Kolekcja i wszystkie jej pozycje znikną dla wszystkich osób z dostępem.",
+    "confirmLabel": "Wpisz nazwę kolekcji, aby potwierdzić",
+    "confirm": "Usuń"
+  }
+}

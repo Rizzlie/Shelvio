@@ -137,8 +137,14 @@ export default [
         {
           checkId: false,
           checkDuplicateId: false,
-          // Values that are never text: a Material Symbols ligature name, a referrer policy.
-          ignoreAttributes: ['fontIcon', 'referrerpolicy'],
+          // Values that are never text: a Material Symbols ligature name, a referrer policy, element
+          // ids that label a region, and the `aria-current` token a router link sets.
+          ignoreAttributes: [
+            'fontIcon',
+            'referrerpolicy',
+            'aria-labelledby',
+            'ariaCurrentWhenActive',
+          ],
         },
       ],
       'no-restricted-syntax': [

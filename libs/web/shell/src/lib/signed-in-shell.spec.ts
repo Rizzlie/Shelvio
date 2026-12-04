@@ -19,6 +19,8 @@ const anna: Me = {
   avatarUrl: null,
 };
 
+const dom = '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4e60';
+
 @Component({ template: '<i id="page"></i>' })
 class Page {}
 
@@ -41,6 +43,10 @@ async function renderShell() {
   await signingIn;
 
   const { fixture } = await RouterTestingHarness.create('/');
+  // "Moje kolekcje" asks for the person's collections.
+  await vi.waitFor(() =>
+    api.expectOne('/api/collections').flush([{ id: dom, name: 'Dom', role: 'owner' }]),
+  );
   const loader = TestbedHarnessEnvironment.loader(fixture);
   // The shared scope loads asynchronously; the button is labelled once it has.
   const signOutButton = await vi.waitFor(() =>
@@ -56,6 +62,8 @@ describe('SignedInShell', () => {
     const { element } = await renderShell();
 
     const sidebar = element.querySelector('mat-sidenav')?.textContent ?? '';
+    expect(sidebar).toContain('Moje kolekcje');
+    expect(sidebar).toContain('Dom');
     expect(sidebar).toContain('Anna Kowalska');
     expect(sidebar).toContain('anna.kowalska@example.com');
     expect(element.querySelector('main #page')).not.toBeNull();

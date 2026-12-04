@@ -29,6 +29,11 @@ export const appRoutes: Routes = [
     children: [
       // The landing route shows the empty shell until `mvp-browse` makes it "Wszystko".
       { path: '', pathMatch: 'full', children: [] },
+      {
+        path: 'collections/:collectionId',
+        loadChildren: () =>
+          import('@shelvio/web/collections/feature').then((m) => m.collectionRoutes),
+      },
     ],
   },
   {
