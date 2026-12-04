@@ -9,7 +9,7 @@ import type {
   VinylSize,
   VinylSpeed,
 } from '@shelvio/shared/contracts';
-import type { ItemFormError } from './item-form/item-form-model';
+import type { ItemFormError } from './item-form/form-rules';
 
 /*
  * How each closed value is named in the interface: keys in the `catalog` scope, typed against the

@@ -10,6 +10,8 @@
 
 The item form (`ItemFormFields` over `ItemFormModel`) uses Signal Forms. `itemFormSchema` checks what the API's `CreateItem` contract would refuse, next to each field, and `toCreateItem` turns the form into the request. The sections are Podstawowe, Szczegóły (book or vinyl fields), Status i ocena, Zakup (only for Mam) and Notatki. Each section is a numbered card. The sticky index beside them numbers the sections the same way, marks the one in view, and ticks each one that has something filled in and no errors. Fields have their labels above them (UI mockups 13 and 14).
 
+Each item type's part of the form lives in its own folder (`item-form/book/`, `item-form/vinyl/`) as an `ItemTypeForm`. It holds the type's empty model, its rules, its part of the request, and the components that draw its fields in Szczegóły (and, if needed, in Podstawowe). `ITEM_TYPE_FORMS` maps every `ItemType` to one. To add a type, add its folder, then add it to `ItemTypeModels` and `ITEM_TYPE_FORMS`. Until you do, the build fails.
+
 Language and country are searchable by their Polish names (`CodeField` over `code-options.ts`). The names come from `Intl.DisplayNames`, except for the former countries records were pressed in (Związek Radziecki, Jugosławia, NRD, Czechosłowacja), which ICU would read as today's countries.
 
 Label keys for the shared enums live in `labels.ts` as typed maps. `vinylFormatParts` builds a record's single format line ("1 × 12″, 33⅓ RPM, album").

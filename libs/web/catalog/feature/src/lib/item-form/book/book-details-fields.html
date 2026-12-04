@@ -1,0 +1,74 @@
+<div class="grid" *transloco="let t; prefix: 'catalog'">
+  <div class="control">
+    <label class="label" for="book-publisher">{{ t('form.book.publisher') }}</label>
+    <mat-form-field>
+      <input matInput id="book-publisher" [formField]="form().publisher" />
+      @if (errorKey(form().publisher().errors()); as key) {
+      <mat-error>{{ t(key) }}</mat-error>
+      }
+    </mat-form-field>
+  </div>
+  <div class="control">
+    <label class="label" for="book-year">{{ t('form.book.year') }}</label>
+    <mat-form-field>
+      <input matInput id="book-year" inputmode="numeric" [formField]="form().year" />
+      @if (errorKey(form().year().errors()); as key) {
+      <mat-error>{{ t(key) }}</mat-error>
+      }
+    </mat-form-field>
+  </div>
+  <app-code-field
+    [label]="t('form.book.language')"
+    [options]="languages"
+    [formField]="form().language"
+  />
+  <div class="control">
+    <label class="label" for="book-page-count">{{ t('form.book.pageCount') }}</label>
+    <mat-form-field>
+      <input matInput id="book-page-count" inputmode="numeric" [formField]="form().pageCount" />
+      @if (errorKey(form().pageCount().errors()); as key) {
+      <mat-error>{{ t(key) }}</mat-error>
+      }
+    </mat-form-field>
+  </div>
+  <div class="control">
+    <label class="label" for="book-series">{{ t('form.book.series') }}</label>
+    <mat-form-field>
+      <input matInput id="book-series" [formField]="form().series" />
+      @if (errorKey(form().series().errors()); as key) {
+      <mat-error>{{ t(key) }}</mat-error>
+      }
+    </mat-form-field>
+  </div>
+  <div class="control">
+    <label class="label" for="book-volume">{{ t('form.book.volumeNumber') }}</label>
+    <mat-form-field>
+      <input matInput id="book-volume" [formField]="form().volumeNumber" />
+      @if (errorKey(form().volumeNumber().errors()); as key) {
+      <mat-error>{{ t(key) }}</mat-error>
+      }
+    </mat-form-field>
+  </div>
+  <div class="control">
+    <span class="label" id="book-binding-label">{{ t('form.book.binding') }}</span>
+    <mat-form-field>
+      <mat-select aria-labelledby="book-binding-label" [formField]="form().binding">
+        <mat-option value="">{{ t('form.none') }}</mat-option>
+        @for (binding of bindings; track binding) {
+        <mat-option [value]="binding">{{ t(bindingKeys[binding]) }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  </div>
+  <div class="control wide">
+    <label class="label" for="book-isbn">{{ t('form.book.isbn') }}</label>
+    <mat-form-field>
+      <input matInput id="book-isbn" [formField]="form().isbn" />
+      @if (errorKey(form().isbn().errors()); as key) {
+      <mat-error>{{ t(key) }}</mat-error>
+      } @else if (convertedIsbn(); as isbn) {
+      <mat-hint>{{ t('form.book.isbn13', { isbn }) }}</mat-hint>
+      }
+    </mat-form-field>
+  </div>
+</div>

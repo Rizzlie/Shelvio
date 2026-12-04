@@ -1,0 +1,32 @@
+import type { ItemType } from '@shelvio/shared/contracts';
+import { BOOK_FORM, type BookFormModel } from './book/book-form';
+import type { ItemTypeForm, ItemTypeRequest } from './item-type-form';
+import { VINYL_FORM, type VinylFormModel } from './vinyl/vinyl-form';
+
+/** What the item form edits for each item type. */
+export interface ItemTypeModels {
+  book: BookFormModel;
+  vinyl: VinylFormModel;
+}
+
+/**
+ * The item form's knowledge of each item type. A new type in the contracts' `ItemType` fails to
+ * compile until it has an entry here and in `ItemTypeModels`: a folder like `book/` with its
+ * `ItemTypeForm` and fields components.
+ */
+export const ITEM_TYPE_FORMS: { readonly [T in ItemType]: ItemTypeForm<T, ItemTypeModels[T]> } = {
+  book: BOOK_FORM,
+  vinyl: VINYL_FORM,
+};
+
+/** The fields of every type, empty: switching type keeps what was typed for each one. */
+export const emptyTypeModels = (): ItemTypeModels => ({
+  book: ITEM_TYPE_FORMS.book.empty(),
+  vinyl: ITEM_TYPE_FORMS.vinyl.empty(),
+});
+
+/** The request part for `type` from the form's fields for it. */
+export const typeRequest = <T extends ItemType>(
+  type: T,
+  model: ItemTypeModels[T],
+): ItemTypeRequest<T> => ITEM_TYPE_FORMS[type].toRequest(model);

@@ -7,50 +7,36 @@ import {
   inject,
   input,
   signal,
+  type Type,
 } from '@angular/core';
+import { NgComponentOutlet } from '@angular/common';
 import { type FieldTree, FormField } from '@angular/forms/signals';
-import { MatButton, MatIconButton } from '@angular/material/button';
+import { MatIconButton } from '@angular/material/button';
 import { MatButtonToggle, MatButtonToggleGroup } from '@angular/material/button-toggle';
-import { MatCheckbox } from '@angular/material/checkbox';
 import { MatOption } from '@angular/material/core';
 import {
   MatDatepicker,
   MatDatepickerInput,
   MatDatepickerToggle,
 } from '@angular/material/datepicker';
-import { MatError, MatFormField, MatHint, MatSuffix } from '@angular/material/form-field';
+import { MatError, MatFormField, MatSuffix } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
 import { MatSelect } from '@angular/material/select';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
+import { ITEM_LIMITS, ItemType, OwnershipStatus, Priority } from '@shelvio/shared/contracts';
 import {
-  Binding,
-  ITEM_LIMITS,
-  ItemType,
-  normaliseIsbn,
-  OwnershipStatus,
-  Priority,
-  ReleaseKind,
-  VinylSpeed,
-} from '@shelvio/shared/contracts';
-import { hyphenateIsbn } from '@shelvio/web/shared/formatting/isbn';
-import { CodeField } from '../code-field/code-field';
-import { COUNTRY_OPTIONS, LANGUAGE_OPTIONS } from '../code-options';
-import {
-  BINDING_KEYS,
   CONSUMED_KEYS,
   formErrorKey,
   ITEM_TYPE_KEYS,
   OWNERSHIP_STATUS_KEYS,
   PRIORITY_KEYS,
-  RELEASE_KIND_KEYS,
-  VINYL_SIZE_TEXT,
-  VINYL_SIZES,
-  VINYL_SPEED_TEXT,
 } from '../labels';
+import { isFilled } from './form-values';
 import type { ItemFormModel } from './item-form-model';
+import { ITEM_TYPE_FORMS } from './item-type-forms';
 
 /** The form's sections, in order, as the sticky index lists them (UI brief 3.5). */
 const SECTIONS = [
@@ -68,33 +54,27 @@ const SECTION_NUMBERS = Object.fromEntries(
   SECTIONS.map(({ id }, index) => [id, index + 1]),
 ) as Record<SectionId, number>;
 
-/** Whether a form value counts as filled in: text with something in it, a ticked box. */
-const isFilled = (value: unknown): boolean =>
-  typeof value === 'string' ? value.trim() !== '' : value === true || value instanceof Date;
-
 /** Stars a rating can have. */
 const STARS = [1, 2, 3, 4, 5] as const;
 
 /**
  * The item form's sections over a form built from `ItemFormModel` and `itemFormSchema`: one
  * scrolling page with a sticky section index on wide screens that marks the section in view.
- * The page around it owns the form, the save bar and what saving does. Credits, organisation
+ * Each item type's own fields come from `ITEM_TYPE_FORMS`, shown in Podstawowe (when the type
+ * has any there) and Szczegóły. The page around it owns the form, the save bar and what saving
+ * does. Credits, organisation
  * and the photo join with their tickets.
  */
 @Component({
   imports: [
-    CodeField,
     FormField,
-    MatButton,
     MatButtonToggle,
     MatButtonToggleGroup,
-    MatCheckbox,
     MatDatepicker,
     MatDatepickerInput,
     MatDatepickerToggle,
     MatError,
     MatFormField,
-    MatHint,
     MatIcon,
     MatIconButton,
     MatInput,
@@ -102,11 +82,12 @@ const STARS = [1, 2, 3, 4, 5] as const;
     MatSelect,
     MatSlideToggle,
     MatSuffix,
+    NgComponentOutlet,
     TranslocoDirective,
   ],
   selector: 'app-item-form-fields',
   templateUrl: './item-form-fields.html',
-  styleUrl: './item-form-fields.scss',
+  styleUrls: ['./item-form-controls.scss', './item-form-fields.scss'],
 })
 export class ItemFormFields {
   readonly form = input.required<FieldTree<ItemFormModel>>();
@@ -120,28 +101,22 @@ export class ItemFormFields {
   protected readonly ownershipStatusKeys = OWNERSHIP_STATUS_KEYS;
   protected readonly priorityKeys = PRIORITY_KEYS;
   protected readonly priorities = Priority.options;
-  protected readonly bindingKeys = BINDING_KEYS;
-  protected readonly bindings = Binding.options;
-  protected readonly releaseKindKeys = RELEASE_KIND_KEYS;
-  protected readonly releaseKinds = ReleaseKind.options;
-  protected readonly sizes = VINYL_SIZES;
-  protected readonly sizeText = VINYL_SIZE_TEXT;
-  protected readonly speeds = VinylSpeed.options;
-  protected readonly speedText = VINYL_SPEED_TEXT;
   protected readonly consumedKeys = CONSUMED_KEYS;
-  protected readonly languages = LANGUAGE_OPTIONS;
-  protected readonly countries = COUNTRY_OPTIONS;
   protected readonly notesLimit = ITEM_LIMITS.notes;
   protected readonly errorKey = formErrorKey;
 
   protected readonly model = computed(() => this.form()().value());
 
-  /** The ISBN-13 a typed ISBN-10 or hyphenated ISBN will be stored as, when it differs. */
-  protected readonly convertedIsbn = computed(() => {
-    const typed = this.model().book.isbn.trim();
-    const isbn13 = normaliseIsbn(typed);
-    return isbn13 && isbn13 !== typed ? hyphenateIsbn(isbn13) : undefined;
-  });
+  /**
+   * The chosen item type's fields components. Each takes the fields of its own type, which
+   * `detailsForm` passes, so the outlet sees them only as components.
+   */
+  protected readonly typeForm = computed<{ details: Type<unknown>; basics?: Type<unknown> }>(
+    () => ITEM_TYPE_FORMS[this.model().itemType],
+  );
+
+  /** The chosen type's fields, which its components edit. */
+  protected readonly detailsForm = computed(() => this.form()[this.model().itemType]);
 
   /**
    * The sections the index ticks: something in them is filled in and none of their fields has an
@@ -150,11 +125,10 @@ export class ItemFormFields {
   protected readonly done = computed<Record<SectionId, boolean>>(() => {
     const form = this.form();
     const model = this.model();
-    const details = model.itemType === 'book' ? form.book : form.vinyl;
     const owned = model.ownershipStatus === 'owned';
     return {
       basics: isFilled(model.title) && form.title().valid(),
-      details: Object.values(model[model.itemType]).some(isFilled) && details().valid(),
+      details: Object.values(model[model.itemType]).some(isFilled) && this.detailsForm()().valid(),
       status: form.ownershipStatus().valid(),
       purchase:
         owned && (isFilled(model.price) || isFilled(model.purchaseDate)) && form.price().valid(),
