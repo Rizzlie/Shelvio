@@ -2,6 +2,8 @@
 :host {
   display: grid;
   place-items: center;
+  align-content: center;
+  gap: 16px;
   min-height: 100dvh;
   padding: 16px;
   box-sizing: border-box;
