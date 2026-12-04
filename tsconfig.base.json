@@ -36,6 +36,8 @@
       "@shelvio/api/collections/feature": ["./libs/api/collections/feature/src/index.ts"],
       "@shelvio/api/clock": ["./libs/api/clock/src/index.ts"],
       "@shelvio/api/clock/testing": ["./libs/api/clock/src/testing/index.ts"],
+      "@shelvio/web/collections/data-access": ["./libs/web/collections/data-access/src/index.ts"],
+      "@shelvio/web/collections/feature": ["./libs/web/collections/feature/src/index.ts"],
       "@shelvio/web/shell": ["./libs/web/shell/src/index.ts"],
       "@shelvio/web/about/feature": ["./libs/web/about/feature/src/index.ts"]
     }

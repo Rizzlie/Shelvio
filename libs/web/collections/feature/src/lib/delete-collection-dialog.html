@@ -1,0 +1,24 @@
+<ng-container *transloco="let t">
+  <h2 mat-dialog-title>{{ t('collections.deleteDialog.title', { name: data.name }) }}</h2>
+  <mat-dialog-content>
+    <p>{{ t('collections.deleteDialog.warning') }}</p>
+    <mat-form-field>
+      <mat-label>{{ t('collections.deleteDialog.confirmLabel') }}</mat-label>
+      <input matInput autocomplete="off" [formField]="confirmation.typedName" />
+    </mat-form-field>
+  </mat-dialog-content>
+  <mat-dialog-actions>
+    <button mat-button type="button" [mat-dialog-close]="false">
+      {{ t('shared.actions.cancel') }}
+    </button>
+    <button
+      mat-flat-button
+      class="danger"
+      type="button"
+      [disabled]="!nameMatches()"
+      [mat-dialog-close]="true"
+    >
+      {{ t('collections.deleteDialog.confirm') }}
+    </button>
+  </mat-dialog-actions>
+</ng-container>

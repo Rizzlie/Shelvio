@@ -1,0 +1,20 @@
+<ng-container *transloco="let t; prefix: 'collections'">
+  <header>
+    <div class="title">
+      <h1>{{ current().name }}</h1>
+      <span class="role">{{ t(roleKey()) }}</span>
+    </div>
+    <a mat-button [routerLink]="settingsLink()">
+      <mat-icon fontIcon="settings" />
+      {{ t('page.settings') }}
+    </a>
+    <button mat-flat-button type="button" disabled>
+      <mat-icon fontIcon="add" />
+      {{ t('page.add') }}
+    </button>
+  </header>
+  <section class="empty">
+    <p>{{ t('page.empty') }}</p>
+    <button mat-stroked-button type="button" disabled>{{ t('page.addFirst') }}</button>
+  </section>
+</ng-container>

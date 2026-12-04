@@ -10,12 +10,12 @@ Inside, `ShellLayout` (`app-shell-layout`) is the frame: a 260 px sidebar beside
 
 Fill them in `SignedInShell`'s template by putting an element with the slot's attribute inside `<app-shell-layout>`:
 
-| Slot             | Where                       | Filled by                                                                                                                              |
-| ---------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `[shellNav]`     | sidebar, under the wordmark | `mvp-browse` ("Wszystko", "Lista życzeń"), `mvp-catalog` ("Moje kolekcje" + "Nowa"), `mvp-sharing` ("Udostępnione mi" with role chips) |
-| `[shellAccount]` | sidebar bottom              | this library (theme switch, account row, "O aplikacji" link)                                                                           |
-| `[shellSearch]`  | top bar; own row on a phone | `mvp-browse` ("Szukaj po tytule, twórcy, ISBN…")                                                                                       |
-| `[shellAdd]`     | top bar, desktop only       | `mvp-catalog` ("Dodaj")                                                                                                                |
-| `[shellFab]`     | bottom right, phone only    | `mvp-catalog` (the "Dodaj" FAB)                                                                                                        |
+| Slot             | Where                       | Filled by                                                                                                                                                        |
+| ---------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[shellNav]`     | sidebar, under the wordmark | `mvp-browse` ("Wszystko", "Lista życzeń"), `mvp-catalog` ("Moje kolekcje" + "Nowa": `CollectionsNav`, filled), `mvp-sharing` ("Udostępnione mi" with role chips) |
+| `[shellAccount]` | sidebar bottom              | this library (theme switch, account row, "O aplikacji" link)                                                                                                     |
+| `[shellSearch]`  | top bar; own row on a phone | `mvp-browse` ("Szukaj po tytule, twórcy, ISBN…")                                                                                                                 |
+| `[shellAdd]`     | top bar, desktop only       | `mvp-catalog` ("Dodaj")                                                                                                                                          |
+| `[shellFab]`     | bottom right, phone only    | `mvp-catalog` (the "Dodaj" FAB)                                                                                                                                  |
 
 A link in `[shellNav]` needs no code to close the phone drawer: every navigation closes it.

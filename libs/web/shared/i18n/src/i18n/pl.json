@@ -21,6 +21,10 @@
       },
       "unknown": "Coś poszło nie tak. Spróbuj ponownie za chwilę."
     },
+    "actions": {
+      "cancel": "Anuluj",
+      "save": "Zapisz"
+    },
     "wordmark": "Shelvio",
     "signOut": "Wyloguj",
     "about": "O aplikacji",
