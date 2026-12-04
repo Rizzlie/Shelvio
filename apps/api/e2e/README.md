@@ -15,7 +15,7 @@ Before anything else, both entries pass `e2e-environment.ts`: they refuse to sta
 
 ## Synthetic accounts and the seed
 
-`owner`, `contributor`, `viewer`, `invited`, `outsider` (`<name>@example.test`). The seed creates users for `owner`, `contributor` and `viewer` (matched by `sub`); `main.js` sets the allowlist to `owner` alone. `invited` and `outsider` have no user.
+`owner`, `contributor`, `viewer`, `invited`, `outsider` (`<name>@example.test`). The seed creates users for `owner`, `contributor` and `viewer` (matched by `sub`); `main.js` sets the allowlist to `owner` alone. `invited` and `outsider` have no user. `owner` also owns the collection "Dom" (`seed/catalog.ts`), for read-only tests.
 
 The seed is a list of parts (`seed/index.ts`) run in order in one transaction. A later spec adds its own part file (the seed collection, Shares, the Invitation) and appends it to `SEED_PARTS`.
 
