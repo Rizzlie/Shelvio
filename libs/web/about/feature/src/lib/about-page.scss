@@ -1,0 +1,90 @@
+:host {
+  display: flex;
+  justify-content: center;
+  min-height: 100dvh;
+  padding: 24px 16px;
+  box-sizing: border-box;
+}
+
+main {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  max-width: 40rem;
+  height: fit-content;
+  padding: 40px 32px;
+  box-sizing: border-box;
+  background: var(--mat-sys-surface);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-large);
+}
+
+section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 24px;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+}
+
+h1 {
+  font: var(--mat-sys-headline-large);
+  color: var(--mat-sys-on-surface);
+}
+
+h2 {
+  font: var(--mat-sys-title-large);
+  color: var(--mat-sys-on-surface);
+}
+
+p,
+li span {
+  font: var(--mat-sys-body-large);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+ul {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+a {
+  color: var(--mat-sys-primary);
+  font-weight: 600;
+}
+
+li a {
+  font: var(--mat-sys-title-medium);
+}
+
+h2 a {
+  font-weight: inherit;
+}
+
+.back {
+  align-self: flex-start;
+  font: var(--mat-sys-label-large);
+}
+
+@media (max-width: 767.98px) {
+  main {
+    padding: 24px 20px;
+  }
+}

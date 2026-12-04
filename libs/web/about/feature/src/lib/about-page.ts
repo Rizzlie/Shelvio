@@ -1,4 +1,4 @@
-import { Component, computed, input } from '@angular/core';
+import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
@@ -14,6 +14,9 @@ interface MetadataSource {
  * The sources ADR-0004 requires the page to credit, books first, then records. Discogs is not
  * here: it gets its own non-affiliation notice instead.
  */
+/** Where rights holders write about data or covers. A placeholder until the real one is chosen. */
+const rightsContactEmail = 'contact@example.com';
+
 const metadataSources: readonly MetadataSource[] = [
   {
     href: 'https://data.bn.org.pl',
@@ -51,139 +54,11 @@ const metadataSources: readonly MetadataSource[] = [
 @Component({
   imports: [RouterLink, TranslocoDirective],
   selector: 'app-about-page',
-  template: `
-    <main *transloco="let t; prefix: 'about'">
-      <h1>{{ t('page.title') }}</h1>
-      <p>{{ t('page.intro') }}</p>
-
-      <section>
-        <h2>{{ t('sourcesSection.title') }}</h2>
-        <p>{{ t('sourcesSection.intro') }}</p>
-        <ul>
-          @for (source of sources; track source.href) {
-            <li>
-              <a [href]="source.href">{{ t(source.name) }}</a>
-              <span>{{ t(source.note) }}</span>
-            </li>
-          }
-        </ul>
-      </section>
-
-      <section>
-        <h2>
-          <a href="https://www.discogs.com">{{ t('discogsSection.title') }}</a>
-        </h2>
-        <p lang="en">{{ t('discogsSection.notice') }}</p>
-      </section>
-
-      <section>
-        <h2>{{ t('contactSection.title') }}</h2>
-        <p>
-          {{ t('contactSection.text') }}
-          <a [href]="rightsContactHref()">{{ rightsContactEmail() }}</a>
-        </p>
-      </section>
-
-      <a class="back" routerLink="/">{{ t('page.back') }}</a>
-    </main>
-  `,
-  styles: `
-    :host {
-      display: flex;
-      justify-content: center;
-      min-height: 100dvh;
-      padding: 24px 16px;
-      box-sizing: border-box;
-    }
-
-    main {
-      display: flex;
-      flex-direction: column;
-      gap: 24px;
-      width: 100%;
-      max-width: 40rem;
-      height: fit-content;
-      padding: 40px 32px;
-      box-sizing: border-box;
-      background: var(--mat-sys-surface);
-      border: 1px solid var(--mat-sys-outline-variant);
-      border-radius: var(--mat-sys-corner-large);
-    }
-
-    section {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      padding-top: 24px;
-      border-top: 1px solid var(--mat-sys-outline-variant);
-    }
-
-    h1,
-    h2,
-    p,
-    ul {
-      margin: 0;
-    }
-
-    h1 {
-      font: var(--mat-sys-headline-large);
-      color: var(--mat-sys-on-surface);
-    }
-
-    h2 {
-      font: var(--mat-sys-title-large);
-      color: var(--mat-sys-on-surface);
-    }
-
-    p,
-    li span {
-      font: var(--mat-sys-body-large);
-      color: var(--mat-sys-on-surface-variant);
-    }
-
-    ul {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      padding: 0;
-      list-style: none;
-    }
-
-    li {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-
-    a {
-      color: var(--mat-sys-primary);
-      font-weight: 600;
-    }
-
-    li a {
-      font: var(--mat-sys-title-medium);
-    }
-
-    h2 a {
-      font-weight: inherit;
-    }
-
-    .back {
-      align-self: flex-start;
-      font: var(--mat-sys-label-large);
-    }
-
-    @media (max-width: 767.98px) {
-      main {
-        padding: 24px 20px;
-      }
-    }
-  `,
+  templateUrl: './about-page.html',
+  styleUrl: './about-page.scss',
 })
 export class AboutPage {
-  /** Where rights holders write, from the route's `data` (see `aboutRoutes`). */
-  readonly rightsContactEmail = input.required<string>();
-
-  protected readonly rightsContactHref = computed(() => `mailto:${this.rightsContactEmail()}`);
+  protected readonly rightsContactEmail = rightsContactEmail;
+  protected readonly rightsContactHref = `mailto:${rightsContactEmail}`;
   protected readonly sources = metadataSources;
 }

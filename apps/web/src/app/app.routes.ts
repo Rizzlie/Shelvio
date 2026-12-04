@@ -20,7 +20,6 @@ export const appRoutes: Routes = [
   },
   {
     path: routePath(ABOUT_PATH),
-    data: { rightsContactEmail: SHELVIO_RIGHTS_CONTACT_EMAIL },
     loadChildren: () => import('@shelvio/web/about/feature').then((m) => m.aboutRoutes),
   },
   {

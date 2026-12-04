@@ -83,7 +83,7 @@ describe('app routes', () => {
   });
 
   it('shows anyone the "O aplikacji" page, with the credits and the rights contact, without asking who is signed in', async () => {
-    await harness.navigateByUrl('/o-aplikacji');
+    await harness.navigateByUrl('/about');
 
     await vi.waitFor(() => expect(shownText()).toContain('is a trademark of Zink Media, LLC.'));
     const page = harness.routeNativeElement;
@@ -96,9 +96,8 @@ describe('app routes', () => {
     ]) {
       expect(page?.textContent).toContain(source);
     }
-    // The build define's value, which `vite.config.mts` sets for the tests as the build does.
-    expect(page?.querySelector('a[href="mailto:prawa@shelvio.test"]')?.textContent).toBe(
-      'prawa@shelvio.test',
+    expect(page?.querySelector('a[href="mailto:contact@example.com"]')?.textContent).toBe(
+      'contact@example.com',
     );
   });
 });

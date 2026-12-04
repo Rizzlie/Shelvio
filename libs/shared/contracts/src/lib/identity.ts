@@ -23,4 +23,4 @@ export type Me = z.infer<typeof Me>;
 export const NO_ACCESS_PATH = '/no-access';
 
 /** The web app's public "O aplikacji" page, linked from the sign-in screen and the sidebar. */
-export const ABOUT_PATH = '/o-aplikacji';
+export const ABOUT_PATH = '/about';

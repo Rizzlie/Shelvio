@@ -1,9 +1,6 @@
 /// <reference types='vitest' />
 import { defineConfig } from 'vite';
 import angular from '@analogjs/vite-plugin-angular';
-import project from './project.json' with { type: 'json' };
-
-const buildDefines: Record<string, string> = project.targets.build.options.define;
 
 export default defineConfig(() => ({
   root: import.meta.dirname,
@@ -12,8 +9,6 @@ export default defineConfig(() => ({
     tsconfigPaths: true,
   },
   plugins: [angular()],
-  // The build target's defines (project.json), so code that reads them runs under test too.
-  define: buildDefines,
   // Uncomment this if you are using workers.
   // worker: {
   //  plugins: [],
