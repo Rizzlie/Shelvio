@@ -2,17 +2,19 @@
   <form (submit)="save($event)">
     <header>
       <h1>{{ t('add.title') }}</h1>
-      <mat-form-field class="target" subscriptSizing="dynamic">
-        <mat-label>{{ t('add.collection') }}</mat-label>
-        <mat-select [formField]="targetForm">
-          @for (target of targets(); track target.id) {
-          <mat-option [value]="target.id">{{ target.name }}</mat-option>
+      <div class="target">
+        <span class="label" id="add-target-label">{{ t('add.collection') }}</span>
+        <mat-form-field>
+          <mat-select aria-labelledby="add-target-label" [formField]="targetForm">
+            @for (target of targets(); track target.id) {
+            <mat-option [value]="target.id">{{ target.name }}</mat-option>
+            }
+          </mat-select>
+          @if (targetForm().touched() && targetForm().invalid()) {
+          <mat-error>{{ t('add.noCollection') }}</mat-error>
           }
-        </mat-select>
-        @if (targetForm().touched() && targetForm().invalid()) {
-        <mat-error>{{ t('add.noCollection') }}</mat-error>
-        }
-      </mat-form-field>
+        </mat-form-field>
+      </div>
     </header>
 
     <mat-tab-group mat-stretch-tabs="false" animationDuration="0ms">
@@ -25,10 +27,11 @@
       @if (itemForm().dirty()) {
       <span class="unsaved">{{ t('form.unsaved') }}</span>
       }
-      <button mat-button type="button" (click)="cancel()">
+      <button mat-stroked-button type="button" (click)="cancel()">
         {{ 'shared.actions.cancel' | transloco }}
       </button>
       <button mat-flat-button type="submit" [disabled]="itemForm().submitting()">
+        <mat-icon fontIcon="check" />
         {{ 'shared.actions.save' | transloco }}
       </button>
     </div>

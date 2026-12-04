@@ -12,7 +12,13 @@ import {
 import { form, FormField, required, submit } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
 import { MatOption } from '@angular/material/core';
-import { MatError, MatFormField, MatLabel } from '@angular/material/form-field';
+import {
+  MAT_FORM_FIELD_DEFAULT_OPTIONS,
+  MatError,
+  MatFormField,
+  type MatFormFieldDefaultOptions,
+} from '@angular/material/form-field';
+import { MatIcon } from '@angular/material/icon';
 import { MatSelect } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTab, MatTabGroup } from '@angular/material/tabs';
@@ -24,6 +30,12 @@ import { itemLink, ItemsClient } from '@shelvio/web/catalog/data-access';
 import { CollectionsStore } from '@shelvio/web/collections/data-access';
 import { ItemFormFields } from '../item-form/item-form-fields';
 import { emptyItemForm, itemFormSchema, toCreateItem } from '../item-form/item-form-model';
+
+/** The item form's fields: outlined, with their labels above them (UI mockup 13/14). */
+const FORM_FIELDS: MatFormFieldDefaultOptions = {
+  appearance: 'outline',
+  subscriptSizing: 'dynamic',
+};
 
 const ADDED = marker('add.added', undefined, 'catalog');
 const VIEW = marker('add.view', undefined, 'catalog');
@@ -42,7 +54,7 @@ const VIEW = marker('add.view', undefined, 'catalog');
     MatButton,
     MatError,
     MatFormField,
-    MatLabel,
+    MatIcon,
     MatOption,
     MatSelect,
     MatTab,
@@ -50,6 +62,7 @@ const VIEW = marker('add.view', undefined, 'catalog');
     TranslocoDirective,
     TranslocoPipe,
   ],
+  providers: [{ provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: FORM_FIELDS }],
   selector: 'app-add-item-page',
   templateUrl: './add-item-page.html',
   styleUrl: './add-item-page.scss',

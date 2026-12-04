@@ -2,12 +2,16 @@ import type { Page } from '@playwright/test';
 import { createCollection, uniqueName } from './collections';
 import { expect, test } from './fixtures';
 
-/** Saves the form, then opens the new item from the snackbar's "Zobacz". */
+/**
+ * Saves the form, then opens the new item from the snackbar's "Zobacz". A previous save's
+ * snackbar has the same text, so this waits for it to close first (it stays 6 seconds).
+ */
 async function saveAndView(page: Page, collection: string) {
+  const snackBars = page.locator('mat-snack-bar-container');
+  await expect(snackBars).toHaveCount(0, { timeout: 10_000 });
   await page.getByRole('button', { name: 'Zapisz' }).click();
-  const snackBar = page.getByText(`Dodano do kolekcji ${collection}`);
-  await expect(snackBar).toBeVisible();
-  await page.getByRole('button', { name: 'Zobacz' }).click();
+  await expect(snackBars).toContainText(`Dodano do kolekcji ${collection}`);
+  await snackBars.getByRole('button', { name: 'Zobacz' }).click();
 }
 
 test('the owner adds a book and a record by hand and finds each on its page and in the collection', async ({

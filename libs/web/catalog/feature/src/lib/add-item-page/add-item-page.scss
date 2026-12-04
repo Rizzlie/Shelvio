@@ -1,10 +1,27 @@
+@use '@angular/material' as mat;
+
+:host {
+  display: block;
+
+  // Compact outlined fields with hairline borders, for the whole page (labels stand above).
+  @include mat.form-field-overrides(
+    (
+      container-height: 40px,
+      container-vertical-padding: 8px,
+      outlined-container-shape: 6px,
+      outlined-outline-color: var(--mat-sys-outline-variant),
+      outlined-hover-outline-color: var(--mat-sys-outline),
+    )
+  );
+}
+
 header {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 8px 24px;
-  margin-bottom: 8px;
+  gap: 16px 24px;
+  margin-bottom: 16px;
 }
 
 h1 {
@@ -14,7 +31,15 @@ h1 {
 }
 
 .target {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   width: min(100%, 280px);
+}
+
+.label {
+  font: var(--mat-sys-label-medium);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 app-item-form-fields {
@@ -39,13 +64,25 @@ app-item-form-fields {
   margin: 24px -32px -32px;
   padding: 12px 32px;
   border-top: 1px solid var(--mat-sys-outline-variant);
-  background: var(--mat-sys-background);
+  background: var(--mat-sys-surface);
 }
 
 .unsaved {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin-right: auto;
   font: var(--mat-sys-label-large);
   color: var(--mat-sys-on-surface-variant);
+}
+
+/* The dot of unsaved changes. */
+.unsaved::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mat-sys-error);
 }
 
 @media (max-width: 767.98px) {

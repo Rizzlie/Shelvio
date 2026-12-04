@@ -52,6 +52,13 @@ export const RELEASE_KIND_KEYS = {
 } as const satisfies Record<ReleaseKind, string>;
 
 /** Sizes and speeds are shown as numbers, not translated. */
+/**
+ * Record sizes in the order the form offers them, largest first (UI brief 3.5). Not
+ * `VinylSize.options`: Zod keeps enum values as object keys, which puts integer-like ones in
+ * ascending order.
+ */
+export const VINYL_SIZES = ['12', '10', '7'] as const satisfies readonly VinylSize[];
+
 export const VINYL_SIZE_TEXT = {
   '12': '12″',
   '10': '10″',

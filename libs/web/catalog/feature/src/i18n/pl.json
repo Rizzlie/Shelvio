@@ -44,6 +44,7 @@
   },
   "form": {
     "sectionIndex": "Sekcje formularza",
+    "sectionDone": "uzupełniona",
     "sections": {
       "basics": "Podstawowe",
       "details": "Szczegóły",
@@ -53,6 +54,7 @@
     },
     "itemType": "Typ",
     "title": "Tytuł",
+    "required": "Wymagane",
     "subtitle": "Podtytuł",
     "book": {
       "publisher": "Wydawca",

@@ -4,8 +4,6 @@ import type { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { TestBed } from '@angular/core/testing';
 import { MatButtonToggleHarness } from '@angular/material/button-toggle/testing';
-import { MatFormFieldHarness } from '@angular/material/form-field/testing';
-import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSnackBarHarness } from '@angular/material/snack-bar/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -127,10 +125,25 @@ describe('catalog', () => {
       await vi.waitFor(() => expect(root().querySelector('h1')).not.toBeNull(), lazyPage);
     }
 
-    const input = async (label: string) =>
-      (await page.getHarness(MatFormFieldHarness.with({ floatingLabelText: label }))).getControl(
-        MatInputHarness,
-      ) as Promise<MatInputHarness>;
+    /** The input or textarea the label `text` names. */
+    const field = (text: string) => {
+      const label = [...root().querySelectorAll('label')].find(
+        (candidate) => candidate.textContent?.trim() === text,
+      );
+      return root().querySelector<HTMLInputElement>(`[id="${label?.getAttribute('for')}"]`);
+    };
+
+    /** Types `value` into the field the label `text` names, as a person would. */
+    async function type(text: string, value: string) {
+      const input = field(text);
+      if (!input) throw new Error(`No field labelled "${text}"`);
+      input.focus();
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      input.dispatchEvent(new Event('blur'));
+      await harness.fixture.whenStable();
+    }
+
     const toggle = (text: string) => page.getHarness(MatButtonToggleHarness.with({ text }));
 
     /**
@@ -161,15 +174,15 @@ describe('catalog', () => {
       expect(await (await toggle('Książka')).isChecked()).toBe(true);
       expect(text()).toContain('Dom');
 
-      await (await input('Tytuł')).setValue('  Solaris ');
-      await (await input('Wydawca')).setValue('Wydawnictwo Literackie');
-      await (await input('Rok')).setValue('2012');
-      await (await input('ISBN')).setValue('83-7054-153-4');
+      await type('Tytuł', '  Solaris ');
+      await type('Wydawca', 'Wydawnictwo Literackie');
+      await type('Rok', '2012');
+      await type('ISBN', '83-7054-153-4');
       expect(text()).toContain('Zapisany jako ISBN-13: 978-83-7054-153-8');
       await (await page.getHarness(MatButtonToggleHarness.with({ text: 'Mam' }))).check();
       root().querySelector<HTMLButtonElement>('button[aria-label="4 gwiazdki"]')?.click();
-      await (await input('Cena')).setValue('39,90');
-      await (await input('Notatki')).setValue('Prezent');
+      await type('Cena', '39,90');
+      await type('Notatki', 'Prezent');
       expect(text()).toContain('Niezapisane zmiany');
 
       save();
@@ -205,7 +218,7 @@ describe('catalog', () => {
       const snackBar = await overlay.getHarness(MatSnackBarHarness);
       expect(await snackBar.getMessage()).toBe('Dodano do kolekcji Dom');
       expect(await snackBar.getActionDescription()).toBe('Zobacz');
-      expect(await (await input('Tytuł')).getValue()).toBe('');
+      expect(field('Tytuł')?.value).toBe('');
       expect(await (await toggle('Książka')).isChecked()).toBe(true);
       expect(text()).not.toContain('Niezapisane zmiany');
 
@@ -227,11 +240,11 @@ describe('catalog', () => {
       expect(text()).toContain('Płyty');
       expect(text()).toContain('Cena i data zakupu zostaną zachowane');
 
-      await (await input('Tytuł')).setValue('Astigmatic');
-      await (await input('Liczba płyt')).setValue('1');
+      await type('Tytuł', 'Astigmatic');
+      await type('Liczba płyt', '1');
       await (await toggle('12″')).check();
       await (await toggle('33⅓')).check();
-      await (await input('Kod kreskowy')).setValue('5 902 600 000 000');
+      await type('Kod kreskowy', '5 902 600 000 000');
 
       save();
       const body = await answerCreate(plyty, {
@@ -254,10 +267,45 @@ describe('catalog', () => {
       );
     });
 
+    it('numbers the sections in the index and ticks each one filled in without errors', async () => {
+      await openAddItem(`/add?collection=${dom.id}`);
+      const index = () =>
+        [...root().querySelectorAll('nav.index li button')].map((button) => [
+          button.textContent?.replace(/\s+/g, ' ').trim(),
+          !!button.querySelector('.done'),
+        ]);
+      expect(index()).toEqual([
+        ['1. Podstawowe', false],
+        ['2. Szczegóły', false],
+        ['3. Status i ocena', true],
+        ['4. Zakup', false],
+        ['5. Notatki', false],
+      ]);
+
+      await type('Tytuł', 'Solaris');
+      await type('Rok', '93');
+      await type('Cena', '39,90');
+
+      await vi.waitFor(() =>
+        expect(index().map(([, done]) => done)).toEqual([true, false, true, true, false]),
+      );
+      await type('Rok', '1993');
+      await vi.waitFor(() => expect(index()[1]).toEqual(['2. Szczegóły', true]));
+    });
+
+    it('counts choosing stars as an unsaved change', async () => {
+      await openAddItem(`/add?collection=${dom.id}`);
+      expect(text()).not.toContain('Niezapisane zmiany');
+
+      root().querySelector<HTMLButtonElement>('button[aria-label="2 gwiazdki"]')?.click();
+
+      await vi.waitFor(() => expect(text()).toContain('Niezapisane zmiany'));
+    });
+
     it('sends nothing until the title is filled and each field holds what the API accepts', async () => {
       await openAddItem(`/add?collection=${dom.id}`);
-      await (await input('Rok')).setValue('93');
-      await (await input('ISBN')).setValue('83-7054-153-5');
+      await type('Rok', '93');
+      await type('ISBN', '83-7054-153-5');
 
       save();
       await harness.fixture.whenStable();

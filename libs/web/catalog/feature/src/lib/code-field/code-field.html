@@ -1,7 +1,8 @@
+<label class="label" [for]="inputId">{{ label() }}</label>
 <mat-form-field>
-  <mat-label>{{ label() }}</mat-label>
   <input
     matInput
+    [id]="inputId"
     [matAutocomplete]="list"
     [value]="query()"
     (input)="query.set($any($event.target).value)"

@@ -18,7 +18,7 @@ import {
   MatDatepickerInput,
   MatDatepickerToggle,
 } from '@angular/material/datepicker';
-import { MatError, MatFormField, MatHint, MatLabel, MatSuffix } from '@angular/material/form-field';
+import { MatError, MatFormField, MatHint, MatSuffix } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
 import { MatSelect } from '@angular/material/select';
@@ -33,7 +33,6 @@ import {
   OwnershipStatus,
   Priority,
   ReleaseKind,
-  VinylSize,
   VinylSpeed,
 } from '@shelvio/shared/contracts';
 import { hyphenateIsbn } from '@shelvio/web/shared/formatting/isbn';
@@ -48,6 +47,7 @@ import {
   PRIORITY_KEYS,
   RELEASE_KIND_KEYS,
   VINYL_SIZE_TEXT,
+  VINYL_SIZES,
   VINYL_SPEED_TEXT,
 } from '../labels';
 import type { ItemFormModel } from './item-form-model';
@@ -62,6 +62,15 @@ const SECTIONS = [
 ] as const;
 
 type SectionId = (typeof SECTIONS)[number]['id'];
+
+/** Each section's number beside its heading, from its place in the index. */
+const SECTION_NUMBERS = Object.fromEntries(
+  SECTIONS.map(({ id }, index) => [id, index + 1]),
+) as Record<SectionId, number>;
+
+/** Whether a form value counts as filled in: text with something in it, a ticked box. */
+const isFilled = (value: unknown): boolean =>
+  typeof value === 'string' ? value.trim() !== '' : value === true || value instanceof Date;
 
 /** Stars a rating can have. */
 const STARS = [1, 2, 3, 4, 5] as const;
@@ -89,7 +98,6 @@ const STARS = [1, 2, 3, 4, 5] as const;
     MatIcon,
     MatIconButton,
     MatInput,
-    MatLabel,
     MatOption,
     MatSelect,
     MatSlideToggle,
@@ -104,6 +112,7 @@ export class ItemFormFields {
   readonly form = input.required<FieldTree<ItemFormModel>>();
 
   protected readonly sections = SECTIONS;
+  protected readonly numbers = SECTION_NUMBERS;
   protected readonly stars = STARS;
   protected readonly itemTypes = ItemType.options;
   protected readonly itemTypeKeys = ITEM_TYPE_KEYS;
@@ -115,7 +124,7 @@ export class ItemFormFields {
   protected readonly bindings = Binding.options;
   protected readonly releaseKindKeys = RELEASE_KIND_KEYS;
   protected readonly releaseKinds = ReleaseKind.options;
-  protected readonly sizes = VinylSize.options;
+  protected readonly sizes = VINYL_SIZES;
   protected readonly sizeText = VINYL_SIZE_TEXT;
   protected readonly speeds = VinylSpeed.options;
   protected readonly speedText = VINYL_SPEED_TEXT;
@@ -132,6 +141,25 @@ export class ItemFormFields {
     const typed = this.model().book.isbn.trim();
     const isbn13 = normaliseIsbn(typed);
     return isbn13 && isbn13 !== typed ? hyphenateIsbn(isbn13) : undefined;
+  });
+
+  /**
+   * The sections the index ticks: something in them is filled in and none of their fields has an
+   * error. Status always is (it starts as Mam); Zakup counts only for Mam.
+   */
+  protected readonly done = computed<Record<SectionId, boolean>>(() => {
+    const form = this.form();
+    const model = this.model();
+    const details = model.itemType === 'book' ? form.book : form.vinyl;
+    const owned = model.ownershipStatus === 'owned';
+    return {
+      basics: isFilled(model.title) && form.title().valid(),
+      details: Object.values(model[model.itemType]).some(isFilled) && details().valid(),
+      status: form.ownershipStatus().valid(),
+      purchase:
+        owned && (isFilled(model.price) || isFilled(model.purchaseDate)) && form.price().valid(),
+      notes: isFilled(model.notes) && form.notes().valid(),
+    };
   });
 
   /** The section in view, marked in the index. */
@@ -161,7 +189,10 @@ export class ItemFormFields {
       ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
+  /** Sets the rating from the stars, which no `[formField]` marks as changed, so this does. */
   protected rate(stars: number): void {
-    this.form().rating().value.set(stars);
+    const rating = this.form().rating();
+    rating.value.set(stars);
+    rating.markAsDirty();
   }
 }
