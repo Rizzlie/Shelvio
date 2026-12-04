@@ -3,9 +3,7 @@ import { computed, inject } from '@angular/core';
 import { signalStore, withComputed, withMethods, withProps } from '@ngrx/signals';
 import { Collection, CollectionList } from '@shelvio/shared/contracts';
 import { firstValueFrom, map } from 'rxjs';
-
-const COLLECTIONS_URL = '/api/collections';
-const collectionUrl = (id: string) => `${COLLECTIONS_URL}/${encodeURIComponent(id)}`;
+import { COLLECTIONS_URL, collectionUrl } from './collections-api';
 
 /**
  * The signed-in person's collections, as the sidebar lists them: `collections()` in the API's

@@ -16,71 +16,8 @@ import { NewCollectionDialog } from './new-collection-dialog';
   imports: [MatButton, MatIcon, RouterLink, RouterLinkActive, TranslocoDirective],
   providers: [collectionsScope],
   selector: 'app-collections-nav',
-  template: `
-    <nav *transloco="let t; prefix: 'collections.nav'" [attr.aria-labelledby]="headingId">
-      <div class="heading">
-        <h2 [id]="headingId">{{ t('mine') }}</h2>
-        <button mat-button type="button" (click)="openNewCollection()">
-          <mat-icon fontIcon="add" />
-          {{ t('new') }}
-        </button>
-      </div>
-      <ul>
-        @for (collection of collections.collections(); track collection.id) {
-          <li>
-            <a
-              [routerLink]="link(collection.id)"
-              routerLinkActive="active"
-              ariaCurrentWhenActive="page"
-            >
-              {{ collection.name }}
-            </a>
-          </li>
-        }
-      </ul>
-    </nav>
-  `,
-  styles: `
-    .heading {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    h2 {
-      margin: 0;
-      font: var(--mat-sys-title-small);
-      color: var(--mat-sys-on-surface-variant);
-    }
-
-    ul {
-      margin: 4px 0 0;
-      padding: 0;
-      list-style: none;
-    }
-
-    a {
-      display: block;
-      overflow: hidden;
-      padding: 8px 12px;
-      border-radius: var(--mat-sys-corner-full);
-      font: var(--mat-sys-body-large);
-      color: var(--mat-sys-on-surface);
-      text-decoration: none;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    a:hover {
-      background: var(--mat-sys-surface-container-high);
-    }
-
-    a.active {
-      background: var(--mat-sys-secondary-container);
-      color: var(--mat-sys-on-secondary-container);
-    }
-  `,
+  templateUrl: './collections-nav.html',
+  styleUrl: './collections-nav.scss',
 })
 export class CollectionsNav {
   protected readonly collections = inject(CollectionsStore);

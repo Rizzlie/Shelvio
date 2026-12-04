@@ -1,0 +1,22 @@
+<ng-container *transloco="let t">
+  <form (submit)="rename($event)">
+    <mat-form-field>
+      <mat-label>{{ t('collections.settings.general.name') }}</mat-label>
+      <input matInput [formField]="nameForm.name" />
+      @if (nameError(); as key) {
+      <mat-error>{{ t(key) }}</mat-error>
+      }
+    </mat-form-field>
+    <button mat-flat-button type="submit" [disabled]="nameForm().submitting()">
+      {{ t('shared.actions.save') }}
+    </button>
+  </form>
+
+  <section class="danger" aria-labelledby="delete-collection-heading">
+    <h2 id="delete-collection-heading">{{ t('collections.settings.general.deleteTitle') }}</h2>
+    <p>{{ t('collections.settings.general.deleteWarning') }}</p>
+    <button mat-stroked-button type="button" (click)="delete()">
+      {{ t('collections.settings.general.delete') }}
+    </button>
+  </section>
+</ng-container>

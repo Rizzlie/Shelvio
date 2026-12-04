@@ -36,42 +36,8 @@ export interface DeleteCollectionData {
   ],
   providers: [collectionsScope],
   selector: 'app-delete-collection-dialog',
-  template: `
-    <ng-container *transloco="let t">
-      <h2 mat-dialog-title>{{ t('collections.deleteDialog.title', { name: data.name }) }}</h2>
-      <mat-dialog-content>
-        <p>{{ t('collections.deleteDialog.warning') }}</p>
-        <mat-form-field>
-          <mat-label>{{ t('collections.deleteDialog.confirmLabel') }}</mat-label>
-          <input matInput autocomplete="off" [formField]="confirmation.typedName" />
-        </mat-form-field>
-      </mat-dialog-content>
-      <mat-dialog-actions>
-        <button mat-button type="button" [mat-dialog-close]="false">
-          {{ t('shared.actions.cancel') }}
-        </button>
-        <button
-          mat-flat-button
-          class="danger"
-          type="button"
-          [disabled]="!nameMatches()"
-          [mat-dialog-close]="true"
-        >
-          {{ t('collections.deleteDialog.confirm') }}
-        </button>
-      </mat-dialog-actions>
-    </ng-container>
-  `,
-  styles: `
-    mat-form-field {
-      width: 100%;
-    }
-
-    .danger {
-      --mat-button-filled-container-color: var(--mat-sys-error);
-      --mat-button-filled-label-text-color: var(--mat-sys-on-error);
-    }
-  `,
+  templateUrl: './delete-collection-dialog.html',
+  styleUrl: './delete-collection-dialog.scss',
 })
 export class DeleteCollectionDialog {
   protected readonly data = inject<DeleteCollectionData>(MAT_DIALOG_DATA);

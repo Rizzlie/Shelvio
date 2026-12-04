@@ -1,0 +1,22 @@
+<ng-container *transloco="let t; prefix: 'collections'">
+  <header>
+    <h1>{{ current().name }}</h1>
+    <p>{{ t('settings.subtitle') }}</p>
+  </header>
+  <nav mat-tab-nav-bar mat-stretch-tabs="false" [tabPanel]="panel">
+    @for (tab of tabs; track tab.path) {
+    <a
+      mat-tab-link
+      [routerLink]="tab.path"
+      routerLinkActive
+      #link="routerLinkActive"
+      [active]="link.isActive"
+    >
+      {{ t(tab.label) }}
+    </a>
+    }
+  </nav>
+  <mat-tab-nav-panel #panel>
+    <router-outlet />
+  </mat-tab-nav-panel>
+</ng-container>

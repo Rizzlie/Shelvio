@@ -26,76 +26,8 @@ const DELETED = marker('settings.general.deleted', undefined, 'collections');
 @Component({
   imports: [FormField, MatButton, MatError, MatFormField, MatInput, MatLabel, TranslocoDirective],
   selector: 'app-general-settings',
-  template: `
-    <ng-container *transloco="let t">
-      <form (submit)="rename($event)">
-        <mat-form-field>
-          <mat-label>{{ t('collections.settings.general.name') }}</mat-label>
-          <input matInput [formField]="nameForm.name" />
-          @if (nameError(); as key) {
-            <mat-error>{{ t(key) }}</mat-error>
-          }
-        </mat-form-field>
-        <button mat-flat-button type="submit" [disabled]="nameForm().submitting()">
-          {{ t('shared.actions.save') }}
-        </button>
-      </form>
-
-      <section class="danger" aria-labelledby="delete-collection-heading">
-        <h2 id="delete-collection-heading">{{ t('collections.settings.general.deleteTitle') }}</h2>
-        <p>{{ t('collections.settings.general.deleteWarning') }}</p>
-        <button mat-stroked-button type="button" (click)="delete()">
-          {{ t('collections.settings.general.delete') }}
-        </button>
-      </section>
-    </ng-container>
-  `,
-  styles: `
-    :host {
-      display: grid;
-      gap: 40px;
-      max-width: 36rem;
-    }
-
-    form {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-start;
-      gap: 8px 16px;
-    }
-
-    mat-form-field {
-      flex: 1;
-      min-width: 16rem;
-    }
-
-    form button {
-      margin-top: 8px;
-    }
-
-    .danger {
-      padding: 20px 24px;
-      border: 1px solid var(--mat-sys-error);
-      border-radius: var(--mat-sys-corner-medium);
-    }
-
-    .danger h2 {
-      margin: 0;
-      font: var(--mat-sys-title-medium);
-      color: var(--mat-sys-error);
-    }
-
-    .danger p {
-      margin: 8px 0 16px;
-      font: var(--mat-sys-body-medium);
-      color: var(--mat-sys-on-surface-variant);
-    }
-
-    .danger button {
-      --mat-button-outlined-label-text-color: var(--mat-sys-error);
-      --mat-button-outlined-outline-color: var(--mat-sys-error);
-    }
-  `,
+  templateUrl: './general-settings.html',
+  styleUrl: './general-settings.scss',
 })
 export class GeneralSettings {
   /** From the collection route's resolver, inherited by this tab's route. */

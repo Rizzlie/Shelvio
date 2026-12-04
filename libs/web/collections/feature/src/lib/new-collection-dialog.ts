@@ -34,33 +34,8 @@ import { collectionsScope } from './collections-scope';
   ],
   providers: [collectionsScope],
   selector: 'app-new-collection-dialog',
-  template: `
-    <form *transloco="let t" (submit)="create($event)">
-      <h2 mat-dialog-title>{{ t('collections.newDialog.title') }}</h2>
-      <mat-dialog-content>
-        <mat-form-field>
-          <mat-label>{{ t('collections.newDialog.name') }}</mat-label>
-          <input matInput [formField]="newCollection.name" />
-          @if (nameError(); as key) {
-            <mat-error>{{ t(key) }}</mat-error>
-          }
-        </mat-form-field>
-      </mat-dialog-content>
-      <mat-dialog-actions>
-        <button mat-button type="button" (click)="dialog.close()">
-          {{ t('shared.actions.cancel') }}
-        </button>
-        <button mat-flat-button type="submit" [disabled]="newCollection().submitting()">
-          {{ t('collections.newDialog.create') }}
-        </button>
-      </mat-dialog-actions>
-    </form>
-  `,
-  styles: `
-    mat-form-field {
-      width: 100%;
-    }
-  `,
+  templateUrl: './new-collection-dialog.html',
+  styleUrl: './new-collection-dialog.scss',
 })
 export class NewCollectionDialog {
   protected readonly dialog = inject(MatDialogRef<NewCollectionDialog>);
