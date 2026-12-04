@@ -5,6 +5,7 @@ import type { Config } from '@shelvio/api/config';
 import { LoggerModule } from 'nestjs-pino';
 import { APP_CONFIG } from './app-config';
 import { AppController } from './app.controller';
+import { catalogModule } from './catalog/catalog.wiring';
 import { CLOCK, clockProvider } from './clock';
 import { collectionsModule } from './collections/collections.wiring';
 import { DatabaseModule } from './database/database.module';
@@ -41,6 +42,7 @@ export class AppModule {
         DatabaseModule,
         identityModule,
         collectionsModule,
+        catalogModule,
       ],
       providers: [
         { provide: APP_CONFIG, useValue: config },

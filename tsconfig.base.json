@@ -32,6 +32,7 @@
       "@shelvio/web/identity/data-access": ["./libs/web/identity/data-access/src/index.ts"],
       "@shelvio/web/identity/feature": ["./libs/web/identity/feature/src/index.ts"],
       "@shelvio/api/catalog/domain": ["./libs/api/catalog/domain/src/index.ts"],
+      "@shelvio/api/catalog/feature": ["./libs/api/catalog/feature/src/index.ts"],
       "@shelvio/api/collections/domain": ["./libs/api/collections/domain/src/index.ts"],
       "@shelvio/api/auth": ["./libs/api/auth/src/index.ts"],
       "@shelvio/api/collections/feature": ["./libs/api/collections/feature/src/index.ts"],
