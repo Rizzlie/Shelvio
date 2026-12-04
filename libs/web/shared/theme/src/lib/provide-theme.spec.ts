@@ -17,5 +17,9 @@ describe('provideTheme', () => {
 
     const icon: HTMLElement = fixture.debugElement.query(By.css('mat-icon')).nativeElement;
     expect(icon.classList).toContain('material-symbols-outlined');
+    // Material Symbols draws an icon from its name (a ligature), not from a class named after it.
+    // `mat-ligature-font` makes `fontIcon` render its name as text instead of adding a `home` class.
+    expect(icon.classList).toContain('mat-ligature-font');
+    expect(icon.classList).not.toContain('home');
   });
 });
