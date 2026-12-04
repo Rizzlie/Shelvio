@@ -21,3 +21,6 @@ export type Me = z.infer<typeof Me>;
  * (`auth.inviteOnly`, `auth.emailNotVerified`), with the refusal's code as the `code` query param.
  */
 export const NO_ACCESS_PATH = '/no-access';
+
+/** The web app's public "O aplikacji" page, linked from the sign-in screen and the sidebar. */
+export const ABOUT_PATH = '/about';

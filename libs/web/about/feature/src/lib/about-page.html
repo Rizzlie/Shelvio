@@ -1,0 +1,34 @@
+<main *transloco="let t; prefix: 'about'">
+  <h1>{{ t('page.title') }}</h1>
+  <p>{{ t('page.intro') }}</p>
+
+  <section>
+    <h2>{{ t('sourcesSection.title') }}</h2>
+    <p>{{ t('sourcesSection.intro') }}</p>
+    <ul>
+      @for (source of sources; track source.href) {
+      <li>
+        <a [href]="source.href">{{ t(source.name) }}</a>
+        <span>{{ t(source.note) }}</span>
+      </li>
+      }
+    </ul>
+  </section>
+
+  <section>
+    <h2>
+      <a href="https://www.discogs.com">{{ t('discogsSection.title') }}</a>
+    </h2>
+    <p lang="en">{{ t('discogsSection.notice') }}</p>
+  </section>
+
+  <section>
+    <h2>{{ t('contactSection.title') }}</h2>
+    <p>
+      {{ t('contactSection.text') }}
+      <a [href]="rightsContactHref">{{ rightsContactEmail }}</a>
+    </p>
+  </section>
+
+  <a class="back" routerLink="/">{{ t('page.back') }}</a>
+</main>

@@ -1,12 +1,12 @@
 import { Routes } from '@angular/router';
-import { NO_ACCESS_PATH } from '@shelvio/shared/contracts';
+import { ABOUT_PATH, NO_ACCESS_PATH } from '@shelvio/shared/contracts';
 import { SIGN_IN_PATH, signedIn } from '@shelvio/web/identity/data-access';
 
 /** A router path is the URL path without its leading `/`. */
 const routePath = (urlPath: string) => urlPath.slice(1);
 
 /**
- * Public: sign-in, no access and 404. Everything under the guarded `''` route needs a signed-in
+ * Public: sign-in, no access, "O aplikacji" and 404. Everything under the guarded `''` route needs a signed-in
  * person; an address none of these match is the 404, signed in or not.
  */
 export const appRoutes: Routes = [
@@ -17,6 +17,10 @@ export const appRoutes: Routes = [
   {
     path: routePath(NO_ACCESS_PATH),
     loadChildren: () => import('@shelvio/web/identity/feature').then((m) => m.noAccessRoutes),
+  },
+  {
+    path: routePath(ABOUT_PATH),
+    loadChildren: () => import('@shelvio/web/about/feature').then((m) => m.aboutRoutes),
   },
   {
     path: '',

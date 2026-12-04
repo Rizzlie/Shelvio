@@ -1,0 +1,41 @@
+{
+  "page": {
+    "title": "O aplikacji",
+    "intro": "Shelvio to katalog Twoich książek i płyt winylowych, który możesz prowadzić razem ze znajomymi.",
+    "back": "Wróć do Shelvio"
+  },
+  "sourcesSection": {
+    "title": "Skąd pochodzą dane",
+    "intro": "Dodając pozycję, możesz wypełnić formularz danymi z poniższych źródeł. Po zapisaniu dane należą do Twojej pozycji: możesz je zmieniać, a Shelvio nie pobiera ich ponownie."
+  },
+  "sources": {
+    "bn": {
+      "name": "Biblioteka Narodowa",
+      "note": "Dane bibliograficzne książek, udostępniane na licencji CC0."
+    },
+    "eIsbn": {
+      "name": "e-ISBN",
+      "note": "Dane o książkach i okładki przekazane przez wydawców."
+    },
+    "openLibrary": {
+      "name": "Open Library",
+      "note": "Dane o książkach i okładki."
+    },
+    "musicBrainz": {
+      "name": "MusicBrainz",
+      "note": "Dane o wydaniach płyt. Gatunki z MusicBrainz (licencja CC BY-NC-SA) służą tylko do podpowiedzi i nie są zapisywane."
+    },
+    "coverArtArchive": {
+      "name": "Cover Art Archive",
+      "note": "Okładki płyt."
+    }
+  },
+  "discogsSection": {
+    "title": "Discogs",
+    "notice": "This application uses Discogs' API but is not affiliated with, sponsored or endorsed by Discogs. 'Discogs' is a trademark of Zink Media, LLC."
+  },
+  "contactSection": {
+    "title": "Kontakt dla właścicieli praw",
+    "text": "Jeśli uważasz, że dane lub okładki w Shelvio naruszają Twoje prawa, napisz do nas:"
+  }
+}
