@@ -1,4 +1,2 @@
-/** The signed-in person an operation acts for, resolved from their session. */
-export interface Actor {
-  readonly userId: string;
-}
+/** The signed-in person an operation acts for; defined next to the session guard. */
+export type { Actor } from '@shelvio/api/auth';

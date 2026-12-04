@@ -1,7 +1,7 @@
 import { Controller, Get, UseGuards } from '@nestjs/common';
-import { type Actor, Identity } from '@shelvio/api/identity/domain';
+import { type Actor, CurrentActor, SessionGuard } from '@shelvio/api/auth';
+import { Identity } from '@shelvio/api/identity/domain';
 import type { Me } from '@shelvio/shared/contracts';
-import { CurrentActor, SessionGuard } from './session.guard';
 
 /** The signed-in person; 401 `auth.unauthenticated` when signed out. */
 @Controller('me')

@@ -13,19 +13,10 @@
 | `POST /auth/sign-out`       | Ends this device's session (other devices stay signed in) and clears `__Host-session`. 204, also when nobody was signed in. Needs `Origin: APP_ORIGIN` like every state-changing request.                                                                           |
 | `GET /me`                   | The signed-in person (`Me` in `@shelvio/shared/contracts`), or 401 `auth.unauthenticated`.                                                                                                                                                                          |
 
-The `__Host-session` cookie is `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, without `Domain`, and its `Max-Age` matches the session's expiry. When a request through `SessionGuard` slides the session forward (at most once a day), the response re-issues the cookie with the new `Max-Age`.
+The `__Host-session` cookie is `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, without `Domain`, and its `Max-Age` matches the session's expiry. When a request through `SessionGuard` (`@shelvio/api/auth`) slides the session forward (at most once a day), the response re-issues the cookie with the new `Max-Age`.
 
 ## Protecting a route
 
-```ts
-@Controller('collections')
-@UseGuards(SessionGuard)
-export class CollectionsController {
-  @Get()
-  list(@CurrentActor() actor: Actor) { … }
-}
-```
-
-`SessionGuard` answers 401 `auth.unauthenticated` without a live session and resolves the actor; permissions are checked inside the operations, never in guards.
+Use `SessionGuard` and `CurrentActor` from `@shelvio/api/auth` (see its README). `IdentityModule` provides and exports the `ActorResolver` behind them, `SessionActorResolver`: it reads `__Host-session`, resolves the session and, when the session slid forward, re-issues the cookie. A module whose controllers use the guard imports `IdentityModule`.
 
 The HTTP behaviour is tested in the API app (`apps/api/src/app/identity/sign-in-and-out.spec.ts`), on an in-process Nest app with a real Postgres and the fake OIDC provider.
