@@ -10,7 +10,13 @@ import { editItemLink, ItemsClient } from '@shelvio/web/catalog/data-access';
 import { canEditItems, collectionLink } from '@shelvio/web/collections/data-access';
 import { DisplayDatePipe, MoneyPipe } from '@shelvio/web/shared/formatting';
 import { injectConfirm, ItemPicture, RatingStars } from '@shelvio/web/shared/ui';
-import { CONSUMED_KEYS, OWNERSHIP_STATUS_KEYS, PRIORITY_KEYS, ROLE_KEYS } from '../labels';
+import {
+  CONSUMED_KEYS,
+  CREDIT_ROLE_KEYS,
+  OWNERSHIP_STATUS_KEYS,
+  PRIORITY_KEYS,
+  ROLE_KEYS,
+} from '../labels';
 import { editionRows } from './edition-rows';
 
 /** "Usunąć „<tytuł>”? Tej operacji nie można cofnąć." with "Anuluj" / "Usuń" (UI brief 3.7). */
@@ -22,11 +28,11 @@ const DELETE = {
 
 /**
  * An item's own page (UI brief 3.3): the breadcrumb (one back arrow on a phone), the picture and
- * the purchase card on the left, and on the right the status, title, rating, edition details,
- * organisation and notes. Empty fields are hidden; who added the item is never shown. Those who
+ * the purchase card on the left, and on the right the status, title, rating, the creators
+ * ("Name · rola" in the printed order), edition details, organisation and notes. Empty fields are hidden; who added the item is never shown. Those who
  * may edit the collection's items get Edytuj and Usuń beside the breadcrumb, or in the "⋮" menu
  * on a phone; Usuń asks first and then goes back to the collection. Przenieś and "Mam to" join
- * with tickets 07 and 08; creators, genres, shelf, tags and the "Źródła" line with theirs.
+ * with tickets 07 and 08; genres, shelf, tags and the "Źródła" line with theirs.
  */
 @Component({
   imports: [
@@ -66,6 +72,7 @@ export class ItemPage {
     return ownershipStatus === 'wanted' && priority ? PRIORITY_KEYS[priority] : undefined;
   });
   protected readonly consumedKey = computed(() => CONSUMED_KEYS[this.item().itemType]);
+  protected readonly creditRoleKeys = CREDIT_ROLE_KEYS;
   protected readonly roleKey = computed(() => ROLE_KEYS[this.item().collection.role]);
   protected readonly subtitle = computed(() => {
     const item = this.item();

@@ -84,6 +84,15 @@
       <p class="subtitle">{{ subtitle }}</p>
       } @if (item().rating; as rating) {
       <app-rating-stars [rating]="rating" />
+      } @if (item().credits.length) {
+      <section>
+        <h2>{{ t('item.credits') }}</h2>
+        <ul class="credits">
+          @for (credit of item().credits; track credit.creator.id) {
+          <li>{{ credit.creator.name }} · {{ t(creditRoleKeys[credit.role]) }}</li>
+          }
+        </ul>
+      </section>
       } @if (edition().length) {
       <section>
         <h2>{{ t('item.edition') }}</h2>

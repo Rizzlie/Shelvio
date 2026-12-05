@@ -627,6 +627,36 @@ describe('catalog', () => {
 
     const solaris: Item = { ...common, itemType: 'book', title: 'Solaris', book: emptyBook };
 
+    it('lists the creators as "Name · rola" in the printed order', async () => {
+      await openItem({
+        ...solaris,
+        title: 'Bieguni',
+        credits: [
+          { creator: tokarczuk, role: 'author', position: 0 },
+          {
+            creator: {
+              id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4e81',
+              name: 'Jennifer Croft',
+              sortName: null,
+            },
+            role: 'translator',
+            position: 1,
+          },
+        ],
+      });
+
+      const credits = [...(section('Twórcy')?.querySelectorAll('li') ?? [])].map((li) =>
+        li.textContent?.trim(),
+      );
+      expect(credits).toEqual(['Olga Tokarczuk · autor', 'Jennifer Croft · tłumacz']);
+    });
+
+    it('shows no Twórcy for an item without credits', async () => {
+      await openItem(solaris);
+
+      expect(section('Twórcy')).toBeUndefined();
+    });
+
     it('offers Edytuj, which opens "Edytuj pozycję"', async () => {
       await openItem(solaris);
 
