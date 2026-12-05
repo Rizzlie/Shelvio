@@ -108,6 +108,15 @@ article {
   margin-left: 8px;
 }
 
+.genres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .added {
   font: var(--mat-sys-label-medium);
   color: var(--mat-sys-on-surface-variant);
