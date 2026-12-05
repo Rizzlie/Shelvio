@@ -122,7 +122,12 @@ describe('catalog', () => {
         lazyPage,
       );
       await navigation;
-      await vi.waitFor(() => expect(root().querySelector('h1')).not.toBeNull(), lazyPage);
+      // The type's own fields come last, through their outlet, each with its translations: once
+      // they are there, so is the whole form.
+      await vi.waitFor(
+        () => expect(root().querySelector('#section-details input')).not.toBeNull(),
+        lazyPage,
+      );
     }
 
     /** The input or textarea the label `text` names. */
