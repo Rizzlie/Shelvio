@@ -1,0 +1,86 @@
+<ng-container *transloco="let t; prefix: 'catalog'">
+  <nav class="breadcrumb">
+    <a [routerLink]="collectionLink()">{{ item().collection.name }}</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">{{ item().title }}</span>
+  </nav>
+  <nav class="back">
+    <a mat-icon-button [routerLink]="collectionLink()" [attr.aria-label]="t('item.back')">
+      <mat-icon fontIcon="arrow_back" />
+    </a>
+    <span>{{ item().title }}</span>
+  </nav>
+
+  <div class="layout">
+    <aside>
+      <app-item-picture [itemType]="item().itemType" [title]="item().title" />
+      @if (purchase(); as purchase) {
+      <section class="card">
+        <header>
+          <h2>{{ t('item.purchase') }}</h2>
+          <span class="private">{{ t('item.private') }}</span>
+        </header>
+        <dl>
+          @if (purchase.price; as price) {
+          <dt>{{ t('form.price') }}</dt>
+          <dd>{{ price.amountMinor | money }}</dd>
+          } @if (purchase.date; as date) {
+          <dt>{{ t('form.purchaseDate') }}</dt>
+          <dd>{{ date | displayDate }}</dd>
+          }
+        </dl>
+      </section>
+      }
+    </aside>
+
+    <article>
+      <div class="chips">
+        <span class="chip">
+          {{ t(statusKey()) }} @if (priorityKey(); as key) { · {{ t(key) }} }
+        </span>
+        @if (item().consumed) {
+        <span class="chip">{{ t(consumedKey()) }}</span>
+        }
+        <span class="added">{{ t('item.added', { date: item().createdAt | displayDate }) }}</span>
+      </div>
+
+      <h1>{{ item().title }}</h1>
+      @if (subtitle(); as subtitle) {
+      <p class="subtitle">{{ subtitle }}</p>
+      } @if (item().rating; as rating) {
+      <app-rating-stars [rating]="rating" />
+      } @if (edition().length) {
+      <section>
+        <h2>{{ t('item.edition') }}</h2>
+        <dl>
+          @for (row of edition(); track row.label) {
+          <dt>{{ t(row.label) }}</dt>
+          <dd>
+            @for (part of row.value; track $index) { {{ part.key ? t(part.key, part.params) :
+            part.text }}{{ $last ? '' : ', ' }} }
+          </dd>
+          }
+        </dl>
+      </section>
+      }
+
+      <section>
+        <h2>{{ t('item.organisation') }}</h2>
+        <dl>
+          <dt>{{ t('item.collection') }}</dt>
+          <dd>
+            <a [routerLink]="collectionLink()">{{ item().collection.name }}</a>
+            <span class="chip role">{{ t(roleKey()) }}</span>
+          </dd>
+        </dl>
+      </section>
+
+      @if (item().notes; as notes) {
+      <section>
+        <h2>{{ t('item.notes') }}</h2>
+        <p class="notes">{{ notes }}</p>
+      </section>
+      }
+    </article>
+  </div>
+</ng-container>

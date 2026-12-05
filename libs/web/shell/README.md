@@ -15,7 +15,7 @@ Fill them in `SignedInShell`'s template by putting an element with the slot's at
 | `[shellNav]`     | sidebar, under the wordmark | `mvp-browse` ("Wszystko", "Lista życzeń"), `mvp-catalog` ("Moje kolekcje" + "Nowa": `CollectionsNav`, filled), `mvp-sharing` ("Udostępnione mi" with role chips) |
 | `[shellAccount]` | sidebar bottom              | this library (theme switch, account row, "O aplikacji" link)                                                                                                     |
 | `[shellSearch]`  | top bar; own row on a phone | `mvp-browse` ("Szukaj po tytule, twórcy, ISBN…")                                                                                                                 |
-| `[shellAdd]`     | top bar, desktop only       | `mvp-catalog` ("Dodaj")                                                                                                                                          |
-| `[shellFab]`     | bottom right, phone only    | `mvp-catalog` (the "Dodaj" FAB)                                                                                                                                  |
+| `[shellAdd]`     | top bar, desktop only       | `mvp-catalog` ("Dodaj": `AddItemButton`, filled)                                                                                                                 |
+| `[shellFab]`     | bottom right, phone only    | `mvp-catalog` (the "Dodaj" FAB: `AddItemButton fab`, filled)                                                                                                     |
 
 A link in `[shellNav]` needs no code to close the phone drawer: every navigation closes it.

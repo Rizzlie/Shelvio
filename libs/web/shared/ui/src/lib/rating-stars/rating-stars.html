@@ -1,0 +1,5 @@
+<span role="img" [attr.aria-label]="'shared.rating' | transloco: { rating: rating() }">
+  @for (icon of stars(); track $index) {
+  <mat-icon [fontIcon]="icon" aria-hidden="true" />
+  }
+</span>

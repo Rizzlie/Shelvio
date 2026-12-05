@@ -1,0 +1,191 @@
+@use '@angular/material' as mat;
+
+:host {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 860px);
+  gap: 24px;
+  align-items: start;
+
+  // The mockup's segmented controls: compact, squared off, the chosen option in the primary color.
+  @include mat.button-toggle-overrides(
+    (
+      shape: 8px,
+      height: 36px,
+      background-color: var(--mat-sys-surface),
+      divider-color: var(--mat-sys-outline-variant),
+      selected-state-background-color: var(--mat-sys-primary),
+      selected-state-text-color: var(--mat-sys-on-primary),
+      label-text-font: var(--mat-sys-label-large-font),
+      label-text-size: var(--mat-sys-label-large-size),
+      label-text-weight: var(--mat-sys-label-large-weight),
+    )
+  );
+}
+
+/* The section index: a tinted panel that marks the section in view. */
+.index {
+  position: sticky;
+  top: 88px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-small);
+  background: var(--mat-sys-surface-container);
+}
+
+.index h2 {
+  margin: 0 0 8px;
+  padding: 0 8px;
+  font: var(--mat-sys-label-small);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.index ol {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.index button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: var(--mat-sys-label-large);
+  text-align: left;
+  color: var(--mat-sys-on-surface-variant);
+  cursor: pointer;
+}
+
+.index button:hover {
+  background: color-mix(in srgb, var(--mat-sys-on-surface) 6%, transparent);
+}
+
+.index button.current {
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+}
+
+/* The tick of a section that is filled in. */
+.index .done {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+  color: var(--mat-sys-primary);
+}
+
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* Each section: a card with a hairline border and a numbered heading. */
+section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 24px 24px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-small);
+  background: var(--mat-sys-surface);
+  /* Room above a section scrolled to from the index, below the sticky top bar. */
+  scroll-margin-top: 88px;
+}
+
+section > header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.number {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--mat-sys-primary);
+  font: var(--mat-sys-label-medium);
+  color: var(--mat-sys-on-primary);
+}
+
+section h2 {
+  margin: 0;
+  font: var(--mat-sys-headline-small);
+  color: var(--mat-sys-on-surface);
+}
+
+.clear {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: var(--mat-sys-label-small);
+  color: var(--mat-sys-primary);
+  cursor: pointer;
+}
+
+.consumed {
+  align-self: end;
+  min-height: 40px;
+}
+
+.rating {
+  display: flex;
+  margin-left: -8px;
+}
+
+/* Brass stars (theme decisions: tertiary), over the icon button's own color. */
+.rating mat-icon {
+  color: var(--mat-sys-tertiary);
+}
+
+.note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--mat-sys-surface-container);
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.note mat-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+
+@media (max-width: 1023.98px) {
+  :host {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .index {
+    display: none;
+  }
+}
+
+@media (max-width: 599.98px) {
+  section {
+    padding: 16px;
+  }
+}

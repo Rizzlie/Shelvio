@@ -1,0 +1,99 @@
+import { applyWhen, type SchemaPath, type SchemaPathTree, validate } from '@angular/forms/signals';
+import {
+  type CreateItemRequest,
+  ITEM_LIMITS,
+  ItemType,
+  type OwnershipStatus,
+  type Priority,
+} from '@shelvio/shared/contracts';
+import { parseAmount, toIsoDate } from '@shelvio/web/shared/formatting';
+import { longerThan, refuseUnless } from './form-rules';
+import { choice, text } from './form-values';
+import {
+  emptyTypeModels,
+  ITEM_TYPE_FORMS,
+  type ItemTypeModels,
+  typeRequest,
+} from './item-type-forms';
+
+/** What the item form edits whatever the item type. */
+export interface CommonFormModel {
+  itemType: ItemType;
+  title: string;
+  ownershipStatus: OwnershipStatus;
+  priority: Priority | '';
+  rating: number;
+  consumed: boolean;
+  price: string;
+  purchaseDate: Date | null;
+  notes: string;
+}
+
+/**
+ * What the item form edits: the common fields, and each type's fields under the type's name
+ * (`book`, `vinyl`). Text inputs hold strings (numbers too, so an empty field is `''` rather
+ * than `0`), selects hold `''` for "none", and the rating holds `0` for no stars. `toCreateItem`
+ * turns it into the API's `CreateItem`.
+ */
+export type ItemFormModel = CommonFormModel & ItemTypeModels;
+
+/** An empty form for a new item of `itemType`, Mam unless the context says Chcę mieć. */
+export const emptyItemForm = (
+  itemType: ItemType,
+  ownershipStatus: OwnershipStatus,
+): ItemFormModel => ({
+  itemType,
+  title: '',
+  ownershipStatus,
+  priority: '',
+  rating: 0,
+  consumed: false,
+  price: '',
+  purchaseDate: null,
+  notes: '',
+  ...emptyTypeModels(),
+});
+
+/** Applies `type`'s rules to its fields, only while it is the chosen type. */
+function typeSchema<T extends ItemType>(path: SchemaPathTree<ItemFormModel>, type: T): void {
+  // TypeScript cannot follow a generic key into the path tree: `path[type]` is the path to
+  // `ItemTypeModels[T]` by `ItemFormModel`'s definition.
+  const fields = path[type] as unknown as SchemaPath<ItemTypeModels[T]>;
+  applyWhen(fields, ({ valueOf }) => valueOf(path.itemType) === type, ITEM_TYPE_FORMS[type].schema);
+}
+
+/**
+ * The form's rules: what the API's contract refuses, checked as the person types, so they see
+ * it next to the field. Only the chosen type's fields and, for owned items, the price count.
+ */
+export function itemFormSchema(path: SchemaPathTree<ItemFormModel>): void {
+  validate(path.title, ({ value }) => (value().trim() ? undefined : { kind: 'required' }));
+  longerThan(path.title, ITEM_LIMITS.title);
+  longerThan(path.notes, ITEM_LIMITS.notes);
+  applyWhen(
+    path,
+    ({ valueOf }) => valueOf(path.ownershipStatus) === 'owned',
+    (owned) => refuseUnless(owned.price, 'price', (typed) => parseAmount(typed) !== null),
+  );
+  for (const type of ItemType.options) typeSchema(path, type);
+}
+
+/**
+ * The API's `CreateItem` for what the form holds: empty fields become `null`, numbers are parsed,
+ * the price becomes grosze and the date `yyyy-MM-dd`. Only the chosen type's fields go. Price
+ * and date go whatever the ownership status: a wanted item keeps them, hidden.
+ */
+export function toCreateItem(model: ItemFormModel): CreateItemRequest {
+  const amountMinor = parseAmount(model.price);
+  return {
+    title: model.title.trim(),
+    ownershipStatus: model.ownershipStatus,
+    priority: choice(model.priority),
+    rating: model.rating || null,
+    consumed: model.consumed,
+    purchasePrice: amountMinor === null ? null : { amountMinor, currency: 'PLN' },
+    purchaseDate: model.purchaseDate ? toIsoDate(model.purchaseDate) : null,
+    notes: text(model.notes),
+    ...typeRequest(model.itemType, model[model.itemType]),
+  };
+}

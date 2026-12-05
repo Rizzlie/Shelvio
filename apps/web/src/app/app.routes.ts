@@ -34,6 +34,14 @@ export const appRoutes: Routes = [
         loadChildren: () =>
           import('@shelvio/web/collections/feature').then((m) => m.collectionRoutes),
       },
+      {
+        path: 'add',
+        loadChildren: () => import('@shelvio/web/catalog/feature').then((m) => m.addItemRoutes),
+      },
+      {
+        path: 'items/:itemId',
+        loadChildren: () => import('@shelvio/web/catalog/feature').then((m) => m.itemRoutes),
+      },
     ],
   },
   {

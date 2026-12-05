@@ -1,0 +1,9 @@
+<div class="control" *transloco="let t; prefix: 'catalog'">
+  <label class="label" for="item-subtitle">{{ t('form.subtitle') }}</label>
+  <mat-form-field>
+    <input matInput id="item-subtitle" [formField]="form().subtitle" />
+    @if (errorKey(form().subtitle().errors()); as key) {
+    <mat-error>{{ t(key) }}</mat-error>
+    }
+  </mat-form-field>
+</div>

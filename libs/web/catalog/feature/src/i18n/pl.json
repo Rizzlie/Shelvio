@@ -1,0 +1,119 @@
+{
+  "values": {
+    "itemType": {
+      "book": "Książka",
+      "vinyl": "Winyl"
+    },
+    "ownershipStatus": {
+      "owned": "Mam",
+      "wanted": "Chcę mieć"
+    },
+    "priority": {
+      "low": "niski",
+      "medium": "średni",
+      "high": "wysoki"
+    },
+    "binding": {
+      "hardcover": "twarda",
+      "paperback": "miękka",
+      "other": "inna"
+    },
+    "releaseKind": {
+      "album": "album",
+      "ep": "EP",
+      "single": "singiel",
+      "compilation": "kompilacja"
+    },
+    "consumed": {
+      "book": "Przeczytana",
+      "vinyl": "Przesłuchany"
+    },
+    "role": {
+      "owner": "Właściciel"
+    },
+    "discCount": "{count, plural, one {# płyta} few {# płyty} other {# płyt}}",
+    "reissue": "reedycja"
+  },
+  "add": {
+    "title": "Dodaj pozycję",
+    "collection": "Do kolekcji",
+    "noCollection": "Najpierw utwórz kolekcję",
+    "manual": "Ręcznie",
+    "added": "Dodano do kolekcji {{ name }}",
+    "view": "Zobacz"
+  },
+  "form": {
+    "sectionIndex": "Sekcje formularza",
+    "sectionDone": "uzupełniona",
+    "sections": {
+      "basics": "Podstawowe",
+      "details": "Szczegóły",
+      "status": "Status i ocena",
+      "purchase": "Zakup",
+      "notes": "Notatki"
+    },
+    "itemType": "Typ",
+    "title": "Tytuł",
+    "required": "Wymagane",
+    "subtitle": "Podtytuł",
+    "book": {
+      "publisher": "Wydawca",
+      "year": "Rok",
+      "language": "Język",
+      "pageCount": "Liczba stron",
+      "series": "Seria",
+      "volumeNumber": "Tom",
+      "binding": "Oprawa",
+      "isbn": "ISBN",
+      "isbn13": "Zapisany jako ISBN-13: {{ isbn }}"
+    },
+    "vinyl": {
+      "label": "Wytwórnia",
+      "catalogueNumber": "Nr katalogowy",
+      "country": "Kraj",
+      "year": "Rok tłoczenia",
+      "originalYear": "Rok pierwszego wydania",
+      "discCount": "Liczba płyt",
+      "size": "Rozmiar",
+      "speed": "Prędkość",
+      "releaseKind": "Rodzaj",
+      "reissue": "Reedycja",
+      "formatNotes": "Uwagi o formacie",
+      "barcode": "Kod kreskowy"
+    },
+    "ownershipStatus": "Status",
+    "priority": "Priorytet",
+    "noPriority": "Bez priorytetu",
+    "rating": "Ocena",
+    "rateStars": "{count, plural, one {# gwiazdka} few {# gwiazdki} other {# gwiazdek}}",
+    "clearRating": "Wyczyść",
+    "price": "Cena",
+    "currency": "zł",
+    "purchaseDate": "Data zakupu",
+    "purchaseKept": "Cena i data zakupu zostaną zachowane i wrócą, gdy zmienisz status na „Mam”.",
+    "notes": "Notatki",
+    "none": "—",
+    "unsaved": "Niezapisane zmiany",
+    "errors": {
+      "required": "Podaj tytuł",
+      "tooLong": "Ten tekst jest za długi",
+      "year": "Podaj rok, np. 1993",
+      "wholeNumber": "Podaj liczbę całkowitą większą od zera",
+      "isbn": "Ten ISBN jest nieprawidłowy",
+      "barcode": "Kod kreskowy może zawierać tylko cyfry",
+      "price": "Podaj kwotę, np. 39,90"
+    }
+  },
+  "item": {
+    "added": "Dodano {{ date }}",
+    "back": "Wróć do kolekcji",
+    "edition": "Szczegóły wydania",
+    "purchase": "Szczegóły zakupu",
+    "private": "Prywatne",
+    "organisation": "Organizacja i klasyfikacja",
+    "collection": "Kolekcja",
+    "notes": "Notatki",
+    "seriesVolume": "{{ series }}, t. {{ volume }}",
+    "format": "Format"
+  }
+}

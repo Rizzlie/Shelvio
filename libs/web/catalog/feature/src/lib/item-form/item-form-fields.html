@@ -1,0 +1,192 @@
+<ng-container *transloco="let t; prefix: 'catalog'">
+  <nav class="index" aria-labelledby="item-form-index">
+    <h2 id="item-form-index">{{ t('form.sectionIndex') }}</h2>
+    <ol>
+      @for (section of sections; track section.id) {
+      <li>
+        <button
+          type="button"
+          [class.current]="current() === section.id"
+          [attr.aria-current]="current() === section.id ? 'true' : null"
+          (click)="goTo(section.id)"
+        >
+          <span>{{ numbers[section.id] }}. {{ t(section.key) }}</span>
+          @if (done()[section.id]) {
+          <mat-icon
+            class="done"
+            fontIcon="check"
+            role="img"
+            aria-hidden="false"
+            [attr.aria-label]="t('form.sectionDone')"
+          />
+          }
+        </button>
+      </li>
+      }
+    </ol>
+  </nav>
+
+  <div class="sections">
+    <section id="section-basics" aria-labelledby="section-basics-title">
+      <header>
+        <span class="number" aria-hidden="true">{{ numbers.basics }}</span>
+        <h2 id="section-basics-title">{{ t('form.sections.basics') }}</h2>
+      </header>
+      <div class="control">
+        <span class="label" id="item-type-label">{{ t('form.itemType') }}</span>
+        <mat-button-toggle-group
+          aria-labelledby="item-type-label"
+          hideSingleSelectionIndicator
+          [formField]="form().itemType"
+        >
+          @for (type of itemTypes; track type) {
+          <mat-button-toggle [value]="type">{{ t(itemTypeKeys[type]) }}</mat-button-toggle>
+          }
+        </mat-button-toggle-group>
+      </div>
+      <div class="control">
+        <div class="label-row">
+          <label class="label" for="item-title">{{ t('form.title') }}</label>
+          <span class="required">{{ t('form.required') }}</span>
+        </div>
+        <mat-form-field>
+          <input matInput id="item-title" [formField]="form().title" />
+          @if (errorKey(form().title().errors()); as key) {
+          <mat-error>{{ t(key) }}</mat-error>
+          }
+        </mat-form-field>
+      </div>
+      @if (typeForm().basics; as basics) {
+      <ng-container *ngComponentOutlet="basics; inputs: { form: detailsForm() }" />
+      }
+    </section>
+
+    <section id="section-details" aria-labelledby="section-details-title">
+      <header>
+        <span class="number" aria-hidden="true">{{ numbers.details }}</span>
+        <h2 id="section-details-title">{{ t('form.sections.details') }}</h2>
+      </header>
+      <ng-container *ngComponentOutlet="typeForm().details; inputs: { form: detailsForm() }" />
+    </section>
+
+    <section id="section-status" aria-labelledby="section-status-title">
+      <header>
+        <span class="number" aria-hidden="true">{{ numbers.status }}</span>
+        <h2 id="section-status-title">{{ t('form.sections.status') }}</h2>
+      </header>
+      <div class="grid">
+        <div class="control">
+          <span class="label" id="status-label">{{ t('form.ownershipStatus') }}</span>
+          <mat-button-toggle-group
+            aria-labelledby="status-label"
+            hideSingleSelectionIndicator
+            [formField]="form().ownershipStatus"
+          >
+            @for (status of ownershipStatuses; track status) {
+            <mat-button-toggle [value]="status">
+              {{ t(ownershipStatusKeys[status]) }}
+            </mat-button-toggle>
+            }
+          </mat-button-toggle-group>
+        </div>
+        @if (model().ownershipStatus === 'wanted') {
+        <div class="control">
+          <span class="label" id="priority-label">{{ t('form.priority') }}</span>
+          <mat-form-field>
+            <mat-select aria-labelledby="priority-label" [formField]="form().priority">
+              <mat-option value="">{{ t('form.noPriority') }}</mat-option>
+              @for (priority of priorities; track priority) {
+              <mat-option [value]="priority">{{ t(priorityKeys[priority]) }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        </div>
+        }
+        <div class="control">
+          <div class="label-row">
+            <span class="label" id="rating-label">{{ t('form.rating') }}</span>
+            @if (model().rating) {
+            <button type="button" class="clear" (click)="rate(0)">
+              {{ t('form.clearRating') }}
+            </button>
+            }
+          </div>
+          <div class="rating" role="group" aria-labelledby="rating-label">
+            @for (star of stars; track star) {
+            <button
+              mat-icon-button
+              type="button"
+              [attr.aria-label]="t('form.rateStars', { count: star })"
+              [attr.aria-pressed]="model().rating === star"
+              (click)="rate(star)"
+            >
+              <mat-icon [fontIcon]="star <= model().rating ? 'star' : 'star_outline'" />
+            </button>
+            }
+          </div>
+        </div>
+        <mat-slide-toggle class="consumed" [formField]="form().consumed">
+          {{ t(consumedKeys[model().itemType]) }}
+        </mat-slide-toggle>
+      </div>
+    </section>
+
+    <section id="section-purchase" aria-labelledby="section-purchase-title">
+      <header>
+        <span class="number" aria-hidden="true">{{ numbers.purchase }}</span>
+        <h2 id="section-purchase-title">{{ t('form.sections.purchase') }}</h2>
+      </header>
+      @if (model().ownershipStatus === 'owned') {
+      <div class="grid">
+        <div class="control">
+          <label class="label" for="purchase-price">{{ t('form.price') }}</label>
+          <mat-form-field>
+            <input matInput id="purchase-price" inputmode="decimal" [formField]="form().price" />
+            <span matTextSuffix>{{ t('form.currency') }}</span>
+            @if (errorKey(form().price().errors()); as key) {
+            <mat-error>{{ t(key) }}</mat-error>
+            }
+          </mat-form-field>
+        </div>
+        <div class="control">
+          <label class="label" for="purchase-date">{{ t('form.purchaseDate') }}</label>
+          <mat-form-field>
+            <input
+              matInput
+              id="purchase-date"
+              [matDatepicker]="purchasePicker"
+              [formField]="form().purchaseDate"
+            />
+            <mat-datepicker-toggle matIconSuffix [for]="purchasePicker" />
+            <mat-datepicker #purchasePicker />
+          </mat-form-field>
+        </div>
+      </div>
+      } @else {
+      <p class="note">
+        <mat-icon fontIcon="info" aria-hidden="true" />
+        {{ t('form.purchaseKept') }}
+      </p>
+      }
+    </section>
+
+    <section id="section-notes" aria-labelledby="section-notes-title">
+      <header>
+        <span class="number" aria-hidden="true">{{ numbers.notes }}</span>
+        <h2 id="section-notes-title">{{ t('form.sections.notes') }}</h2>
+      </header>
+      <div class="control">
+        <div class="label-row">
+          <label class="label" for="item-notes">{{ t('form.notes') }}</label>
+          <span class="counter">{{ model().notes.length }} / {{ notesLimit }}</span>
+        </div>
+        <mat-form-field>
+          <textarea matInput id="item-notes" rows="5" [formField]="form().notes"></textarea>
+          @if (errorKey(form().notes().errors()); as key) {
+          <mat-error>{{ t(key) }}</mat-error>
+          }
+        </mat-form-field>
+      </div>
+    </section>
+  </div>
+</ng-container>

@@ -19,7 +19,8 @@
     "settings": "Ustawienia kolekcji",
     "add": "Dodaj",
     "empty": "Ta kolekcja jest pusta",
-    "addFirst": "Dodaj pierwszą pozycję"
+    "addFirst": "Dodaj pierwszą pozycję",
+    "loadMore": "Pokaż więcej"
   },
   "settings": {
     "subtitle": "Ustawienia kolekcji",

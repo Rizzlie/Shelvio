@@ -1,0 +1,139 @@
+@use '@angular/material' as mat;
+
+:host {
+  display: block;
+
+  // Compact outlined fields with hairline borders, for the whole page (labels stand above).
+  @include mat.form-field-overrides(
+    (
+      container-height: 40px,
+      container-vertical-padding: 8px,
+      outlined-container-shape: 6px,
+      outlined-outline-color: var(--mat-sys-outline-variant),
+      outlined-hover-outline-color: var(--mat-sys-outline),
+    )
+  );
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  margin-bottom: 24px;
+}
+
+h1 {
+  margin: 0;
+  font: var(--mat-sys-headline-large);
+  color: var(--mat-sys-on-surface);
+}
+
+/* "Do kolekcji": a tinted pill with the label beside a plain select (mockup 10). */
+.target {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 6px 6px 16px;
+  border-radius: var(--mat-sys-corner-medium);
+  background: var(--mat-sys-surface-container);
+}
+
+.target .label {
+  font: var(--mat-sys-label-small);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.target mat-form-field {
+  width: 180px;
+
+  @include mat.form-field-overrides(
+    (
+      outlined-outline-color: transparent,
+      outlined-hover-outline-color: var(--mat-sys-outline-variant),
+    )
+  );
+}
+
+.target ::ng-deep .mat-mdc-text-field-wrapper {
+  border-radius: var(--mat-sys-corner-small);
+  background: var(--mat-sys-surface);
+}
+
+/* The tabs: a segmented bar whose active tab sits on a raised card (mockup 10). */
+.tabs {
+  display: inline-flex;
+  gap: 4px;
+  margin-bottom: 24px;
+  padding: 4px;
+  border-radius: var(--mat-sys-corner-medium);
+  background: var(--mat-sys-surface-container);
+}
+
+.tabs button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 18px;
+  border: 0;
+  border-radius: var(--mat-sys-corner-small);
+  background: none;
+  font: var(--mat-sys-title-small);
+  color: var(--mat-sys-on-surface-variant);
+  cursor: pointer;
+}
+
+.tabs button[aria-selected='true'] {
+  background: var(--mat-sys-surface);
+  box-shadow: 0 1px 3px rgb(44 42 39 / 8%);
+  color: var(--mat-sys-on-surface);
+}
+
+.tabs mat-icon {
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
+}
+
+.save-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 24px -32px -32px;
+  padding: 12px 32px;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+  background: var(--mat-sys-surface);
+}
+
+.unsaved {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+  font: var(--mat-sys-label-large);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+/* The dot of unsaved changes. */
+.unsaved::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mat-sys-error);
+}
+
+@media (max-width: 767.98px) {
+  .save-bar {
+    margin: 24px -16px -88px;
+    padding: 12px 16px;
+  }
+}

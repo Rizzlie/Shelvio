@@ -1,0 +1,172 @@
+import {
+  afterNextRender,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  input,
+  signal,
+  type Type,
+} from '@angular/core';
+import { NgComponentOutlet } from '@angular/common';
+import { type FieldTree, FormField } from '@angular/forms/signals';
+import { MatIconButton } from '@angular/material/button';
+import { MatButtonToggle, MatButtonToggleGroup } from '@angular/material/button-toggle';
+import { MatOption } from '@angular/material/core';
+import {
+  MatDatepicker,
+  MatDatepickerInput,
+  MatDatepickerToggle,
+} from '@angular/material/datepicker';
+import { MatError, MatFormField, MatSuffix } from '@angular/material/form-field';
+import { MatIcon } from '@angular/material/icon';
+import { MatInput } from '@angular/material/input';
+import { MatSelect } from '@angular/material/select';
+import { MatSlideToggle } from '@angular/material/slide-toggle';
+import { TranslocoDirective } from '@jsverse/transloco';
+import { marker } from '@jsverse/transloco-keys-manager/marker';
+import { ITEM_LIMITS, ItemType, OwnershipStatus, Priority } from '@shelvio/shared/contracts';
+import {
+  CONSUMED_KEYS,
+  formErrorKey,
+  ITEM_TYPE_KEYS,
+  OWNERSHIP_STATUS_KEYS,
+  PRIORITY_KEYS,
+} from '../labels';
+import { isFilled } from './form-values';
+import type { ItemFormModel } from './item-form-model';
+import { ITEM_TYPE_FORMS } from './item-type-forms';
+
+/** The form's sections, in order, as the sticky index lists them (UI brief 3.5). */
+const SECTIONS = [
+  { id: 'basics', key: marker('form.sections.basics', undefined, 'catalog') },
+  { id: 'details', key: marker('form.sections.details', undefined, 'catalog') },
+  { id: 'status', key: marker('form.sections.status', undefined, 'catalog') },
+  { id: 'purchase', key: marker('form.sections.purchase', undefined, 'catalog') },
+  { id: 'notes', key: marker('form.sections.notes', undefined, 'catalog') },
+] as const;
+
+type SectionId = (typeof SECTIONS)[number]['id'];
+
+/** Each section's number beside its heading, from its place in the index. */
+const SECTION_NUMBERS = Object.fromEntries(
+  SECTIONS.map(({ id }, index) => [id, index + 1]),
+) as Record<SectionId, number>;
+
+/** Stars a rating can have. */
+const STARS = [1, 2, 3, 4, 5] as const;
+
+/**
+ * The item form's sections over a form built from `ItemFormModel` and `itemFormSchema`: one
+ * scrolling page with a sticky section index on wide screens that marks the section in view.
+ * Each item type's own fields come from `ITEM_TYPE_FORMS`, shown in Podstawowe (when the type
+ * has any there) and Szczegóły. The page around it owns the form, the save bar and what saving
+ * does. Credits, organisation
+ * and the photo join with their tickets.
+ */
+@Component({
+  imports: [
+    FormField,
+    MatButtonToggle,
+    MatButtonToggleGroup,
+    MatDatepicker,
+    MatDatepickerInput,
+    MatDatepickerToggle,
+    MatError,
+    MatFormField,
+    MatIcon,
+    MatIconButton,
+    MatInput,
+    MatOption,
+    MatSelect,
+    MatSlideToggle,
+    MatSuffix,
+    NgComponentOutlet,
+    TranslocoDirective,
+  ],
+  selector: 'app-item-form-fields',
+  templateUrl: './item-form-fields.html',
+  styleUrls: ['./item-form-controls.scss', './item-form-fields.scss'],
+})
+export class ItemFormFields {
+  readonly form = input.required<FieldTree<ItemFormModel>>();
+
+  protected readonly sections = SECTIONS;
+  protected readonly numbers = SECTION_NUMBERS;
+  protected readonly stars = STARS;
+  protected readonly itemTypes = ItemType.options;
+  protected readonly itemTypeKeys = ITEM_TYPE_KEYS;
+  protected readonly ownershipStatuses = OwnershipStatus.options;
+  protected readonly ownershipStatusKeys = OWNERSHIP_STATUS_KEYS;
+  protected readonly priorityKeys = PRIORITY_KEYS;
+  protected readonly priorities = Priority.options;
+  protected readonly consumedKeys = CONSUMED_KEYS;
+  protected readonly notesLimit = ITEM_LIMITS.notes;
+  protected readonly errorKey = formErrorKey;
+
+  protected readonly model = computed(() => this.form()().value());
+
+  /**
+   * The chosen item type's fields components. Each takes the fields of its own type, which
+   * `detailsForm` passes, so the outlet sees them only as components.
+   */
+  protected readonly typeForm = computed<{ details: Type<unknown>; basics?: Type<unknown> }>(
+    () => ITEM_TYPE_FORMS[this.model().itemType],
+  );
+
+  /** The chosen type's fields, which its components edit. */
+  protected readonly detailsForm = computed(() => this.form()[this.model().itemType]);
+
+  /**
+   * The sections the index ticks: something in them is filled in and none of their fields has an
+   * error. Status always is (it starts as Mam); Zakup counts only for Mam.
+   */
+  protected readonly done = computed<Record<SectionId, boolean>>(() => {
+    const form = this.form();
+    const model = this.model();
+    const owned = model.ownershipStatus === 'owned';
+    return {
+      basics: isFilled(model.title) && form.title().valid(),
+      details: Object.values(model[model.itemType]).some(isFilled) && this.detailsForm()().valid(),
+      status: form.ownershipStatus().valid(),
+      purchase:
+        owned && (isFilled(model.price) || isFilled(model.purchaseDate)) && form.price().valid(),
+      notes: isFilled(model.notes) && form.notes().valid(),
+    };
+  });
+
+  /** The section in view, marked in the index. */
+  protected readonly current = signal<SectionId>('basics');
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  constructor() {
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(() => {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          const visible = entries.find((entry) => entry.isIntersecting);
+          if (visible) this.current.set(visible.target.id.replace('section-', '') as SectionId);
+        },
+        // A section counts as current while it crosses the upper third of the viewport.
+        { rootMargin: '0px 0px -66% 0px' },
+      );
+      this.host.nativeElement.querySelectorAll('section').forEach((s) => observer.observe(s));
+      destroyRef.onDestroy(() => observer.disconnect());
+    });
+  }
+
+  protected goTo(id: SectionId): void {
+    this.host.nativeElement
+      .querySelector(`#section-${id}`)
+      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  /** Sets the rating from the stars, which no `[formField]` marks as changed, so this does. */
+  protected rate(stars: number): void {
+    const rating = this.form().rating();
+    rating.value.set(stars);
+    rating.markAsDirty();
+  }
+}

@@ -7,7 +7,7 @@ header {
 
 .title {
   display: flex;
-  /* Room for the name first; on a phone the buttons wrap below it. */
+  /* Room for the name first; on a phone the settings link wraps below it. */
   flex: 1 1 16rem;
   align-items: baseline;
   gap: 12px;
@@ -42,4 +42,43 @@ h1 {
   margin: 0;
   font: var(--mat-sys-title-medium);
   color: var(--mat-sys-on-surface-variant);
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.items li + li {
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+.items a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 4px;
+  font: var(--mat-sys-body-large);
+  text-decoration: none;
+  color: var(--mat-sys-on-surface);
+}
+
+.items a:hover span {
+  text-decoration: underline;
+}
+
+.items mat-icon {
+  flex: none;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.items span {
+  overflow-wrap: anywhere;
+}
+
+.more {
+  margin-top: 16px;
 }

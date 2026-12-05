@@ -1,0 +1,66 @@
+/* The item form's controls, shared by its sections and each item type's fields. */
+
+:host {
+  display: block;
+}
+
+/* A field with its label above it. */
+.control {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.label {
+  font: var(--mat-sys-label-medium);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.required,
+.counter {
+  font: var(--mat-sys-label-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+mat-form-field {
+  width: 100%;
+}
+
+mat-button-toggle-group {
+  align-self: flex-start;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 20px;
+  align-items: start;
+}
+
+.grid .wide {
+  grid-column: span 2;
+}
+
+/* A checkbox or toggle in a row of fields, level with their inputs. */
+.checkbox {
+  align-self: end;
+  min-height: 40px;
+}
+
+@media (max-width: 599.98px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .grid .wide {
+    grid-column: auto;
+  }
+}

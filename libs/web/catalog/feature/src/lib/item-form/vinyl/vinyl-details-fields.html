@@ -1,0 +1,113 @@
+<div class="grid" *transloco="let t; prefix: 'catalog'">
+  <div class="control">
+    <label class="label" for="vinyl-label">{{ t('form.vinyl.label') }}</label>
+    <mat-form-field>
+      <input matInput id="vinyl-label" [formField]="form().label" />
+      @if (errorKey(form().label().errors()); as key) {
+      <mat-error>{{ t(key) }}</mat-error>
+      }
+    </mat-form-field>
+  </div>
+  <div class="control">
+    <label class="label" for="vinyl-catalogue-number">{{ t('form.vinyl.catalogueNumber') }}</label>
+    <mat-form-field>
+      <input matInput id="vinyl-catalogue-number" [formField]="form().catalogueNumber" />
+      @if (errorKey(form().catalogueNumber().errors()); as key) {
+      <mat-error>{{ t(key) }}</mat-error>
+      }
+    </mat-form-field>
+  </div>
+  <app-code-field
+    [label]="t('form.vinyl.country')"
+    [options]="countries"
+    [formField]="form().country"
+  />
+  <div class="control">
+    <label class="label" for="vinyl-year">{{ t('form.vinyl.year') }}</label>
+    <mat-form-field>
+      <input matInput id="vinyl-year" inputmode="numeric" [formField]="form().year" />
+      @if (errorKey(form().year().errors()); as key) {
+      <mat-error>{{ t(key) }}</mat-error>
+      }
+    </mat-form-field>
+  </div>
+  <div class="control">
+    <label class="label" for="vinyl-original-year">{{ t('form.vinyl.originalYear') }}</label>
+    <mat-form-field>
+      <input
+        matInput
+        id="vinyl-original-year"
+        inputmode="numeric"
+        [formField]="form().originalYear"
+      />
+      @if (errorKey(form().originalYear().errors()); as key) {
+      <mat-error>{{ t(key) }}</mat-error>
+      }
+    </mat-form-field>
+  </div>
+  <div class="control">
+    <label class="label" for="vinyl-disc-count">{{ t('form.vinyl.discCount') }}</label>
+    <mat-form-field>
+      <input matInput id="vinyl-disc-count" inputmode="numeric" [formField]="form().discCount" />
+      @if (errorKey(form().discCount().errors()); as key) {
+      <mat-error>{{ t(key) }}</mat-error>
+      }
+    </mat-form-field>
+  </div>
+  <div class="control">
+    <span class="label" id="vinyl-size-label">{{ t('form.vinyl.size') }}</span>
+    <mat-button-toggle-group
+      aria-labelledby="vinyl-size-label"
+      hideSingleSelectionIndicator
+      [formField]="form().size"
+    >
+      @for (size of sizes; track size) {
+      <mat-button-toggle [value]="size">{{ sizeText[size] }}</mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+  </div>
+  <div class="control">
+    <span class="label" id="vinyl-speed-label">{{ t('form.vinyl.speed') }}</span>
+    <mat-button-toggle-group
+      aria-labelledby="vinyl-speed-label"
+      hideSingleSelectionIndicator
+      [formField]="form().speed"
+    >
+      @for (speed of speeds; track speed) {
+      <mat-button-toggle [value]="speed">{{ speedText[speed] }}</mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+  </div>
+  <div class="control">
+    <span class="label" id="vinyl-release-kind-label">{{ t('form.vinyl.releaseKind') }}</span>
+    <mat-form-field>
+      <mat-select aria-labelledby="vinyl-release-kind-label" [formField]="form().releaseKind">
+        <mat-option value="">{{ t('form.none') }}</mat-option>
+        @for (kind of releaseKinds; track kind) {
+        <mat-option [value]="kind">{{ t(releaseKindKeys[kind]) }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  </div>
+  <mat-checkbox class="checkbox" [formField]="form().reissue">
+    {{ t('form.vinyl.reissue') }}
+  </mat-checkbox>
+  <div class="control wide">
+    <label class="label" for="vinyl-format-notes">{{ t('form.vinyl.formatNotes') }}</label>
+    <mat-form-field>
+      <input matInput id="vinyl-format-notes" [formField]="form().formatNotes" />
+      @if (errorKey(form().formatNotes().errors()); as key) {
+      <mat-error>{{ t(key) }}</mat-error>
+      }
+    </mat-form-field>
+  </div>
+  <div class="control wide">
+    <label class="label" for="vinyl-barcode">{{ t('form.vinyl.barcode') }}</label>
+    <mat-form-field>
+      <input matInput id="vinyl-barcode" inputmode="numeric" [formField]="form().barcode" />
+      @if (errorKey(form().barcode().errors()); as key) {
+      <mat-error>{{ t(key) }}</mat-error>
+      }
+    </mat-form-field>
+  </div>
+</div>

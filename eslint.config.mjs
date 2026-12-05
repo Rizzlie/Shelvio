@@ -138,12 +138,17 @@ export default [
           checkId: false,
           checkDuplicateId: false,
           // Values that are never text: a Material Symbols ligature name, a referrer policy, element
-          // ids that label a region, and the `aria-current` token a router link sets.
+          // ids that label a region, the `aria-current` tokens, the virtual keyboard an input asks
+          // for, and Material's layout options for form-field hints.
           ignoreAttributes: [
             'fontIcon',
             'referrerpolicy',
             'aria-labelledby',
+            'aria-current',
             'ariaCurrentWhenActive',
+            'inputmode',
+            'subscriptSizing',
+            'align',
           ],
         },
       ],
