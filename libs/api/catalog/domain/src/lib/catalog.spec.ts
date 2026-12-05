@@ -1,0 +1,314 @@
+import { FakeClock } from '@shelvio/api/clock/testing';
+import { Collections } from '@shelvio/api/collections/domain';
+import { users } from '@shelvio/api/db';
+import { useTestDatabase } from '@shelvio/api/db/testing';
+import { NotFound, ValidationFailed } from '@shelvio/api/errors';
+import type { Actor } from '@shelvio/api/identity/domain';
+import { CreateItem, type CreateItemRequest, Item } from '@shelvio/shared/contracts';
+import { Catalog } from './catalog';
+
+describe('Catalog: items', () => {
+  const database = useTestDatabase();
+  const clock = new FakeClock('2026-12-04T10:00:00Z');
+  let collections: Collections;
+  let catalog: Catalog;
+
+  beforeAll(() => {
+    collections = new Collections({ db: database.db, clock });
+    catalog = new Catalog({ db: database.db, collections });
+  });
+
+  let people = 0;
+  /** A person with an account; Identity owns users, so the test writes the row itself. */
+  async function person(): Promise<Actor> {
+    const name = `person-${++people}`;
+    const [row] = await database.db
+      .insert(users)
+      .values({ googleSub: `sub-${name}`, email: `${name}@example.test`, name })
+      .returning({ id: users.id });
+    return { userId: row.id };
+  }
+
+  /** A person with one collection of their own. */
+  async function owner(collectionName = 'Dom') {
+    const actor = await person();
+    const collection = await collections.createCollection(actor, { name: collectionName });
+    return { actor, collection };
+  }
+
+  /** Creates an item from a request body, parsed by the contract as the API would. */
+  const create = (actor: Actor, collectionId: string, body: CreateItemRequest) =>
+    catalog.createItem(actor, collectionId, CreateItem.parse(body));
+
+  const minimalBook: CreateItemRequest = {
+    itemType: 'book',
+    title: 'Solaris',
+    ownershipStatus: 'owned',
+    book: {},
+  };
+
+  describe('createItem', () => {
+    it('adds a book with every field and reads it back', async () => {
+      const { actor, collection } = await owner();
+
+      const created = await create(actor, collection.id, {
+        itemType: 'book',
+        title: '  Ostatnie życzenie ',
+        ownershipStatus: 'owned',
+        rating: 5,
+        consumed: true,
+        purchasePrice: { amountMinor: 3990, currency: 'PLN' },
+        purchaseDate: '2021-11-20',
+        notes: 'Pierwszy tom.',
+        book: {
+          subtitle: 'Wiedźmin',
+          publisher: 'superNOWA',
+          year: 1993,
+          language: 'pl',
+          pageCount: 286,
+          series: 'Wiedźmin',
+          volumeNumber: '1',
+          binding: 'paperback',
+          isbn: '978-83-7054-153-8',
+        },
+      });
+
+      const expected: Item = {
+        id: expect.any(String),
+        itemType: 'book',
+        title: 'Ostatnie życzenie',
+        ownershipStatus: 'owned',
+        priority: null,
+        rating: 5,
+        consumed: true,
+        purchase: { price: { amountMinor: 3990, currency: 'PLN' }, date: '2021-11-20' },
+        notes: 'Pierwszy tom.',
+        collection: { id: collection.id, name: 'Dom', role: 'owner' },
+        externalIds: {},
+        createdAt: expect.any(String),
+        updatedAt: expect.any(String),
+        book: {
+          subtitle: 'Wiedźmin',
+          publisher: 'superNOWA',
+          year: 1993,
+          language: 'pl',
+          pageCount: 286,
+          series: 'Wiedźmin',
+          volumeNumber: '1',
+          binding: 'paperback',
+          isbn13: '9788370541538',
+        },
+      };
+      expect(created).toEqual(expected);
+      expect(Item.parse(created)).toEqual(created);
+      expect(await catalog.getItem(actor, created.id)).toEqual(created);
+    });
+
+    it('adds a vinyl record with its details row', async () => {
+      const { actor, collection } = await owner('Winyle');
+
+      const created = await create(actor, collection.id, {
+        itemType: 'vinyl',
+        title: 'Astigmatic',
+        ownershipStatus: 'owned',
+        vinyl: {
+          label: 'Polskie Nagrania Muza',
+          catalogueNumber: 'XL 0298',
+          country: 'PL',
+          year: 1966,
+          originalYear: 1966,
+          discCount: 1,
+          size: '12',
+          speed: '33',
+          releaseKind: 'album',
+          reissue: false,
+          formatNotes: 'mono',
+          barcode: '5907783420386',
+        },
+      });
+
+      expect(created).toMatchObject({
+        itemType: 'vinyl',
+        title: 'Astigmatic',
+        vinyl: {
+          label: 'Polskie Nagrania Muza',
+          catalogueNumber: 'XL 0298',
+          country: 'PL',
+          year: 1966,
+          originalYear: 1966,
+          discCount: 1,
+          size: '12',
+          speed: '33',
+          releaseKind: 'album',
+          reissue: false,
+          formatNotes: 'mono',
+          barcode: '5907783420386',
+        },
+      });
+      expect(created).not.toHaveProperty('book');
+      expect(await catalog.getItem(actor, created.id)).toEqual(created);
+    });
+
+    it('needs only the type, the title and the ownership status', async () => {
+      const { actor, collection } = await owner();
+
+      const created = await create(actor, collection.id, {
+        itemType: 'vinyl',
+        title: 'Discovery',
+        ownershipStatus: 'wanted',
+        priority: 'high',
+        vinyl: {},
+      });
+
+      expect(created).toMatchObject({
+        title: 'Discovery',
+        ownershipStatus: 'wanted',
+        priority: 'high',
+        rating: null,
+        consumed: false,
+        notes: null,
+        purchase: { price: null, date: null },
+        vinyl: { label: null, barcode: null, reissue: false, size: null },
+      });
+    });
+
+    it.each([
+      ['an empty title', { ...minimalBook, title: '  ' }],
+      ['a title over 500 characters', { ...minimalBook, title: 'x'.repeat(501) }],
+      ['no ownership status', { ...minimalBook, ownershipStatus: undefined }],
+      ['a rating of 6', { ...minimalBook, rating: 6 }],
+      ['notes over 5000 characters', { ...minimalBook, notes: 'x'.repeat(5001) }],
+      ['a barcode with letters', { ...minimalBook, itemType: 'vinyl', vinyl: { barcode: '12AB' } }],
+    ])('is refused by the contract for %s', (_case, body) => {
+      expect(CreateItem.safeParse(body).success).toBe(false);
+    });
+
+    it.each([
+      ['an ISBN-10', '83-7054-153-4', '9788370541538'],
+      ['an ISBN-13 with spaces', '978 83 7054 153 8', '9788370541538'],
+    ])('stores %s as ISBN-13', async (_case, isbn, isbn13) => {
+      const { actor, collection } = await owner();
+
+      const created = await create(actor, collection.id, { ...minimalBook, book: { isbn } });
+
+      expect(created).toMatchObject({ book: { isbn13 } });
+    });
+
+    it('refuses an ISBN with a wrong check digit and saves nothing', async () => {
+      const { actor, collection } = await owner();
+
+      await expect(
+        create(actor, collection.id, { ...minimalBook, book: { isbn: '9788370541532' } }),
+      ).rejects.toEqual(new ValidationFailed('item.invalidIsbn', { field: 'isbn' }));
+      expect((await catalog.listCollectionItems(actor, collection.id)).items).toEqual([]);
+    });
+
+    it("is NotFound in someone else's collection and in a deleted one", async () => {
+      const { collection: theirs } = await owner();
+      const { actor, collection: mine } = await owner();
+      await collections.deleteCollection(actor, mine.id);
+
+      for (const id of [theirs.id, mine.id]) {
+        await expect(create(actor, id, minimalBook)).rejects.toEqual(
+          new NotFound('common.notFound'),
+        );
+      }
+    });
+
+    it('never returns who added the item', async () => {
+      const { actor, collection } = await owner();
+
+      const created = await create(actor, collection.id, minimalBook);
+
+      expect(JSON.stringify(created)).not.toMatch(/ByUserId/);
+      expect(JSON.stringify(created)).not.toContain(actor.userId);
+    });
+  });
+
+  describe('getItem', () => {
+    it('shows purchase details to the Owner whatever the ownership status', async () => {
+      const { actor, collection } = await owner();
+
+      const wanted = await create(actor, collection.id, {
+        ...minimalBook,
+        ownershipStatus: 'wanted',
+        priority: 'low',
+        purchasePrice: { amountMinor: 6990, currency: 'PLN' },
+        purchaseDate: '2022-05-14',
+      });
+
+      expect(await catalog.getItem(actor, wanted.id)).toMatchObject({
+        ownershipStatus: 'wanted',
+        priority: 'low',
+        purchase: { price: { amountMinor: 6990, currency: 'PLN' }, date: '2022-05-14' },
+      });
+    });
+
+    it("is NotFound for someone else, after the collection's deletion and for unknown ids", async () => {
+      const { actor, collection } = await owner();
+      const item = await create(actor, collection.id, minimalBook);
+      const stranger = await person();
+
+      await expect(catalog.getItem(stranger, item.id)).rejects.toEqual(
+        new NotFound('common.notFound'),
+      );
+      for (const id of ['01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4e5f', 'nie-uuid']) {
+        await expect(catalog.getItem(actor, id)).rejects.toEqual(new NotFound('common.notFound'));
+      }
+      await collections.deleteCollection(actor, collection.id);
+      await expect(catalog.getItem(actor, item.id)).rejects.toEqual(
+        new NotFound('common.notFound'),
+      );
+    });
+  });
+
+  describe('listCollectionItems', () => {
+    it('lists the newest first, 50 per page', async () => {
+      const { actor, collection } = await owner();
+      const titles = Array.from({ length: 52 }, (_, i) => `Pozycja ${i + 1}`);
+      for (const title of titles) await create(actor, collection.id, { ...minimalBook, title });
+
+      const first = await catalog.listCollectionItems(actor, collection.id);
+      expect(first.items).toHaveLength(50);
+      expect(first.items[0]).toEqual({
+        id: expect.any(String),
+        itemType: 'book',
+        title: 'Pozycja 52',
+      });
+      expect(first.nextCursor).toBe(first.items[49].id);
+
+      const second = await catalog.listCollectionItems(actor, collection.id, {
+        cursor: first.nextCursor ?? undefined,
+      });
+      expect(second.items.map((item) => item.title)).toEqual(['Pozycja 2', 'Pozycja 1']);
+      expect(second.nextCursor).toBeNull();
+    });
+
+    it('lists only the collection’s own items', async () => {
+      const { actor, collection: dom } = await owner('Dom');
+      const winyle = await collections.createCollection(actor, { name: 'Winyle' });
+      await create(actor, dom.id, minimalBook);
+      await create(actor, winyle.id, {
+        itemType: 'vinyl',
+        title: 'Astigmatic',
+        ownershipStatus: 'owned',
+        vinyl: {},
+      });
+
+      const page = await catalog.listCollectionItems(actor, winyle.id);
+
+      expect(page).toEqual({
+        items: [{ id: expect.any(String), itemType: 'vinyl', title: 'Astigmatic' }],
+        nextCursor: null,
+      });
+    });
+
+    it("is NotFound for someone else's collection", async () => {
+      const { collection } = await owner();
+
+      await expect(catalog.listCollectionItems(await person(), collection.id)).rejects.toEqual(
+        new NotFound('common.notFound'),
+      );
+    });
+  });
+});
