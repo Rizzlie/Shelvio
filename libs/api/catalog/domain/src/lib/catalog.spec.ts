@@ -654,4 +654,72 @@ describe('Catalog: items', () => {
       expect(CreateItem.safeParse({ ...minimalBook, credits }).success).toBe(false);
     });
   });
+
+  describe('searchCreators', () => {
+    /**
+     * Creates the creators by crediting them on a book. The tests share the database, so each
+     * one names its creators with a word no other test uses.
+     */
+    async function creatorsNamed(...names: (string | [name: string, sortName: string])[]) {
+      const { actor, collection } = await owner();
+      const item = await create(actor, collection.id, {
+        ...minimalBook,
+        credits: names.map((name) => ({
+          newCreator: typeof name === 'string' ? { name } : { name: name[0], sortName: name[1] },
+          role: 'author',
+        })),
+      });
+      return item.credits.map(({ creator }) => creator);
+    }
+
+    const namesFound = async (query: string) =>
+      (await catalog.searchCreators(query)).map(({ name }) => name);
+
+    it('finds a creator by the sort name, ignoring case', async () => {
+      const [szymborska] = await creatorsNamed(['Wisława Szymborska', 'Szymborska, Wisława']);
+
+      expect(await catalog.searchCreators('szymborska, wisława')).toEqual([szymborska]);
+      expect(await namesFound('WISŁAWA SZYM')).toEqual(['Wisława Szymborska']);
+    });
+
+    it('ignores diacritics on both sides, ł included', async () => {
+      await creatorsNamed('Michał Żółtowski');
+
+      expect(await namesFound('michal zoltowski')).toEqual(['Michał Żółtowski']);
+      expect(await namesFound('ŻÓŁTOW')).toEqual(['Michał Żółtowski']);
+    });
+
+    it('matches within the name, prefix matches first, then alphabetically', async () => {
+      await creatorsNamed('Anna Quorkowska', 'Quorkowski Band', 'Ewa Quorkowska', [
+        'Jan Nowak',
+        'Quorkowski, Jan',
+      ]);
+
+      expect(await namesFound('quork')).toEqual([
+        'Jan Nowak',
+        'Quorkowski Band',
+        'Anna Quorkowska',
+        'Ewa Quorkowska',
+      ]);
+    });
+
+    it('never matches across the name and the sort name', async () => {
+      await creatorsNamed(['Wit Brzęczyszczykiewicz', 'Brzęczyszczykiewicz, Wit']);
+
+      expect(await namesFound('brzeczyszczykiewicz brzeczyszczykiewicz')).toEqual([]);
+    });
+
+    it('offers at most 10', async () => {
+      await creatorsNamed(...Array.from({ length: 12 }, (_, i) => `Zyxwer ${i}`));
+
+      expect(await namesFound('zyxwer')).toHaveLength(10);
+    });
+
+    it('takes % and _ literally', async () => {
+      await creatorsNamed('Procent 100% Grupa', 'Procent 1000 Grupa');
+
+      expect(await namesFound('100%')).toEqual(['Procent 100% Grupa']);
+      expect(await namesFound('procent 10_')).toEqual([]);
+    });
+  });
 });

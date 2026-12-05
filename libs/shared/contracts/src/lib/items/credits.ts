@@ -76,3 +76,12 @@ export const Credit = z.object({
   position: z.number().int().min(0),
 });
 export type Credit = z.infer<typeof Credit>;
+
+/** The most creators the autocomplete offers at once. */
+export const CREATOR_SEARCH_LIMIT = 10;
+
+/** `GET /api/creators?query=`: what the person typed into the creator autocomplete. */
+export const CreatorsQuery = z.object({
+  query: z.string().trim().min(1).max(CREATOR_LIMITS.name),
+});
+export type CreatorsQuery = z.infer<typeof CreatorsQuery>;
