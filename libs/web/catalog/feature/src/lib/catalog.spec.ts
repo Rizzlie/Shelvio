@@ -12,6 +12,7 @@ import type {
   Collection,
   CreateItemRequest,
   Creator,
+  Genre,
   Item,
   UpdateItemRequest,
 } from '@shelvio/shared/contracts';
@@ -74,6 +75,24 @@ const tokarczuk: Creator = {
   name: 'Olga Tokarczuk',
   sortName: 'Tokarczuk, Olga',
 };
+
+const fantasy: Genre = {
+  id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4e90',
+  slug: 'fantasy',
+  name: 'Fantasy',
+};
+const scienceFiction: Genre = {
+  id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4e91',
+  slug: 'science-fiction',
+  name: 'Science fiction',
+};
+const crime: Genre = {
+  id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4e92',
+  slug: 'crime-thriller',
+  name: 'Kryminał, sensacja, thriller',
+};
+/** The books' list as the API offers it, shortened. */
+const bookGenres = [crime, scienceFiction, fantasy];
 
 /** How long to wait for a lazily loaded page and its translations. */
 const lazyPage = { timeout: 3000 };
@@ -219,6 +238,40 @@ describe('catalog', () => {
     await pick(role);
   }
 
+  /** The search input of "Gatunki". */
+  const genreSearch = () => {
+    const input = root().querySelector<HTMLInputElement>('app-genres-field input');
+    if (!input) throw new Error('No genre search');
+    return input;
+  };
+
+  /** Focuses "Gatunki", which asks for `itemType`'s list, and answers it with `genres`. */
+  async function openGenres(itemType: string, genres: Genre[]) {
+    genreSearch().focus();
+    genreSearch().dispatchEvent(new Event('focus'));
+    await vi.waitFor(() =>
+      api
+        .expectOne(
+          ({ url, params }) => url === '/api/genres' && params.get('itemType') === itemType,
+        )
+        .flush(genres),
+    );
+    await harness.fixture.whenStable();
+  }
+
+  /** Types `query` into the genre search. */
+  async function searchGenre(query: string) {
+    genreSearch().value = query;
+    genreSearch().dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+  }
+
+  /** The chosen genres' chips, in order. */
+  const genreChips = () =>
+    [...root().querySelectorAll('app-genres-field mat-chip-row')].map((chip) =>
+      chip.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+
   /** The dialog on screen, once it is open. */
   const dialog = () => overlay.getHarness(MatDialogHarness);
 
@@ -313,6 +366,7 @@ describe('catalog', () => {
         purchaseDate: null,
         notes: 'Prezent',
         credits: [],
+        genreIds: [],
         book: {
           subtitle: null,
           publisher: 'Wydawnictwo Literackie',
@@ -390,7 +444,8 @@ describe('catalog', () => {
         ['3. Szczegóły', false],
         ['4. Status i ocena', true],
         ['5. Zakup', false],
-        ['6. Notatki', false],
+        ['6. Organizacja', false],
+        ['7. Notatki', false],
       ]);
 
       await type('Tytuł', 'Solaris');
@@ -398,7 +453,15 @@ describe('catalog', () => {
       await type('Cena', '39,90');
 
       await vi.waitFor(() =>
-        expect(index().map(([, done]) => done)).toEqual([true, false, false, true, true, false]),
+        expect(index().map(([, done]) => done)).toEqual([
+          true,
+          false,
+          false,
+          true,
+          true,
+          false,
+          false,
+        ]),
       );
       await type('Rok', '1993');
       await vi.waitFor(() => expect(index()[2]).toEqual(['3. Szczegóły', true]));
@@ -532,6 +595,84 @@ describe('catalog', () => {
         expect(text()).toContain('Wybierz twórcę z listy albo utwórz nowego');
       });
     });
+
+    describe('Gatunki', () => {
+      it('picks genres from the type’s list, searching without diacritics, and sends their ids', async () => {
+        await openAddItem(`/add?collection=${dom.id}`);
+        await type('Tytuł', 'Solaris');
+
+        await openGenres('book', bookGenres);
+        expect(options().map(({ text }) => text)).toEqual([
+          'Kryminał, sensacja, thriller',
+          'Science fiction',
+          'Fantasy',
+        ]);
+        await searchGenre('kryminal');
+        expect(options().map(({ text }) => text)).toEqual(['Kryminał, sensacja, thriller']);
+        await pick('Kryminał');
+        expect(genreSearch().value).toBe('');
+        await searchGenre('fi');
+        expect(options().map(({ text }) => text)).toEqual(['Science fiction']);
+        await pick('Science fiction');
+
+        expect(genreChips()).toEqual(['Kryminał, sensacja, thriller', 'Science fiction']);
+        expect(root().querySelector('nav.index li:nth-child(6) .done')).not.toBeNull();
+        save();
+        const body = await answerCreate(dom, {
+          ...common,
+          itemType: 'book',
+          title: 'Solaris',
+          book: emptyBook,
+        });
+        expect(body.genreIds).toEqual([crime.id, scienceFiction.id]);
+      });
+
+      it('leaves chosen genres out of the list and puts a removed one back', async () => {
+        await openAddItem(`/add?collection=${dom.id}`);
+        await openGenres('book', bookGenres);
+        await pick('Fantasy');
+        await searchGenre('');
+        expect(options().map(({ text }) => text)).not.toContain('Fantasy');
+
+        root()
+          .querySelector<HTMLButtonElement>('button[aria-label="Usuń gatunek Fantasy"]')
+          ?.click();
+        await harness.fixture.whenStable();
+
+        expect(genreChips()).toEqual([]);
+        await searchGenre('fan');
+        expect(options().map(({ text }) => text)).toEqual(['Fantasy']);
+      });
+
+      it('clears the genres when the type switches, and offers the new type’s list', async () => {
+        await openAddItem(`/add?collection=${dom.id}`);
+        await type('Tytuł', 'Astigmatic');
+        await openGenres('book', bookGenres);
+        await pick('Fantasy');
+
+        // On the element itself: a harness would wait for the new type's list, still unanswered.
+        press('Winyl');
+
+        await vi.waitFor(() => expect(genreChips()).toEqual([]));
+        await vi.waitFor(() =>
+          api
+            .expectOne(
+              ({ url, params }) => url === '/api/genres' && params.get('itemType') === 'vinyl',
+            )
+            .flush([{ id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4e93', slug: 'jazz', name: 'Jazz' }]),
+        );
+        await searchGenre('ja');
+        expect(options().map(({ text }) => text)).toEqual(['Jazz']);
+        save();
+        const body = await answerCreate(dom, {
+          ...common,
+          itemType: 'vinyl',
+          title: 'Astigmatic',
+          vinyl: emptyVinyl,
+        });
+        expect(body.genreIds).toEqual([]);
+      });
+    });
   });
 
   describe('the item page', () => {
@@ -652,6 +793,24 @@ describe('catalog', () => {
       expect(credits).toEqual(['Olga Tokarczuk · autor', 'Jennifer Croft · tłumacz']);
     });
 
+    it('shows the genres as chips under "Organizacja i klasyfikacja"', async () => {
+      await openItemAt(`/items/${common.id}`, {
+        ...common,
+        itemType: 'book',
+        title: 'Solaris',
+        book: emptyBook,
+        genres: [scienceFiction, fantasy],
+      });
+
+      const organisation = section('Organizacja i klasyfikacja');
+      expect(
+        [...(organisation?.querySelectorAll('.genres li') ?? [])].map((chip) =>
+          chip.textContent?.trim(),
+        ),
+      ).toEqual(['Science fiction', 'Fantasy']);
+      expect(organisation?.textContent).toContain('Gatunki');
+    });
+
     it('shows no Twórcy for an item without credits', async () => {
       await openItem(solaris);
 
@@ -701,6 +860,7 @@ describe('catalog', () => {
       purchase: { price: { amountMinor: 3990, currency: 'PLN' }, date: '2022-05-14' },
       notes: 'Prezent',
       credits: [{ creator: tokarczuk, role: 'author', position: 0 }],
+      genres: [fantasy],
       book: { ...emptyBook, publisher: 'Iskry', year: 1961, isbn13: '9788370541538' },
     };
     const editUrl = `/items/${saved.id}/edit`;
@@ -719,6 +879,7 @@ describe('catalog', () => {
       // An existing creator is never edited here: no name or sort name field.
       expect(creditRows()[0].querySelector('input')).toBeNull();
       expect(roleOf(0)).toBe('autor');
+      expect(genreChips()).toEqual(['Fantasy']);
       expect(await page.getAllHarnesses(MatButtonToggleHarness.with({ text: 'Winyl' }))).toEqual(
         [],
       );
@@ -746,6 +907,7 @@ describe('catalog', () => {
         purchaseDate: '2022-05-14',
         notes: 'Prezent',
         credits: [{ creatorId: tokarczuk.id, role: 'author' }],
+        genreIds: [fantasy.id],
         book: {
           subtitle: null,
           publisher: 'Iskry',
@@ -796,6 +958,33 @@ describe('catalog', () => {
         request.flush({ ...saved, credits: [] });
       });
       await landsOn(`/items/${saved.id}`, { ...saved, credits: [] });
+    });
+
+    it('keeps a retired genre the list no longer offers, and removing one is a change', async () => {
+      const retired: Genre = {
+        id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4e94',
+        slug: 'retired',
+        name: 'Wycofany',
+      };
+      await openItemAt(editUrl, { ...saved, genres: [retired, fantasy] });
+      expect(genreChips()).toEqual(['Wycofany', 'Fantasy']);
+      await openGenres('book', bookGenres);
+      expect(options().map(({ text }) => text)).toEqual([
+        'Kryminał, sensacja, thriller',
+        'Science fiction',
+      ]);
+
+      root().querySelector<HTMLButtonElement>('button[aria-label="Usuń gatunek Fantasy"]')?.click();
+      await harness.fixture.whenStable();
+
+      expect(text()).toContain('Niezapisane zmiany');
+      save();
+      await vi.waitFor(() => {
+        const request = api.expectOne({ method: 'PUT', url: `/api/items/${saved.id}` });
+        expect((request.request.body as UpdateItemRequest).genreIds).toEqual([retired.id]);
+        request.flush({ ...saved, genres: [retired] });
+      });
+      await landsOn(`/items/${saved.id}`, { ...saved, genres: [retired] });
     });
 
     it('goes back with Anuluj, asking first when something changed', async () => {
