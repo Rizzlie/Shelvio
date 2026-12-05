@@ -1,0 +1,1524 @@
+{
+  "id": "99781d92-9ce3-4fb7-82bc-c660846fabe3",
+  "prevId": "ea99d8e3-b868-42e7-a6d1-495c811e7a31",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.job_runs": {
+      "name": "job_runs",
+      "schema": "",
+      "columns": {
+        "job_name": {
+          "name": "job_name",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "last_run_at": {
+          "name": "last_run_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.sessions": {
+      "name": "sessions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_refreshed_at": {
+          "name": "last_refreshed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "sessions_token_hash_key": {
+          "name": "sessions_token_hash_key",
+          "columns": [
+            {
+              "expression": "token_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sessions_user_id_idx": {
+          "name": "sessions_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "sessions_user_id_users_id_fk": {
+          "name": "sessions_user_id_users_id_fk",
+          "tableFrom": "sessions",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.sign_in_attempts": {
+      "name": "sign_in_attempts",
+      "schema": "",
+      "columns": {
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "pkce_code_verifier": {
+          "name": "pkce_code_verifier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nonce": {
+          "name": "nonce",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "return_to": {
+          "name": "return_to",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.users": {
+      "name": "users",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "google_sub": {
+          "name": "google_sub",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "avatar_url": {
+          "name": "avatar_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "users_google_sub_key": {
+          "name": "users_google_sub_key",
+          "columns": [
+            {
+              "expression": "google_sub",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"users\".\"deleted_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "users_email_key": {
+          "name": "users_email_key",
+          "columns": [
+            {
+              "expression": "email",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"users\".\"deleted_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "users_email_lowercase_check": {
+          "name": "users_email_lowercase_check",
+          "value": "\"users\".\"email\" = lower(\"users\".\"email\")"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.collections": {
+      "name": "collections",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_user_id": {
+          "name": "owner_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deleted_by_user_id": {
+          "name": "deleted_by_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "collections_owner_user_id_idx": {
+          "name": "collections_owner_user_id_idx",
+          "columns": [
+            {
+              "expression": "owner_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"collections\".\"deleted_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "collections_owner_user_id_users_id_fk": {
+          "name": "collections_owner_user_id_users_id_fk",
+          "tableFrom": "collections",
+          "tableTo": "users",
+          "columnsFrom": [
+            "owner_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "collections_deleted_by_user_id_users_id_fk": {
+          "name": "collections_deleted_by_user_id_users_id_fk",
+          "tableFrom": "collections",
+          "tableTo": "users",
+          "columnsFrom": [
+            "deleted_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "collections_name_check": {
+          "name": "collections_name_check",
+          "value": "\"collections\".\"name\" = btrim(\"collections\".\"name\") AND char_length(\"collections\".\"name\") BETWEEN 1 AND 80"
+        },
+        "collections_deleted_check": {
+          "name": "collections_deleted_check",
+          "value": "(\"collections\".\"deleted_at\" IS NULL) = (\"collections\".\"deleted_by_user_id\" IS NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.book_details": {
+      "name": "book_details",
+      "schema": "",
+      "columns": {
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "item_type": {
+          "name": "item_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'book'"
+        },
+        "subtitle": {
+          "name": "subtitle",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "publisher": {
+          "name": "publisher",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "year": {
+          "name": "year",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "language": {
+          "name": "language",
+          "type": "char(2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "page_count": {
+          "name": "page_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "series": {
+          "name": "series",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "volume_number": {
+          "name": "volume_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "binding": {
+          "name": "binding",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "isbn13": {
+          "name": "isbn13",
+          "type": "char(13)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "openlibrary_edition_id": {
+          "name": "openlibrary_edition_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "openlibrary_work_id": {
+          "name": "openlibrary_work_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bn_record_id": {
+          "name": "bn_record_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "book_details_isbn13_idx": {
+          "name": "book_details_isbn13_idx",
+          "columns": [
+            {
+              "expression": "isbn13",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "book_details_openlibrary_edition_id_idx": {
+          "name": "book_details_openlibrary_edition_id_idx",
+          "columns": [
+            {
+              "expression": "openlibrary_edition_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "book_details_openlibrary_work_id_idx": {
+          "name": "book_details_openlibrary_work_id_idx",
+          "columns": [
+            {
+              "expression": "openlibrary_work_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "book_details_bn_record_id_idx": {
+          "name": "book_details_bn_record_id_idx",
+          "columns": [
+            {
+              "expression": "bn_record_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "book_details_item_fk": {
+          "name": "book_details_item_fk",
+          "tableFrom": "book_details",
+          "tableTo": "items",
+          "columnsFrom": [
+            "item_id",
+            "item_type"
+          ],
+          "columnsTo": [
+            "id",
+            "item_type"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "book_details_item_type_check": {
+          "name": "book_details_item_type_check",
+          "value": "\"book_details\".\"item_type\" = 'book'"
+        },
+        "book_details_binding_check": {
+          "name": "book_details_binding_check",
+          "value": "\"book_details\".\"binding\" IN ('hardcover', 'paperback', 'other')"
+        },
+        "book_details_subtitle_check": {
+          "name": "book_details_subtitle_check",
+          "value": "\"book_details\".\"subtitle\" = btrim(\"book_details\".\"subtitle\") AND char_length(\"book_details\".\"subtitle\") BETWEEN 1 AND 500"
+        },
+        "book_details_publisher_check": {
+          "name": "book_details_publisher_check",
+          "value": "\"book_details\".\"publisher\" = btrim(\"book_details\".\"publisher\") AND char_length(\"book_details\".\"publisher\") BETWEEN 1 AND 500"
+        },
+        "book_details_series_check": {
+          "name": "book_details_series_check",
+          "value": "\"book_details\".\"series\" = btrim(\"book_details\".\"series\") AND char_length(\"book_details\".\"series\") BETWEEN 1 AND 500"
+        },
+        "book_details_volume_number_check": {
+          "name": "book_details_volume_number_check",
+          "value": "\"book_details\".\"volume_number\" = btrim(\"book_details\".\"volume_number\") AND char_length(\"book_details\".\"volume_number\") BETWEEN 1 AND 20"
+        },
+        "book_details_year_check": {
+          "name": "book_details_year_check",
+          "value": "\"book_details\".\"year\" BETWEEN 1000 AND 9999"
+        },
+        "book_details_language_check": {
+          "name": "book_details_language_check",
+          "value": "\"book_details\".\"language\" ~ '^[a-z]{2}$'"
+        },
+        "book_details_page_count_check": {
+          "name": "book_details_page_count_check",
+          "value": "\"book_details\".\"page_count\" BETWEEN 1 AND 100000"
+        },
+        "book_details_isbn13_check": {
+          "name": "book_details_isbn13_check",
+          "value": "\"book_details\".\"isbn13\" ~ '^[0-9]{13}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.creators": {
+      "name": "creators",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sort_name": {
+          "name": "sort_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "search_text": {
+          "name": "search_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "openlibrary_author_key": {
+          "name": "openlibrary_author_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "discogs_artist_id": {
+          "name": "discogs_artist_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "musicbrainz_artist_id": {
+          "name": "musicbrainz_artist_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "creators_search_text_idx": {
+          "name": "creators_search_text_idx",
+          "columns": [
+            {
+              "expression": "search_text",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last",
+              "opclass": "gin_trgm_ops"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "creators_openlibrary_author_key_key": {
+          "name": "creators_openlibrary_author_key_key",
+          "columns": [
+            {
+              "expression": "openlibrary_author_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"creators\".\"openlibrary_author_key\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "creators_discogs_artist_id_key": {
+          "name": "creators_discogs_artist_id_key",
+          "columns": [
+            {
+              "expression": "discogs_artist_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"creators\".\"discogs_artist_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "creators_musicbrainz_artist_id_key": {
+          "name": "creators_musicbrainz_artist_id_key",
+          "columns": [
+            {
+              "expression": "musicbrainz_artist_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"creators\".\"musicbrainz_artist_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "creators_name_check": {
+          "name": "creators_name_check",
+          "value": "\"creators\".\"name\" = btrim(\"creators\".\"name\") AND char_length(\"creators\".\"name\") BETWEEN 1 AND 300"
+        },
+        "creators_sort_name_check": {
+          "name": "creators_sort_name_check",
+          "value": "\"creators\".\"sort_name\" = btrim(\"creators\".\"sort_name\") AND char_length(\"creators\".\"sort_name\") BETWEEN 1 AND 300"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.item_credits": {
+      "name": "item_credits",
+      "schema": "",
+      "columns": {
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creator_id": {
+          "name": "creator_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "item_credits_creator_id_idx": {
+          "name": "item_credits_creator_id_idx",
+          "columns": [
+            {
+              "expression": "creator_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "item_credits_item_id_items_id_fk": {
+          "name": "item_credits_item_id_items_id_fk",
+          "tableFrom": "item_credits",
+          "tableTo": "items",
+          "columnsFrom": [
+            "item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "item_credits_creator_id_creators_id_fk": {
+          "name": "item_credits_creator_id_creators_id_fk",
+          "tableFrom": "item_credits",
+          "tableTo": "creators",
+          "columnsFrom": [
+            "creator_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "item_credits_item_id_creator_id_pk": {
+          "name": "item_credits_item_id_creator_id_pk",
+          "columns": [
+            "item_id",
+            "creator_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "item_credits_item_id_role_position_key": {
+          "name": "item_credits_item_id_role_position_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "item_id",
+            "role",
+            "position"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "item_credits_role_check": {
+          "name": "item_credits_role_check",
+          "value": "\"item_credits\".\"role\" IN ('author', 'translator', 'artist')"
+        },
+        "item_credits_position_check": {
+          "name": "item_credits_position_check",
+          "value": "\"item_credits\".\"position\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.genres": {
+      "name": "genres",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_type": {
+          "name": "item_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name_pl": {
+          "name": "name_pl",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "retired": {
+          "name": "retired",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "genres_item_type_slug_key": {
+          "name": "genres_item_type_slug_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "item_type",
+            "slug"
+          ]
+        },
+        "genres_item_type_sort_order_key": {
+          "name": "genres_item_type_sort_order_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "item_type",
+            "sort_order"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "genres_item_type_check": {
+          "name": "genres_item_type_check",
+          "value": "\"genres\".\"item_type\" IN ('book', 'vinyl')"
+        },
+        "genres_slug_check": {
+          "name": "genres_slug_check",
+          "value": "\"genres\".\"slug\" ~ '^[a-z]+(-[a-z]+)*$'"
+        },
+        "genres_name_pl_check": {
+          "name": "genres_name_pl_check",
+          "value": "\"genres\".\"name_pl\" = btrim(\"genres\".\"name_pl\") AND \"genres\".\"name_pl\" <> ''"
+        },
+        "genres_sort_order_check": {
+          "name": "genres_sort_order_check",
+          "value": "\"genres\".\"sort_order\" >= 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.item_genres": {
+      "name": "item_genres",
+      "schema": "",
+      "columns": {
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "genre_id": {
+          "name": "genre_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "item_genres_genre_id_idx": {
+          "name": "item_genres_genre_id_idx",
+          "columns": [
+            {
+              "expression": "genre_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "item_genres_item_id_items_id_fk": {
+          "name": "item_genres_item_id_items_id_fk",
+          "tableFrom": "item_genres",
+          "tableTo": "items",
+          "columnsFrom": [
+            "item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "item_genres_genre_id_genres_id_fk": {
+          "name": "item_genres_genre_id_genres_id_fk",
+          "tableFrom": "item_genres",
+          "tableTo": "genres",
+          "columnsFrom": [
+            "genre_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "item_genres_item_id_genre_id_pk": {
+          "name": "item_genres_item_id_genre_id_pk",
+          "columns": [
+            "item_id",
+            "genre_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.items": {
+      "name": "items",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "collection_id": {
+          "name": "collection_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_type": {
+          "name": "item_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ownership_status": {
+          "name": "ownership_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "priority": {
+          "name": "priority",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rating": {
+          "name": "rating",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "consumed": {
+          "name": "consumed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "purchase_date": {
+          "name": "purchase_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "purchase_price_minor": {
+          "name": "purchase_price_minor",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "purchase_currency": {
+          "name": "purchase_currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "search_text": {
+          "name": "search_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by_user_id": {
+          "name": "created_by_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_by_user_id": {
+          "name": "updated_by_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deleted_by_user_id": {
+          "name": "deleted_by_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "items_collection_id_idx": {
+          "name": "items_collection_id_idx",
+          "columns": [
+            {
+              "expression": "collection_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"items\".\"deleted_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "items_collection_id_collections_id_fk": {
+          "name": "items_collection_id_collections_id_fk",
+          "tableFrom": "items",
+          "tableTo": "collections",
+          "columnsFrom": [
+            "collection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "items_created_by_user_id_users_id_fk": {
+          "name": "items_created_by_user_id_users_id_fk",
+          "tableFrom": "items",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "items_updated_by_user_id_users_id_fk": {
+          "name": "items_updated_by_user_id_users_id_fk",
+          "tableFrom": "items",
+          "tableTo": "users",
+          "columnsFrom": [
+            "updated_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "items_deleted_by_user_id_users_id_fk": {
+          "name": "items_deleted_by_user_id_users_id_fk",
+          "tableFrom": "items",
+          "tableTo": "users",
+          "columnsFrom": [
+            "deleted_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "items_id_item_type_key": {
+          "name": "items_id_item_type_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "item_type"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "items_item_type_check": {
+          "name": "items_item_type_check",
+          "value": "\"items\".\"item_type\" IN ('book', 'vinyl')"
+        },
+        "items_ownership_status_check": {
+          "name": "items_ownership_status_check",
+          "value": "\"items\".\"ownership_status\" IN ('owned', 'wanted')"
+        },
+        "items_priority_check": {
+          "name": "items_priority_check",
+          "value": "\"items\".\"priority\" IN ('low', 'medium', 'high')"
+        },
+        "items_purchase_currency_check": {
+          "name": "items_purchase_currency_check",
+          "value": "\"items\".\"purchase_currency\" IN ('PLN')"
+        },
+        "items_title_check": {
+          "name": "items_title_check",
+          "value": "\"items\".\"title\" = btrim(\"items\".\"title\") AND char_length(\"items\".\"title\") BETWEEN 1 AND 500"
+        },
+        "items_rating_check": {
+          "name": "items_rating_check",
+          "value": "\"items\".\"rating\" BETWEEN 1 AND 5"
+        },
+        "items_purchase_price_minor_check": {
+          "name": "items_purchase_price_minor_check",
+          "value": "\"items\".\"purchase_price_minor\" >= 0"
+        },
+        "items_purchase_price_currency_check": {
+          "name": "items_purchase_price_currency_check",
+          "value": "(\"items\".\"purchase_price_minor\" IS NULL) = (\"items\".\"purchase_currency\" IS NULL)"
+        },
+        "items_notes_check": {
+          "name": "items_notes_check",
+          "value": "char_length(\"items\".\"notes\") <= 5000"
+        },
+        "items_deleted_check": {
+          "name": "items_deleted_check",
+          "value": "(\"items\".\"deleted_at\" IS NULL) = (\"items\".\"deleted_by_user_id\" IS NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.vinyl_details": {
+      "name": "vinyl_details",
+      "schema": "",
+      "columns": {
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "item_type": {
+          "name": "item_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'vinyl'"
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "catalogue_number": {
+          "name": "catalogue_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "country": {
+          "name": "country",
+          "type": "char(2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "year": {
+          "name": "year",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "original_year": {
+          "name": "original_year",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "disc_count": {
+          "name": "disc_count",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "size": {
+          "name": "size",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "speed": {
+          "name": "speed",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "release_kind": {
+          "name": "release_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reissue": {
+          "name": "reissue",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "format_notes": {
+          "name": "format_notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "barcode": {
+          "name": "barcode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "discogs_release_id": {
+          "name": "discogs_release_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "discogs_master_id": {
+          "name": "discogs_master_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "musicbrainz_release_id": {
+          "name": "musicbrainz_release_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "musicbrainz_release_group_id": {
+          "name": "musicbrainz_release_group_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "vinyl_details_discogs_release_id_idx": {
+          "name": "vinyl_details_discogs_release_id_idx",
+          "columns": [
+            {
+              "expression": "discogs_release_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "vinyl_details_discogs_master_id_idx": {
+          "name": "vinyl_details_discogs_master_id_idx",
+          "columns": [
+            {
+              "expression": "discogs_master_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "vinyl_details_musicbrainz_release_id_idx": {
+          "name": "vinyl_details_musicbrainz_release_id_idx",
+          "columns": [
+            {
+              "expression": "musicbrainz_release_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "vinyl_details_musicbrainz_release_group_id_idx": {
+          "name": "vinyl_details_musicbrainz_release_group_id_idx",
+          "columns": [
+            {
+              "expression": "musicbrainz_release_group_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "vinyl_details_item_fk": {
+          "name": "vinyl_details_item_fk",
+          "tableFrom": "vinyl_details",
+          "tableTo": "items",
+          "columnsFrom": [
+            "item_id",
+            "item_type"
+          ],
+          "columnsTo": [
+            "id",
+            "item_type"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "vinyl_details_item_type_check": {
+          "name": "vinyl_details_item_type_check",
+          "value": "\"vinyl_details\".\"item_type\" = 'vinyl'"
+        },
+        "vinyl_details_size_check": {
+          "name": "vinyl_details_size_check",
+          "value": "\"vinyl_details\".\"size\" IN ('7', '10', '12')"
+        },
+        "vinyl_details_speed_check": {
+          "name": "vinyl_details_speed_check",
+          "value": "\"vinyl_details\".\"speed\" IN ('33', '45', '78')"
+        },
+        "vinyl_details_release_kind_check": {
+          "name": "vinyl_details_release_kind_check",
+          "value": "\"vinyl_details\".\"release_kind\" IN ('album', 'ep', 'single', 'compilation')"
+        },
+        "vinyl_details_label_check": {
+          "name": "vinyl_details_label_check",
+          "value": "\"vinyl_details\".\"label\" = btrim(\"vinyl_details\".\"label\") AND char_length(\"vinyl_details\".\"label\") BETWEEN 1 AND 500"
+        },
+        "vinyl_details_catalogue_number_check": {
+          "name": "vinyl_details_catalogue_number_check",
+          "value": "\"vinyl_details\".\"catalogue_number\" = btrim(\"vinyl_details\".\"catalogue_number\") AND char_length(\"vinyl_details\".\"catalogue_number\") BETWEEN 1 AND 100"
+        },
+        "vinyl_details_format_notes_check": {
+          "name": "vinyl_details_format_notes_check",
+          "value": "\"vinyl_details\".\"format_notes\" = btrim(\"vinyl_details\".\"format_notes\") AND char_length(\"vinyl_details\".\"format_notes\") BETWEEN 1 AND 500"
+        },
+        "vinyl_details_country_check": {
+          "name": "vinyl_details_country_check",
+          "value": "\"vinyl_details\".\"country\" ~ '^[A-Z]{2}$'"
+        },
+        "vinyl_details_year_check": {
+          "name": "vinyl_details_year_check",
+          "value": "\"vinyl_details\".\"year\" BETWEEN 1000 AND 9999"
+        },
+        "vinyl_details_original_year_check": {
+          "name": "vinyl_details_original_year_check",
+          "value": "\"vinyl_details\".\"original_year\" BETWEEN 1000 AND 9999"
+        },
+        "vinyl_details_disc_count_check": {
+          "name": "vinyl_details_disc_count_check",
+          "value": "\"vinyl_details\".\"disc_count\" BETWEEN 1 AND 99"
+        },
+        "vinyl_details_barcode_check": {
+          "name": "vinyl_details_barcode_check",
+          "value": "\"vinyl_details\".\"barcode\" ~ '^[0-9]{1,14}$'"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}
