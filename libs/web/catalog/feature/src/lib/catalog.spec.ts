@@ -35,6 +35,7 @@ const common = {
   purchase: { price: null, date: null },
   notes: null,
   credits: [],
+  genres: [],
   collection: dom,
   externalIds: {},
   createdAt: '2026-12-04T10:00:00.000Z',

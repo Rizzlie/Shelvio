@@ -35,6 +35,8 @@ export const ErrorCode = z.enum([
   'item.roleNotAllowed',
   /** The same creator is credited twice on one item. */
   'item.creatorCreditedTwice',
+  /** A genre from another item type's list (a vinyl genre on a book). */
+  'item.genreWrongType',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 

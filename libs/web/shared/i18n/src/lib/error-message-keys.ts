@@ -22,6 +22,7 @@ export const errorMessageKeys = {
   'item.invalidIsbn': marker('shared.errors.item.invalidIsbn'),
   'item.roleNotAllowed': marker('shared.errors.item.roleNotAllowed'),
   'item.creatorCreditedTwice': marker('shared.errors.item.creatorCreditedTwice'),
+  'item.genreWrongType': marker('shared.errors.item.genreWrongType'),
 } as const satisfies { readonly [Code in ErrorCode]: `shared.errors.${Code}` };
 
 /** For an error without a code this app knows: an older API, a network failure, a bug. */
