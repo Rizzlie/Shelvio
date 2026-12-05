@@ -42,6 +42,9 @@
     "added": "Dodano do kolekcji {{ name }}",
     "view": "Zobacz"
   },
+  "edit": {
+    "title": "Edytuj pozycję"
+  },
   "form": {
     "sectionIndex": "Sekcje formularza",
     "sectionDone": "uzupełniona",
@@ -94,6 +97,11 @@
     "notes": "Notatki",
     "none": "—",
     "unsaved": "Niezapisane zmiany",
+    "discard": {
+      "title": "Odrzucić zmiany?",
+      "stay": "Zostań",
+      "confirm": "Odrzuć"
+    },
     "errors": {
       "required": "Podaj tytuł",
       "tooLong": "Ten tekst jest za długi",
@@ -114,6 +122,15 @@
     "collection": "Kolekcja",
     "notes": "Notatki",
     "seriesVolume": "{{ series }}, t. {{ volume }}",
-    "format": "Format"
+    "format": "Format",
+    "actions": {
+      "edit": "Edytuj",
+      "delete": "Usuń",
+      "more": "Więcej działań"
+    },
+    "deleteDialog": {
+      "title": "Usunąć „{{ title }}”?",
+      "message": "Tej operacji nie można cofnąć."
+    }
   }
 }

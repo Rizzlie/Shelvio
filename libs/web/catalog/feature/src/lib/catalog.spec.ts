@@ -4,10 +4,16 @@ import type { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { TestBed } from '@angular/core/testing';
 import { MatButtonToggleHarness } from '@angular/material/button-toggle/testing';
+import { MatDialogHarness } from '@angular/material/dialog/testing';
 import { MatSnackBarHarness } from '@angular/material/snack-bar/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import type { Collection, CreateItemRequest, Item } from '@shelvio/shared/contracts';
+import type {
+  Collection,
+  CreateItemRequest,
+  Item,
+  UpdateItemRequest,
+} from '@shelvio/shared/contracts';
 import { provideDateFormat } from '@shelvio/web/shared/formatting';
 import { provideI18n } from '@shelvio/web/shared/i18n';
 import { addItemRoutes, itemRoutes } from './catalog.routes';
@@ -66,7 +72,11 @@ const lazyPage = { timeout: 3000 };
 describe('catalog', () => {
   // Compiles the lazily loaded pages once, outside the tests' time limits.
   beforeAll(() =>
-    Promise.all([import('./add-item-page/add-item-page'), import('./item-page/item-page')]),
+    Promise.all([
+      import('./add-item-page/add-item-page'),
+      import('./edit-item-page/edit-item-page'),
+      import('./item-page/item-page'),
+    ]),
   );
 
   let harness: RouterTestingHarness;
@@ -94,6 +104,7 @@ describe('catalog', () => {
           [
             { path: 'add', children: addItemRoutes },
             { path: 'items/:itemId', children: itemRoutes },
+            { path: 'collections/:collectionId', children: [] },
           ],
           withComponentInputBinding(),
         ),
@@ -113,6 +124,69 @@ describe('catalog', () => {
   const root = () => harness.fixture.nativeElement as HTMLElement;
   const text = () => root().textContent?.replace(/\s+/g, ' ') ?? '';
 
+  /** The input or textarea the label `text` names. */
+  const field = (text: string) => {
+    const label = [...root().querySelectorAll('label')].find(
+      (candidate) => candidate.textContent?.trim() === text,
+    );
+    return root().querySelector<HTMLInputElement>(`[id="${label?.getAttribute('for')}"]`);
+  };
+
+  /** Types `value` into the field the label `text` names, as a person would. */
+  async function type(text: string, value: string) {
+    const input = field(text);
+    if (!input) throw new Error(`No field labelled "${text}"`);
+    input.focus();
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new Event('blur'));
+    await harness.fixture.whenStable();
+  }
+
+  const toggle = (text: string) => page.getHarness(MatButtonToggleHarness.with({ text }));
+
+  /**
+   * Presses the button reading `label` on the element itself, on the page or in a dialog: a
+   * harness click would wait for the app to settle, which it does only once the API answers.
+   */
+  function press(label: string) {
+    const button = [...document.querySelectorAll<HTMLElement>('button, a')].find(
+      (candidate) => candidate.textContent?.trim() === label,
+    );
+    if (!button) throw new Error(`No button "${label}"`);
+    button.click();
+  }
+
+  const save = () => press('Zapisz');
+
+  /** The dialog on screen, once it is open. */
+  const dialog = () => overlay.getHarness(MatDialogHarness);
+
+  /**
+   * The open dialog's title, read from the page: a harness would wait for the app to settle,
+   * which it doesn't while the dialog holds up a navigation.
+   */
+  const dialogTitle = () =>
+    document.querySelector('.mat-mdc-dialog-title')?.textContent?.trim() ?? null;
+
+  /** Waits for "Odrzucić zmiany?". */
+  const asksToDiscard = () => vi.waitFor(() => expect(dialogTitle()).toBe('Odrzucić zmiany?'));
+
+  /** Opens the item page or "Edytuj pozycję" at `url` and answers the item it asks for. */
+  async function openItemAt(url: string, item: Item) {
+    const navigation = harness.navigateByUrl(url);
+    await vi.waitFor(() => api.expectOne(`/api/items/${item.id}`).flush(item), lazyPage);
+    await navigation;
+    // The page shows once the catalog scope's translations are in.
+    await vi.waitFor(() => expect(root().querySelector('h1')).not.toBeNull(), lazyPage);
+  }
+
+  /** Waits for the router to land on `url`, answering the item if the page asks for it. */
+  async function landsOn(url: string, item?: Item) {
+    if (item) await vi.waitFor(() => api.expectOne(`/api/items/${item.id}`).flush(item));
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe(url));
+  }
+
   describe('"Dodaj pozycję"', () => {
     /** Opens the page at `url` and answers the collections "Do kolekcji" offers. */
     async function openAddItem(url: string) {
@@ -129,36 +203,6 @@ describe('catalog', () => {
         lazyPage,
       );
     }
-
-    /** The input or textarea the label `text` names. */
-    const field = (text: string) => {
-      const label = [...root().querySelectorAll('label')].find(
-        (candidate) => candidate.textContent?.trim() === text,
-      );
-      return root().querySelector<HTMLInputElement>(`[id="${label?.getAttribute('for')}"]`);
-    };
-
-    /** Types `value` into the field the label `text` names, as a person would. */
-    async function type(text: string, value: string) {
-      const input = field(text);
-      if (!input) throw new Error(`No field labelled "${text}"`);
-      input.focus();
-      input.value = value;
-      input.dispatchEvent(new Event('input'));
-      input.dispatchEvent(new Event('blur'));
-      await harness.fixture.whenStable();
-    }
-
-    const toggle = (text: string) => page.getHarness(MatButtonToggleHarness.with({ text }));
-
-    /**
-     * Presses "Zapisz" on the element itself: a harness click would wait for the app to settle,
-     * which it does only once the API answers.
-     */
-    const save = () =>
-      [...root().querySelectorAll('button')]
-        .find((button) => button.textContent?.trim() === 'Zapisz')
-        ?.click();
 
     /** Answers the POST that adds an item to `collection` and hands back what it sent. */
     async function answerCreate(collection: Collection, item: Item): Promise<CreateItemRequest> {
@@ -307,6 +351,19 @@ describe('catalog', () => {
       await vi.waitFor(() => expect(text()).toContain('Niezapisane zmiany'));
     });
 
+    it('asks before leaving with unsaved changes', async () => {
+      await openAddItem(`/add?collection=${dom.id}`);
+      await type('Tytuł', 'Solaris');
+
+      const leaving = TestBed.inject(Router).navigateByUrl(`/collections/${dom.id}`);
+      await asksToDiscard();
+      press('Zostań');
+
+      expect(await leaving).toBe(false);
+      expect(TestBed.inject(Router).url).toBe(`/add?collection=${dom.id}`);
+      expect(field('Tytuł')?.value).toBe('Solaris');
+    });
+
     it('sends nothing until the title is filled and each field holds what the API accepts', async () => {
       await openAddItem(`/add?collection=${dom.id}`);
       await type('Rok', '93');
@@ -336,13 +393,7 @@ describe('catalog', () => {
         dt.nextElementSibling?.textContent?.replace(/\s+/g, ' ').trim(),
       ]);
 
-    async function openItem(item: Item) {
-      const navigation = harness.navigateByUrl(`/items/${item.id}`);
-      await vi.waitFor(() => api.expectOne(`/api/items/${item.id}`).flush(item), lazyPage);
-      await navigation;
-      // The page shows once the catalog scope's translations are in.
-      await vi.waitFor(() => expect(root().querySelector('h1')).not.toBeNull(), lazyPage);
-    }
+    const openItem = (item: Item) => openItemAt(`/items/${item.id}`, item);
 
     it('shows a book with only its filled fields, and the purchase card to its Owner', async () => {
       await openItem({
@@ -418,6 +469,137 @@ describe('catalog', () => {
         ['Kraj', 'Polska'],
         ['Format', '2 × 12″, 33⅓ RPM, album, reedycja, 180 g'],
       ]);
+    });
+
+    const solaris: Item = { ...common, itemType: 'book', title: 'Solaris', book: emptyBook };
+
+    it('offers Edytuj, which opens "Edytuj pozycję"', async () => {
+      await openItem(solaris);
+
+      const edit = [...root().querySelectorAll('.actions a')].find(
+        (link) => link.textContent?.trim() === 'Edytuj',
+      );
+      expect(edit?.getAttribute('href')).toBe(`/items/${solaris.id}/edit`);
+    });
+
+    it('deletes the item only once confirmed, then shows its collection', async () => {
+      await openItem(solaris);
+
+      press('Usuń');
+      const asked = await dialog();
+      expect(await asked.getTitleText()).toBe('Usunąć „Solaris”?');
+      expect(await asked.getContentText()).toBe('Tej operacji nie można cofnąć.');
+      press('Anuluj');
+      await vi.waitFor(async () =>
+        expect(await overlay.getAllHarnesses(MatDialogHarness)).toEqual([]),
+      );
+      api.expectNone({ method: 'DELETE' });
+
+      press('Usuń');
+      await dialog();
+      [...document.querySelectorAll<HTMLElement>('mat-dialog-actions button')]
+        .find((button) => button.textContent?.trim() === 'Usuń')
+        ?.click();
+      await vi.waitFor(() =>
+        api.expectOne({ method: 'DELETE', url: `/api/items/${solaris.id}` }).flush(null),
+      );
+      await landsOn(`/collections/${dom.id}`);
+    });
+  });
+
+  describe('"Edytuj pozycję"', () => {
+    const saved: Item = {
+      ...common,
+      itemType: 'book',
+      title: 'Solaris',
+      rating: 4,
+      purchase: { price: { amountMinor: 3990, currency: 'PLN' }, date: '2022-05-14' },
+      notes: 'Prezent',
+      book: { ...emptyBook, publisher: 'Iskry', year: 1961, isbn13: '9788370541538' },
+    };
+    const editUrl = `/items/${saved.id}/edit`;
+
+    it('holds the saved item, keeps its type, and saves every field', async () => {
+      await openItemAt(editUrl, saved);
+
+      expect(root().querySelector('h1')?.textContent).toBe('Edytuj pozycję');
+      expect(field('Tytuł')?.value).toBe('Solaris');
+      expect(field('Wydawca')?.value).toBe('Iskry');
+      expect(field('ISBN')?.value).toBe('9788370541538');
+      expect(field('Cena')?.value).toBe('39,90');
+      expect(field('Data zakupu')?.value).toBe('14.05.2022');
+      expect(await (await toggle('Książka')).isDisabled()).toBe(true);
+      expect(await (await toggle('Winyl')).isDisabled()).toBe(true);
+      expect(text()).not.toContain('Niezapisane zmiany');
+
+      await type('Tytuł', 'Solaris (wydanie II)');
+      expect(text()).toContain('Niezapisane zmiany');
+      save();
+      let body: UpdateItemRequest | undefined;
+      await vi.waitFor(() => {
+        const request = api.expectOne({ method: 'PUT', url: `/api/items/${saved.id}` });
+        body = request.request.body as UpdateItemRequest;
+        request.flush({ ...saved, title: 'Solaris (wydanie II)' });
+      });
+
+      expect(body).toEqual({
+        itemType: 'book',
+        title: 'Solaris (wydanie II)',
+        ownershipStatus: 'owned',
+        priority: null,
+        rating: 4,
+        consumed: false,
+        purchasePrice: { amountMinor: 3990, currency: 'PLN' },
+        purchaseDate: '2022-05-14',
+        notes: 'Prezent',
+        book: {
+          subtitle: null,
+          publisher: 'Iskry',
+          year: 1961,
+          language: null,
+          pageCount: null,
+          series: null,
+          volumeNumber: null,
+          binding: null,
+          isbn: '9788370541538',
+        },
+      });
+      // Saved, so leaving asks nothing; the item's page shows it afresh.
+      await landsOn(`/items/${saved.id}`, { ...saved, title: 'Solaris (wydanie II)' });
+      expect(await overlay.getAllHarnesses(MatDialogHarness)).toEqual([]);
+    });
+
+    it('brings back a wanted item’s kept price and date when it is switched to Mam', async () => {
+      await openItemAt(editUrl, {
+        ...saved,
+        ownershipStatus: 'wanted',
+        priority: 'high',
+        purchase: { price: { amountMinor: 9900, currency: 'PLN' }, date: '2023-01-02' },
+      });
+      expect(field('Cena')).toBeNull();
+      expect(text()).toContain('Cena i data zakupu zostaną zachowane');
+
+      await (await toggle('Mam')).check();
+
+      expect(field('Cena')?.value).toBe('99,00');
+      expect(field('Data zakupu')?.value).toBe('02.01.2023');
+    });
+
+    it('goes back with Anuluj, asking first when something changed', async () => {
+      await openItemAt(editUrl, saved);
+      await type('Notatki', 'Do oddania');
+
+      press('Anuluj');
+      await asksToDiscard();
+      press('Zostań');
+      await vi.waitFor(() => expect(dialogTitle()).toBeNull());
+      expect(TestBed.inject(Router).url).toBe(editUrl);
+
+      press('Anuluj');
+      await asksToDiscard();
+      press('Odrzuć');
+      await landsOn(`/items/${saved.id}`, saved);
+      api.expectNone({ method: 'PUT' });
     });
   });
 });
