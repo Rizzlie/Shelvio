@@ -7,3 +7,6 @@ export const collectionItemsUrl = (collectionId: string) =>
 
 /** Creators on the API: the autocomplete's search. */
 export const creatorsUrl = '/api/creators';
+
+/** Genres on the API: each item type's list. */
+export const genresUrl = '/api/genres';

@@ -1,6 +1,7 @@
 import { applyWhen, type SchemaPath, type SchemaPathTree, validate } from '@angular/forms/signals';
 import {
   type CreateItemRequest,
+  type Genre,
   type Item,
   ITEM_LIMITS,
   ItemType,
@@ -37,6 +38,8 @@ export interface CommonFormModel {
   notes: string;
   /** "Twórcy", in the printed order. */
   credits: CreditFormModel[];
+  /** "Gatunki": whole genres, so a retired one an item keeps still shows its name. */
+  genres: Genre[];
 }
 
 /**
@@ -62,6 +65,7 @@ export const emptyItemForm = (
   purchaseDate: null,
   notes: '',
   credits: [],
+  genres: [],
   ...emptyTypeModels(),
 });
 
@@ -80,6 +84,7 @@ export const itemFormOf = (item: Item): ItemFormModel => ({
   purchaseDate: item.purchase?.date ? fromIsoDate(item.purchase.date) : null,
   notes: fromText(item.notes),
   credits: creditFormOf(item.credits),
+  genres: [...item.genres],
   ...typeModelsOf(item),
 });
 
@@ -125,6 +130,7 @@ export function toCreateItem(model: ItemFormModel): CreateItemRequest {
     purchaseDate: model.purchaseDate ? toIsoDate(model.purchaseDate) : null,
     notes: text(model.notes),
     credits: toCredits(model.credits),
+    genreIds: model.genres.map(({ id }) => id),
     ...typeRequest(model.itemType, model[model.itemType]),
   };
 }
