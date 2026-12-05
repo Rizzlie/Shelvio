@@ -28,6 +28,11 @@
       "book": "Przeczytana",
       "vinyl": "Przesłuchany"
     },
+    "creditRole": {
+      "author": "autor",
+      "translator": "tłumacz",
+      "artist": "wykonawca"
+    },
     "role": {
       "owner": "Właściciel"
     },
@@ -50,6 +55,7 @@
     "sectionDone": "uzupełniona",
     "sections": {
       "basics": "Podstawowe",
+      "credits": "Twórcy",
       "details": "Szczegóły",
       "status": "Status i ocena",
       "purchase": "Zakup",
@@ -59,6 +65,18 @@
     "title": "Tytuł",
     "required": "Wymagane",
     "subtitle": "Podtytuł",
+    "credits": {
+      "creator": "Twórca",
+      "search": "Szukaj twórcy",
+      "create": "Utwórz „{{ name }}”",
+      "new": "nowy",
+      "sortName": "Nazwa do sortowania",
+      "role": "Rola",
+      "add": "Dodaj twórcę",
+      "remove": "Usuń twórcę {{ name }}",
+      "move": "Przeciągnij, aby zmienić kolejność",
+      "none": "Brak twórców"
+    },
     "book": {
       "publisher": "Wydawca",
       "year": "Rok",
@@ -109,7 +127,8 @@
       "wholeNumber": "Podaj liczbę całkowitą większą od zera",
       "isbn": "Ten ISBN jest nieprawidłowy",
       "barcode": "Kod kreskowy może zawierać tylko cyfry",
-      "price": "Podaj kwotę, np. 39,90"
+      "price": "Podaj kwotę, np. 39,90",
+      "creator": "Wybierz twórcę z listy albo utwórz nowego"
     }
   },
   "item": {

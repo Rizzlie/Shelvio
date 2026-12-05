@@ -1,0 +1,77 @@
+<ng-container *transloco="let t; prefix: 'catalog'">
+  <button
+    mat-icon-button
+    type="button"
+    class="handle"
+    cdkDragHandle
+    [attr.aria-label]="t('form.credits.move')"
+  >
+    <mat-icon fontIcon="drag_indicator" />
+  </button>
+
+  <div class="creator">
+    @switch (state()) { @case ('pending') {
+    <mat-form-field>
+      <input
+        matInput
+        [formField]="credit().name"
+        [matAutocomplete]="suggestionList"
+        [placeholder]="t('form.credits.search')"
+        [attr.aria-label]="t('form.credits.creator')"
+      />
+      <mat-autocomplete #suggestionList>
+        @for (creator of suggestions(); track creator.id) {
+        <mat-option [value]="creator.name" (onSelectionChange)="choose(creator, $event)">
+          <span>{{ creator.name }}</span>
+          @if (creator.sortName) {
+          <span class="sort-name">{{ creator.sortName }}</span>
+          }
+        </mat-option>
+        } @if (typed()) {
+        <mat-option class="create" [value]="typed()" (onSelectionChange)="create($event)">
+          <mat-icon fontIcon="person_add" />
+          {{ t('form.credits.create', { name: typed() }) }}
+        </mat-option>
+        }
+      </mat-autocomplete>
+      @if (errorKey(credit().name().errors()); as key) {
+      <mat-error>{{ t(key) }}</mat-error>
+      }
+    </mat-form-field>
+    } @case ('new') {
+    <p class="name">
+      {{ model().name }}
+      <span class="badge">{{ t('form.credits.new') }}</span>
+    </p>
+    <div class="control">
+      <label class="label" [for]="sortNameId">{{ t('form.credits.sortName') }}</label>
+      <mat-form-field>
+        <input matInput [id]="sortNameId" [formField]="credit().sortName" />
+        @if (errorKey(credit().sortName().errors()); as key) {
+        <mat-error>{{ t(key) }}</mat-error>
+        }
+      </mat-form-field>
+    </div>
+    } @case ('existing') {
+    <p class="name">{{ model().name }}</p>
+    } }
+  </div>
+
+  <mat-form-field class="role">
+    <mat-select [formField]="credit().role" [aria-label]="t('form.credits.role')">
+      @for (role of roles(); track role) {
+      <mat-option [value]="role">{{ t(roleKeys[role]) }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <button
+    mat-icon-button
+    type="button"
+    class="remove"
+    [attr.aria-label]="t('form.credits.remove', { name: model().name })"
+    (click)="removed.emit()"
+  >
+    <mat-icon fontIcon="close" />
+  </button>
+</ng-container>
