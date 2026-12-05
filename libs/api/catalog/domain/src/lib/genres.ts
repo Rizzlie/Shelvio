@@ -1,7 +1,7 @@
 import { type Database, genres, itemGenres } from '@shelvio/api/db';
 import { ValidationFailed } from '@shelvio/api/errors';
 import type { Genre, ItemType } from '@shelvio/shared/contracts';
-import { asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
@@ -40,6 +40,15 @@ export async function writeGenres(
   await tx.delete(itemGenres).where(eq(itemGenres.itemId, itemId));
   if (!genreIds.length) return;
   await tx.insert(itemGenres).values(genreIds.map((genreId) => ({ itemId, genreId })));
+}
+
+/** `itemType`'s list as the picker offers it: in order, without retired genres. */
+export function listGenres(db: Pick<Database, 'select'>, itemType: ItemType): Promise<Genre[]> {
+  return db
+    .select(genreColumns)
+    .from(genres)
+    .where(and(eq(genres.itemType, itemType), eq(genres.retired, false)))
+    .orderBy(asc(genres.sortOrder));
 }
 
 /** The item's genres in their list's order, retired ones included. */

@@ -724,7 +724,22 @@ describe('Catalog: items', () => {
       ).rejects.toEqual(new ValidationFailed('common.invalid', { field: 'genreIds' }));
     });
 
-    it('keeps a retired genre on the item, through an edit too', async () => {
+    it("lists each type's genres in order", async () => {
+      const books = await catalog.listGenres('book');
+      const vinyl = await catalog.listGenres('vinyl');
+
+      expect(books).toHaveLength(28);
+      expect(books.slice(0, 3)).toEqual([
+        { id: expect.any(String), slug: 'literary-fiction', name: 'Literatura piękna' },
+        { id: expect.any(String), slug: 'contemporary-fiction', name: 'Literatura obyczajowa' },
+        { id: expect.any(String), slug: 'romance', name: 'Romans' },
+      ]);
+      expect(vinyl).toHaveLength(20);
+      expect(vinyl.map(({ slug }) => slug).slice(0, 3)).toEqual(['rock', 'metal', 'punk']);
+      expect(vinyl.at(-1)?.name).toBe('Poezja śpiewana i piosenka aktorska');
+    });
+
+    it('hides a retired genre from the list but keeps it on the item, through an edit too', async () => {
       const { actor, collection } = await owner();
       const [retired] = await database.db
         .insert(genres)
@@ -746,6 +761,8 @@ describe('Catalog: items', () => {
 
       expect(item.genres).toEqual([retired]);
       expect(edited.genres).toEqual([retired]);
+      expect(await catalog.listGenres('book')).not.toContainEqual(retired);
+      expect(await catalog.listGenres('book')).toHaveLength(28);
     });
   });
 

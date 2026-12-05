@@ -6,15 +6,16 @@ import {
   MODULE_OPTIONS_TOKEN,
 } from './catalog-module-options';
 import { CreatorsController } from './creators.controller';
+import { GenresController } from './genres.controller';
 import { CollectionItemsController, ItemsController } from './items.controller';
 
 /**
- * The Catalog module for Nest: the item and creator routes. The app passes in the database and Collections &
+ * The Catalog module for Nest: the item, creator and genre routes. The app passes in the database and Collections &
  * Access, and imports the Identity module through `forRootAsync({ imports })` for the session
  * guard.
  */
 @Module({
-  controllers: [CollectionItemsController, ItemsController, CreatorsController],
+  controllers: [CollectionItemsController, ItemsController, CreatorsController, GenresController],
   providers: [
     {
       provide: Catalog,
