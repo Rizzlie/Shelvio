@@ -1,6 +1,12 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationRef, Injector, runInInjectionContext, signal } from '@angular/core';
+import {
+  ApplicationRef,
+  Injector,
+  runInInjectionContext,
+  signal,
+  type Signal,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { Genre, ItemType } from '@shelvio/shared/contracts';
 import { genreList } from './genre-list';
@@ -24,7 +30,7 @@ describe('genreList', () => {
 
   afterEach(() => api.verify());
 
-  const start = (itemType: () => ItemType | undefined) =>
+  const start = (itemType: Signal<ItemType | undefined>) =>
     runInInjectionContext(TestBed.inject(Injector), () => genreList(itemType));
 
   async function settle() {
@@ -43,7 +49,7 @@ describe('genreList', () => {
     );
 
   it('asks nothing until there is a type', () => {
-    const genres = start(() => undefined);
+    const genres = start(signal(undefined));
     TestBed.tick();
 
     api.expectNone(() => true);
@@ -68,7 +74,7 @@ describe('genreList', () => {
   });
 
   it('offers none when the list fails', async () => {
-    const genres = start(() => 'book');
+    const genres = start(signal<ItemType>('book'));
     TestBed.tick();
     await vi.waitFor(() =>
       api

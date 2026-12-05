@@ -46,7 +46,9 @@ export class GenresField {
   /** Whether the field has had focus, from when on the list is loaded. */
   protected readonly opened = signal(false);
 
-  private readonly list = genreList(() => (this.opened() ? this.itemType() : undefined));
+  /** The item type, once the field has had focus: until then the list isn't asked for. */
+  private readonly listType = computed(() => (this.opened() ? this.itemType() : undefined));
+  private readonly list = genreList(this.listType);
   protected readonly chosen = computed(() => this.genres()().value());
   protected readonly options = computed(() => {
     const chosen = new Set(this.chosen().map(({ id }) => id));
