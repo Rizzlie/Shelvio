@@ -3,6 +3,33 @@ import { createCollection, uniqueName } from './collections';
 import { expect, test } from './fixtures';
 
 /**
+ * Runs one of the item page's actions: a button beside the breadcrumb on a desktop, an entry of
+ * the "⋮" menu on a phone, which this opens first.
+ */
+async function itemAction(page: Page, name: 'Edytuj' | 'Usuń') {
+  const more = page.getByRole('button', { name: 'Więcej działań' });
+  // `isVisible()` doesn't wait, so wait for the page's title before asking about the menu.
+  await page.getByRole('heading', { level: 1 }).waitFor();
+  if (await more.isVisible()) {
+    await more.click();
+    await page.getByRole('menuitem', { name }).click();
+  } else {
+    await page
+      .locator('.actions')
+      .getByRole(name === 'Edytuj' ? 'link' : 'button', { name })
+      .click();
+  }
+}
+
+/** Adds a book by hand to the collection on screen and opens its page. */
+async function addBook(page: Page, collection: string, title: string) {
+  await page.getByRole('link', { name: 'Dodaj pierwszą pozycję' }).click();
+  await page.getByLabel('Tytuł', { exact: true }).fill(title);
+  await saveAndView(page, collection);
+  await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
+}
+
+/**
  * Saves the form, then opens the new item from the snackbar's "Zobacz". A previous save's
  * snackbar has the same text, so this waits for it to close first (it stays 6 seconds).
  */
@@ -54,4 +81,41 @@ test('the owner adds a book and a record by hand and finds each on its page and 
   await expect(owner.getByRole('heading', { name: 'Solaris', level: 1 })).toBeVisible();
   await expect(owner.getByText('978-83-7054-153-8')).toBeVisible();
   await expect(owner.getByText('Wydawnictwo Literackie')).toBeVisible();
+});
+
+test('the owner edits an item, is asked before losing changes, and deletes it', async ({
+  actors,
+}) => {
+  const owner = await actors.login('owner');
+  const collection = uniqueName('Półka');
+  const collectionUrl = await createCollection(owner, collection);
+  await addBook(owner, collection, 'Solaris');
+
+  await itemAction(owner, 'Edytuj');
+  await expect(owner.getByRole('heading', { name: 'Edytuj pozycję', level: 1 })).toBeVisible();
+  await expect(owner.getByLabel('Tytuł', { exact: true })).toHaveValue('Solaris');
+  await expect(owner.getByRole('radio', { name: 'Winyl' })).toHaveCount(0);
+  await owner.getByLabel('Wydawca').fill('Wydawnictwo Literackie');
+  await owner.getByRole('button', { name: 'Zapisz' }).click();
+  await expect(owner.getByRole('heading', { name: 'Solaris', level: 1 })).toBeVisible();
+  await expect(owner.getByText('Wydawnictwo Literackie')).toBeVisible();
+
+  // Leaving with unsaved changes asks first: "Zostań" keeps them, "Odrzuć" drops them.
+  await itemAction(owner, 'Edytuj');
+  await owner.getByLabel('Tytuł', { exact: true }).fill('Niezwyciężony');
+  await expect(owner.getByText('Niezapisane zmiany')).toBeVisible();
+  await owner.getByRole('button', { name: 'Anuluj' }).click();
+  const discard = owner.getByRole('dialog', { name: 'Odrzucić zmiany?' });
+  await discard.getByRole('button', { name: 'Zostań' }).click();
+  await expect(owner.getByLabel('Tytuł', { exact: true })).toHaveValue('Niezwyciężony');
+  await owner.getByRole('button', { name: 'Anuluj' }).click();
+  await discard.getByRole('button', { name: 'Odrzuć' }).click();
+  await expect(owner.getByRole('heading', { name: 'Solaris', level: 1 })).toBeVisible();
+
+  await itemAction(owner, 'Usuń');
+  const confirm = owner.getByRole('dialog', { name: 'Usunąć „Solaris”?' });
+  await expect(confirm).toContainText('Tej operacji nie można cofnąć.');
+  await confirm.getByRole('button', { name: 'Usuń' }).click();
+  await expect(owner).toHaveURL(collectionUrl);
+  await expect(owner.getByRole('link', { name: 'Dodaj pierwszą pozycję' })).toBeVisible();
 });

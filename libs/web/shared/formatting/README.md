@@ -14,6 +14,7 @@
 Amounts are PLN only and stored in grosze (minor units).
 
 - `formatMoney(142000)` → "1420,00 zł", `formatMoney(1420000)` → "14 200,00 zł" (`pl-PL`: four-digit amounts aren't grouped; the spaces are no-break spaces). In templates: `{{ priceMinor | money }}` (`MoneyPipe`), which shows nothing for `null` or `undefined`.
+- `formatAmount(3990)` → "39,90": an amount as a person would type it into a price field, for a form that edits a saved price. `parseAmount` reads it back.
 - `parseAmount(text)` reads a typed amount into grosze: a comma or a dot, at most two decimals ("14,20", "14.2", "1420"). Anything else (a sign, a third decimal, group separators, letters, an empty string) is `null`.
 
 ## ISBN

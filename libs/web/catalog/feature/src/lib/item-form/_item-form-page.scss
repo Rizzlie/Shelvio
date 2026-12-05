@@ -1,0 +1,37 @@
+@use '@angular/material' as mat;
+
+/*
+ * The frame of a page around the item form ("Dodaj pozycję", "Edytuj pozycję"): compact fields
+ * and the page header with its title. Include it at the top of the page's stylesheet.
+ */
+@mixin frame {
+  :host {
+    display: block;
+
+    // Compact outlined fields with hairline borders, for the whole page (labels stand above).
+    @include mat.form-field-overrides(
+      (
+        container-height: 40px,
+        container-vertical-padding: 8px,
+        outlined-container-shape: 6px,
+        outlined-outline-color: var(--mat-sys-outline-variant),
+        outlined-hover-outline-color: var(--mat-sys-outline),
+      )
+    );
+  }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px 24px;
+    margin-bottom: 24px;
+  }
+
+  h1 {
+    margin: 0;
+    font: var(--mat-sys-headline-large);
+    color: var(--mat-sys-on-surface);
+  }
+}

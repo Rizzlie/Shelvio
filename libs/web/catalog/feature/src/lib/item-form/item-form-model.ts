@@ -1,18 +1,20 @@
 import { applyWhen, type SchemaPath, type SchemaPathTree, validate } from '@angular/forms/signals';
 import {
   type CreateItemRequest,
+  type Item,
   ITEM_LIMITS,
   ItemType,
   type OwnershipStatus,
   type Priority,
 } from '@shelvio/shared/contracts';
-import { parseAmount, toIsoDate } from '@shelvio/web/shared/formatting';
+import { formatAmount, fromIsoDate, parseAmount, toIsoDate } from '@shelvio/web/shared/formatting';
 import { longerThan, refuseUnless } from './form-rules';
-import { choice, text } from './form-values';
+import { choice, fromChoice, fromText, text } from './form-values';
 import {
   emptyTypeModels,
   ITEM_TYPE_FORMS,
   type ItemTypeModels,
+  typeModelsOf,
   typeRequest,
 } from './item-type-forms';
 
@@ -54,6 +56,23 @@ export const emptyItemForm = (
   ...emptyTypeModels(),
 });
 
+/**
+ * The form holding a saved item, for "Edytuj pozycję". Price and date come back whatever the
+ * ownership status, so a wanted item's kept values show again when it is switched to Mam.
+ */
+export const itemFormOf = (item: Item): ItemFormModel => ({
+  itemType: item.itemType,
+  title: item.title,
+  ownershipStatus: item.ownershipStatus,
+  priority: fromChoice(item.priority),
+  rating: item.rating ?? 0,
+  consumed: item.consumed,
+  price: item.purchase?.price ? formatAmount(item.purchase.price.amountMinor) : '',
+  purchaseDate: item.purchase?.date ? fromIsoDate(item.purchase.date) : null,
+  notes: fromText(item.notes),
+  ...typeModelsOf(item),
+});
+
 /** Applies `type`'s rules to its fields, only while it is the chosen type. */
 function typeSchema<T extends ItemType>(path: SchemaPathTree<ItemFormModel>, type: T): void {
   // TypeScript cannot follow a generic key into the path tree: `path[type]` is the path to
@@ -79,7 +98,7 @@ export function itemFormSchema(path: SchemaPathTree<ItemFormModel>): void {
 }
 
 /**
- * The API's `CreateItem` for what the form holds: empty fields become `null`, numbers are parsed,
+ * The API's `CreateItem` (and `UpdateItem`, which has its shape) for what the form holds: empty fields become `null`, numbers are parsed,
  * the price becomes grosze and the date `yyyy-MM-dd`. Only the chosen type's fields go. Price
  * and date go whatever the ownership status: a wanted item keeps them, hidden.
  */

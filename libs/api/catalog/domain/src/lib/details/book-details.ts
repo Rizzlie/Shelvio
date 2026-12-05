@@ -40,6 +40,8 @@ export const BOOK_DETAILS: ItemTypeDetails<'book'> = {
     return {
       searchable: [values.subtitle, values.series, values.publisher, values.isbn13],
       insert: (db, itemId) => db.insert(bookDetails).values({ ...values, itemId }),
+      update: (db, itemId) =>
+        db.update(bookDetails).set(values).where(eq(bookDetails.itemId, itemId)),
     };
   },
   load: async (db, itemId) => {

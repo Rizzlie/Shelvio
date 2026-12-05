@@ -1,0 +1,12 @@
+<ng-container *transloco="let t">
+  @if (form()().dirty()) {
+  <span class="unsaved">{{ t('catalog.form.unsaved') }}</span>
+  }
+  <button mat-stroked-button type="button" (click)="cancelled.emit()">
+    {{ t('shared.actions.cancel') }}
+  </button>
+  <button mat-flat-button type="submit" [disabled]="form()().submitting()">
+    <mat-icon fontIcon="check" />
+    {{ t('shared.actions.save') }}
+  </button>
+</ng-container>

@@ -1,34 +1,7 @@
 @use '@angular/material' as mat;
+@use '../item-form/item-form-page';
 
-:host {
-  display: block;
-
-  // Compact outlined fields with hairline borders, for the whole page (labels stand above).
-  @include mat.form-field-overrides(
-    (
-      container-height: 40px,
-      container-vertical-padding: 8px,
-      outlined-container-shape: 6px,
-      outlined-outline-color: var(--mat-sys-outline-variant),
-      outlined-hover-outline-color: var(--mat-sys-outline),
-    )
-  );
-}
-
-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px 24px;
-  margin-bottom: 24px;
-}
-
-h1 {
-  margin: 0;
-  font: var(--mat-sys-headline-large);
-  color: var(--mat-sys-on-surface);
-}
+@include item-form-page.frame;
 
 /* "Do kolekcji": a tinted pill with the label beside a plain select (mockup 10). */
 .target {
@@ -97,43 +70,4 @@ h1 {
   width: 20px;
   height: 20px;
   font-size: 20px;
-}
-
-.save-bar {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  margin: 24px -32px -32px;
-  padding: 12px 32px;
-  border-top: 1px solid var(--mat-sys-outline-variant);
-  background: var(--mat-sys-surface);
-}
-
-.unsaved {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-right: auto;
-  font: var(--mat-sys-label-large);
-  color: var(--mat-sys-on-surface-variant);
-}
-
-/* The dot of unsaved changes. */
-.unsaved::before {
-  content: '';
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--mat-sys-error);
-}
-
-@media (max-width: 767.98px) {
-  .save-bar {
-    margin: 24px -16px -88px;
-    padding: 12px 16px;
-  }
 }

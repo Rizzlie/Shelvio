@@ -1,4 +1,4 @@
-import { formatMoney, parseAmount } from './money';
+import { formatAmount, formatMoney, parseAmount } from './money';
 
 /** `pl-PL` separates groups and the currency with a no-break space, so "zł" never wraps alone. */
 const nbsp = ' ';
@@ -17,6 +17,18 @@ describe('formatMoney', () => {
   });
 });
 
+describe('formatAmount', () => {
+  it.each([
+    [3990, '39,90'],
+    [142000, '1420,00'],
+    [5, '0,05'],
+    [0, '0,00'],
+  ])('types %i grosze as "%s", which parseAmount reads back', (minor, typed) => {
+    expect(formatAmount(minor)).toBe(typed);
+    expect(parseAmount(typed)).toBe(minor);
+  });
+});
+
 describe('parseAmount', () => {
   it.each([
     ['14,20', 1420],
@@ -30,10 +42,7 @@ describe('parseAmount', () => {
     expect(parseAmount(text)).toBe(minor);
   });
 
-  it.each(['14,234', '-1', '1,2,3', '14,', ',50', '1 420', 'abc', ''])(
-    'rejects %j',
-    (text) => {
-      expect(parseAmount(text)).toBeNull();
-    },
-  );
+  it.each(['14,234', '-1', '1,2,3', '14,', ',50', '1 420', 'abc', ''])('rejects %j', (text) => {
+    expect(parseAmount(text)).toBeNull();
+  });
 });

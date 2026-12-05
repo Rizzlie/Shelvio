@@ -39,6 +39,15 @@ export type CreateItemRequest = z.input<typeof CreateItem>;
 /** The body as parsed: every optional field present, `null` when empty. */
 export type CreateItem = z.output<typeof CreateItem>;
 
+/**
+ * `PUT /api/items/{id}`: every editable field, replacing what was there; a field left out
+ * becomes empty. The body has the shape of `CreateItem`, but `itemType` must be the item's own
+ * (the type and the collection never change).
+ */
+export const UpdateItem = CreateItem;
+export type UpdateItemRequest = z.input<typeof UpdateItem>;
+export type UpdateItem = z.output<typeof UpdateItem>;
+
 /** The `{id}` of the `/api/items/{id}` routes. */
 export const ItemParams = z.object({ id: z.uuid() });
 export type ItemParams = z.infer<typeof ItemParams>;

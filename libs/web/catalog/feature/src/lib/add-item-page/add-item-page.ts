@@ -1,40 +1,22 @@
 import { Location } from '@angular/common';
-import {
-  afterNextRender,
-  Component,
-  computed,
-  ElementRef,
-  inject,
-  Injector,
-  input,
-  linkedSignal,
-} from '@angular/core';
+import { Component, computed, inject, input, linkedSignal } from '@angular/core';
 import { form, FormField, required, submit } from '@angular/forms/signals';
-import { MatButton } from '@angular/material/button';
 import { MatOption } from '@angular/material/core';
-import {
-  MAT_FORM_FIELD_DEFAULT_OPTIONS,
-  MatError,
-  MatFormField,
-  type MatFormFieldDefaultOptions,
-} from '@angular/material/form-field';
+import { MatError, MatFormField } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
 import { MatSelect } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
-import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
 import { type Item, ItemType, OwnershipStatus } from '@shelvio/shared/contracts';
 import { itemLink, ItemsClient } from '@shelvio/web/catalog/data-access';
 import { CollectionsStore } from '@shelvio/web/collections/data-access';
 import { ItemFormFields } from '../item-form/item-form-fields';
 import { emptyItemForm, itemFormSchema, toCreateItem } from '../item-form/item-form-model';
-
-/** The item form's fields: outlined, with their labels above them (UI mockup 13/14). */
-const FORM_FIELDS: MatFormFieldDefaultOptions = {
-  appearance: 'outline',
-  subscriptSizing: 'dynamic',
-};
+import { ITEM_FORM_FIELD_DEFAULTS, injectScrollToFirstError } from '../item-form/item-form-page';
+import { SaveBar } from '../item-form/save-bar/save-bar';
+import type { HasUnsavedChanges } from '../unsaved-changes';
 
 /**
  * The page's tabs, in order (UI brief 3.4). Szukaj and Skanuj join with tickets 11 and 21; until
@@ -54,27 +36,26 @@ const VIEW = marker('add.view', undefined, 'catalog');
  * tab with the empty item form (Szukaj and Skanuj come with tickets 11 and 21). Query
  * parameters carry where "Dodaj" was pressed: `collection`, `itemType` and `ownershipStatus`.
  * After saving, the form starts over with the type and collection kept, and a snackbar offers
- * the new item.
+ * the new item. Leaving with unsaved changes asks first (`confirmDiscard` on the route).
  */
 @Component({
   imports: [
     FormField,
     ItemFormFields,
-    MatButton,
     MatError,
     MatFormField,
     MatIcon,
     MatOption,
     MatSelect,
+    SaveBar,
     TranslocoDirective,
-    TranslocoPipe,
   ],
-  providers: [{ provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: FORM_FIELDS }],
+  providers: [ITEM_FORM_FIELD_DEFAULTS],
   selector: 'app-add-item-page',
   templateUrl: './add-item-page.html',
   styleUrl: './add-item-page.scss',
 })
-export class AddItemPage {
+export class AddItemPage implements HasUnsavedChanges {
   /** Query parameters: the context "Dodaj" was pressed in. */
   readonly collection = input<string>();
   readonly itemType = input<string>();
@@ -86,8 +67,7 @@ export class AddItemPage {
   private readonly location = inject(Location);
   private readonly snackBar = inject(MatSnackBar);
   private readonly transloco = inject(TranslocoService);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly injector = inject(Injector);
+  private readonly scrollToFirstError = injectScrollToFirstError();
 
   protected readonly targets = this.collections.addTargets;
   protected readonly tabs = TABS;
@@ -108,6 +88,8 @@ export class AddItemPage {
   private readonly model = linkedSignal(() => emptyItemForm(this.startType(), this.startStatus()));
   protected readonly itemForm = form(this.model, itemFormSchema);
 
+  readonly unsavedChanges = computed(() => this.itemForm().dirty());
+
   protected async save(event: Event): Promise<void> {
     event.preventDefault();
     this.targetForm().markAsTouched();
@@ -117,7 +99,7 @@ export class AddItemPage {
       this.startOver();
       this.announce(item);
     });
-    if (this.itemForm().invalid()) this.showFirstError();
+    if (this.itemForm().invalid()) this.scrollToFirstError();
   }
 
   protected cancel(): void {
@@ -137,17 +119,5 @@ export class AddItemPage {
       .open(message, this.transloco.translate(`catalog.${VIEW}`), { duration: 6000 })
       .onAction()
       .subscribe(() => this.router.navigate(itemLink(item.id)));
-  }
-
-  /** Scrolls to the first field with an error, once the errors are drawn, and focuses it. */
-  private showFirstError(): void {
-    afterNextRender(
-      () => {
-        const field = this.host.nativeElement.querySelector('.mat-form-field-invalid');
-        field?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        field?.querySelector<HTMLElement>('input, textarea')?.focus({ preventScroll: true });
-      },
-      { injector: this.injector },
-    );
   }
 }

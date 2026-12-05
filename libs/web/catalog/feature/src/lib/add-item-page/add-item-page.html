@@ -40,17 +40,6 @@
       <app-item-form-fields [form]="itemForm" />
     </div>
 
-    <div class="save-bar">
-      @if (itemForm().dirty()) {
-      <span class="unsaved">{{ t('form.unsaved') }}</span>
-      }
-      <button mat-stroked-button type="button" (click)="cancel()">
-        {{ 'shared.actions.cancel' | transloco }}
-      </button>
-      <button mat-flat-button type="submit" [disabled]="itemForm().submitting()">
-        <mat-icon fontIcon="check" />
-        {{ 'shared.actions.save' | transloco }}
-      </button>
-    </div>
+    <app-save-bar [form]="itemForm" (cancelled)="cancel()" />
   </form>
 </ng-container>
