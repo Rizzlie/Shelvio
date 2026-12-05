@@ -37,7 +37,8 @@ export class CollectionPage {
   protected readonly roleKey = computed(() => ROLE_KEYS[this.current().role]);
   protected readonly settingsLink = computed(() => collectionSettingsLink(this.current().id));
 
-  protected readonly items = collectionItems(() => this.collection().id);
+  private readonly collectionId = computed(() => this.collection().id);
+  protected readonly items = collectionItems(this.collectionId);
   protected readonly empty = computed(
     () => this.items.loaded() && !this.items.loading() && this.items.items().length === 0,
   );
