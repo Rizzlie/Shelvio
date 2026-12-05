@@ -18,11 +18,11 @@ export interface CollectionItems {
 }
 
 /**
- * The items of the collection `collectionId` names, 50 at a time, newest first, until
- * `mvp-browse` replaces the list. Each "load more" appends the next page; another collection
- * starts over. Call in an injection context.
+ * The items of the collection whose id is in `collectionId`, 50 at a time, newest first, until
+ * `mvp-browse` replaces the list. Each "load more" appends the next page; when `collectionId`
+ * changes, the list starts over. Call in an injection context.
  */
-export function collectionItems(collectionId: () => string): CollectionItems {
+export function collectionItems(collectionId: Signal<string>): CollectionItems {
   /** The page to load: the first one, then each page's `nextCursor`. */
   const cursor = linkedSignal<string, string | undefined>({
     source: collectionId,

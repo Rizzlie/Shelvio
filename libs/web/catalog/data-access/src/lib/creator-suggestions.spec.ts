@@ -1,6 +1,12 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationRef, Injector, runInInjectionContext, signal } from '@angular/core';
+import {
+  ApplicationRef,
+  Injector,
+  runInInjectionContext,
+  signal,
+  type Signal,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { Creator } from '@shelvio/shared/contracts';
 import { creatorSuggestions } from './creator-suggestions';
@@ -23,7 +29,7 @@ describe('creatorSuggestions', () => {
 
   afterEach(() => api.verify());
 
-  const start = (query: () => string) =>
+  const start = (query: Signal<string>) =>
     runInInjectionContext(TestBed.inject(Injector), () => creatorSuggestions(query));
 
   async function settle() {
@@ -32,7 +38,7 @@ describe('creatorSuggestions', () => {
   }
 
   it('asks nothing while nothing is typed', () => {
-    const suggestions = start(() => '   ');
+    const suggestions = start(signal('   '));
     TestBed.tick();
 
     api.expectNone(() => true);
@@ -58,7 +64,7 @@ describe('creatorSuggestions', () => {
   });
 
   it('offers none when the search fails', async () => {
-    const suggestions = start(() => 'lem');
+    const suggestions = start(signal('lem'));
     TestBed.tick();
     await vi.waitFor(() =>
       api

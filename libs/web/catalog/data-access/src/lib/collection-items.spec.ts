@@ -1,6 +1,12 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationRef, Injector, runInInjectionContext, signal } from '@angular/core';
+import {
+  ApplicationRef,
+  Injector,
+  runInInjectionContext,
+  signal,
+  type Signal,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { CollectionItemsPage, ItemSummary } from '@shelvio/shared/contracts';
 import { collectionItems } from './collection-items';
@@ -30,7 +36,7 @@ describe('collectionItems', () => {
 
   afterEach(() => api.verify());
 
-  function start(collectionId: () => string) {
+  function start(collectionId: Signal<string>) {
     return runInInjectionContext(TestBed.inject(Injector), () => collectionItems(collectionId));
   }
 
@@ -51,7 +57,7 @@ describe('collectionItems', () => {
   }
 
   it('is not loaded until the first page arrives, then knows an empty collection', async () => {
-    const items = start(() => dom);
+    const items = start(signal(dom));
     expect(items.loaded()).toBe(false);
 
     await answer(dom, { items: [], nextCursor: null });
