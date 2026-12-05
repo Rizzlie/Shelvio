@@ -32,6 +32,7 @@
         <span class="number" aria-hidden="true">{{ numbers.basics }}</span>
         <h2 id="section-basics-title">{{ t('form.sections.basics') }}</h2>
       </header>
+      @if (!form().itemType().disabled()) {
       <div class="control">
         <span class="label" id="item-type-label">{{ t('form.itemType') }}</span>
         <mat-button-toggle-group
@@ -44,6 +45,7 @@
           }
         </mat-button-toggle-group>
       </div>
+      }
       <div class="control">
         <div class="label-row">
           <label class="label" for="item-title">{{ t('form.title') }}</label>

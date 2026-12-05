@@ -11,10 +11,10 @@ import { SaveBar } from '../item-form/save-bar/save-bar';
 import type { HasUnsavedChanges } from '../unsaved-changes';
 
 /**
- * "Edytuj pozycję" (UI brief 3.5): the item form holding the saved item, with Typ read-only (an
- * item's type never changes). "Zapisz" replaces every field and goes back to the item's page;
- * "Anuluj" goes back without saving. Leaving with unsaved changes asks first (`confirmDiscard`
- * on the route).
+ * "Edytuj pozycję" (UI brief 3.5): the item form holding the saved item, without Typ (an item's
+ * type never changes, so the schema disables it and the form leaves it out). "Zapisz" replaces
+ * every field and goes back to the item's page; "Anuluj" goes back without saving. Leaving with
+ * unsaved changes asks first (`confirmDiscard` on the route).
  */
 @Component({
   imports: [ItemFormFields, SaveBar, TranslocoDirective],

@@ -94,7 +94,7 @@ test('the owner edits an item, is asked before losing changes, and deletes it', 
   await itemAction(owner, 'Edytuj');
   await expect(owner.getByRole('heading', { name: 'Edytuj pozycję', level: 1 })).toBeVisible();
   await expect(owner.getByLabel('Tytuł', { exact: true })).toHaveValue('Solaris');
-  await expect(owner.getByRole('radio', { name: 'Winyl' })).toBeDisabled();
+  await expect(owner.getByRole('radio', { name: 'Winyl' })).toHaveCount(0);
   await owner.getByLabel('Wydawca').fill('Wydawnictwo Literackie');
   await owner.getByRole('button', { name: 'Zapisz' }).click();
   await expect(owner.getByRole('heading', { name: 'Solaris', level: 1 })).toBeVisible();

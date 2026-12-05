@@ -519,7 +519,7 @@ describe('catalog', () => {
     };
     const editUrl = `/items/${saved.id}/edit`;
 
-    it('holds the saved item, keeps its type, and saves every field', async () => {
+    it('holds the saved item without Typ, and saves every field', async () => {
       await openItemAt(editUrl, saved);
 
       expect(root().querySelector('h1')?.textContent).toBe('Edytuj pozycję');
@@ -528,8 +528,10 @@ describe('catalog', () => {
       expect(field('ISBN')?.value).toBe('9788370541538');
       expect(field('Cena')?.value).toBe('39,90');
       expect(field('Data zakupu')?.value).toBe('14.05.2022');
-      expect(await (await toggle('Książka')).isDisabled()).toBe(true);
-      expect(await (await toggle('Winyl')).isDisabled()).toBe(true);
+      expect(await page.getAllHarnesses(MatButtonToggleHarness.with({ text: 'Winyl' }))).toEqual(
+        [],
+      );
+      expect(text()).not.toContain('Typ');
       expect(text()).not.toContain('Niezapisane zmiany');
 
       await type('Tytuł', 'Solaris (wydanie II)');
