@@ -1,20 +1,20 @@
 import type { Collections } from '@shelvio/api/collections/domain';
-import { bookDetails, type Database, items, vinylDetails } from '@shelvio/api/db';
+import { type Database, items } from '@shelvio/api/db';
 import { NotFound, ValidationFailed } from '@shelvio/api/errors';
 import type { Actor } from '@shelvio/api/identity/domain';
 import {
-  type BookDetails,
   type Collection,
   COLLECTION_ITEMS_PAGE_SIZE,
   type CollectionItemsPage,
   type CreateItem,
-  type ExternalIds,
   type Item,
-  normaliseIsbn,
-  type VinylDetails,
+  type ItemType,
 } from '@shelvio/shared/contracts';
 import { and, desc, eq, isNull, lt } from 'drizzle-orm';
 import { validate as isUuid } from 'uuid';
+import { BOOK_DETAILS } from './details/book-details';
+import type { ItemDetails, PreparedDetails } from './details/item-type-details';
+import { VINYL_DETAILS } from './details/vinyl-details';
 import { searchText } from './search-text';
 
 export interface CatalogDependencies {
@@ -24,88 +24,32 @@ export interface CatalogDependencies {
 }
 
 type ItemRow = typeof items.$inferSelect;
-type BookRow = typeof bookDetails.$inferSelect;
-type VinylRow = typeof vinylDetails.$inferSelect;
-type BookInput = Extract<CreateItem, { itemType: 'book' }>['book'];
-type VinylInput = Extract<CreateItem, { itemType: 'vinyl' }>['vinyl'];
-
-/** A details row ready to be written once its item exists, and its searchable values. */
-interface PreparedDetails {
-  readonly searchable: readonly (string | null)[];
-  insert(db: Pick<Database, 'insert'>, itemId: string): Promise<unknown>;
-}
 
 /** An unknown, deleted or inaccessible item: the caller can't tell which. */
 const notFound = () => new NotFound('common.notFound');
 
-/** The stored ISBN-13, or `item.invalidIsbn` for something that isn't an ISBN. */
-function isbn13Of(typed: string | null): string | null {
-  if (typed === null) return null;
-  const isbn13 = normaliseIsbn(typed);
-  if (!isbn13) throw new ValidationFailed('item.invalidIsbn', { field: 'isbn' });
-  return isbn13;
+/** The details row of the input's type, ready to write. */
+function prepareDetails(input: CreateItem): PreparedDetails {
+  switch (input.itemType) {
+    case 'book':
+      return BOOK_DETAILS.prepare(input.book);
+    case 'vinyl':
+      return VINYL_DETAILS.prepare(input.vinyl);
+  }
 }
 
-/** How each item type is written to and read from its details table (ADR-0002). */
-const DETAILS = {
-  book: {
-    prepare: ({ isbn, ...fields }: BookInput): PreparedDetails => {
-      const values = { ...fields, isbn13: isbn13Of(isbn) };
-      return {
-        searchable: [values.subtitle, values.series, values.publisher, values.isbn13],
-        insert: (db, itemId) => db.insert(bookDetails).values({ ...values, itemId }),
-      };
-    },
-    read: (row: BookRow): BookDetails => ({
-      subtitle: row.subtitle,
-      publisher: row.publisher,
-      year: row.year,
-      language: row.language,
-      pageCount: row.pageCount,
-      series: row.series,
-      volumeNumber: row.volumeNumber,
-      binding: row.binding,
-      isbn13: row.isbn13,
-    }),
-    externalIds: (row: BookRow): ExternalIds => ({
-      ...(row.bnRecordId && { bn: { recordId: row.bnRecordId } }),
-      ...((row.openlibraryEditionId || row.openlibraryWorkId) && {
-        openLibrary: { editionId: row.openlibraryEditionId, workId: row.openlibraryWorkId },
-      }),
-    }),
-  },
-  vinyl: {
-    prepare: (values: VinylInput): PreparedDetails => ({
-      searchable: [values.label, values.catalogueNumber, values.barcode],
-      insert: (db, itemId) => db.insert(vinylDetails).values({ ...values, itemId }),
-    }),
-    read: (row: VinylRow): VinylDetails => ({
-      label: row.label,
-      catalogueNumber: row.catalogueNumber,
-      country: row.country,
-      year: row.year,
-      originalYear: row.originalYear,
-      discCount: row.discCount,
-      size: row.size,
-      speed: row.speed,
-      releaseKind: row.releaseKind,
-      reissue: row.reissue,
-      formatNotes: row.formatNotes,
-      barcode: row.barcode,
-    }),
-    externalIds: (row: VinylRow): ExternalIds => ({
-      ...((row.discogsReleaseId || row.discogsMasterId) && {
-        discogs: { releaseId: row.discogsReleaseId, masterId: row.discogsMasterId },
-      }),
-      ...((row.musicbrainzReleaseId || row.musicbrainzReleaseGroupId) && {
-        musicBrainz: {
-          releaseId: row.musicbrainzReleaseId,
-          releaseGroupId: row.musicbrainzReleaseGroupId,
-        },
-      }),
-    }),
-  },
-} as const;
+/** The item's details, from its type's table. */
+function loadDetails(
+  db: Pick<Database, 'select'>,
+  item: ItemRow,
+): Promise<ItemDetails<ItemType> | undefined> {
+  switch (item.itemType) {
+    case 'book':
+      return BOOK_DETAILS.load(db, item.id);
+    case 'vinyl':
+      return VINYL_DETAILS.load(db, item.id);
+  }
+}
 
 /** The columns of `items` a create or an edit writes, from the parsed input. */
 const itemColumns = (input: CreateItem) => ({
@@ -160,10 +104,7 @@ export class Catalog {
    */
   async createItem(actor: Actor, collectionId: string, input: CreateItem): Promise<Item> {
     await this.deps.collections.assertCan(actor, collectionId, 'item:edit');
-    const details =
-      input.itemType === 'book'
-        ? DETAILS.book.prepare(input.book)
-        : DETAILS.vinyl.prepare(input.vinyl);
+    const details = prepareDetails(input);
 
     const id = await this.deps.db.transaction(async (tx) => {
       const [item] = await tx
@@ -190,30 +131,18 @@ export class Catalog {
   async getItem(actor: Actor, id: string): Promise<Item> {
     // An id that isn't a UUID names nothing; Postgres would refuse to compare it.
     if (!isUuid(id)) throw notFound();
-    const [found] = await this.deps.db
-      .select({ item: items, book: bookDetails, vinyl: vinylDetails })
+    const [item] = await this.deps.db
+      .select()
       .from(items)
-      .leftJoin(bookDetails, eq(bookDetails.itemId, items.id))
-      .leftJoin(vinylDetails, eq(vinylDetails.itemId, items.id))
       .where(and(eq(items.id, id), isNull(items.deletedAt)));
-    if (!found) throw notFound();
+    if (!item) throw notFound();
 
     const { collections } = this.deps;
-    const collection = await collections.getCollection(actor, found.item.collectionId);
+    const collection = await collections.getCollection(actor, item.collectionId);
     const seesPurchaseDetails = await collections.canSeePurchaseDetails(actor, collection.id);
-    const common = commonFields(found.item, collection, seesPurchaseDetails);
-
-    if (found.item.itemType === 'book' && found.book) {
-      const { read, externalIds } = DETAILS.book;
-      const book = found.book;
-      return { ...common, itemType: 'book', book: read(book), externalIds: externalIds(book) };
-    }
-    if (found.item.itemType === 'vinyl' && found.vinyl) {
-      const { read, externalIds } = DETAILS.vinyl;
-      const vinyl = found.vinyl;
-      return { ...common, itemType: 'vinyl', vinyl: read(vinyl), externalIds: externalIds(vinyl) };
-    }
-    throw new Error(`Item ${id} has no details row for its type ${found.item.itemType}`);
+    const details = await loadDetails(this.deps.db, item);
+    if (!details) throw new Error(`Item ${id} has no details row for its type ${item.itemType}`);
+    return { ...commonFields(item, collection, seesPurchaseDetails), ...details };
   }
 
   /**

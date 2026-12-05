@@ -14,6 +14,18 @@ Catalog owns the `items`, `book_details` and `vinyl_details` tables in `@shelvio
 
 An unknown item, an id that isn't a UUID, a deleted item and an item in someone else's or a deleted collection all give `NotFound('common.notFound')`. No response carries `created_by_user_id`, `updated_by_user_id` or `deleted_by_user_id` (ticket 21).
 
+## Item types
+
+Each item type has its own file in `src/lib/details/` (`book-details.ts`, `vinyl-details.ts`). Each one implements `ItemTypeDetails`: `prepare` turns what the person typed into the details row and its searchable values, and `load` reads the row back as the `Item`'s details and external IDs. `Catalog` picks the type's implementation with a `switch` on `itemType` (`prepareDetails`, `loadDetails`). `getItem` reads the `items` row first and then only its own type's table, so a new type adds no joins.
+
+To add a type, do this in each layer:
+
+- in `@shelvio/shared/contracts`, add its file beside `items/book.ts`, and add it to `CreateItem` and `Item`;
+- in `@shelvio/api/db`, add its table beside `schema/catalog/book-details.ts`;
+- in this library, add its file here, and add a `case` to both switches.
+
+The compiler points at any switch that is missing the new type.
+
 ## `search_text`
 
 `items.search_text` is the item's title, subtitle, series, publisher, ISBN-13, label, catalogue number and barcode, lowercased, without diacritics (ł → l, as Postgres' `unaccent`) and joined by spaces. Catalog writes it on every change; nothing reads it until `mvp-browse` adds search.
