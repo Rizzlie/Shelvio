@@ -40,12 +40,28 @@
   font: var(--mat-sys-body-small);
 }
 
-@media (max-width: 599.98px) {
+/* In a narrow section the role goes under the creator, which keeps the row's width. */
+@container credits (max-width: 34rem) {
   :host {
     grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'handle creator remove'
+      '. role .';
+  }
+
+  .handle {
+    grid-area: handle;
+  }
+
+  .creator {
+    grid-area: creator;
   }
 
   .role {
-    grid-column: 2;
+    grid-area: role;
+  }
+
+  .remove {
+    grid-area: remove;
   }
 }
