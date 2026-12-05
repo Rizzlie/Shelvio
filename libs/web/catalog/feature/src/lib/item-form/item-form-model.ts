@@ -8,6 +8,12 @@ import {
   type Priority,
 } from '@shelvio/shared/contracts';
 import { formatAmount, fromIsoDate, parseAmount, toIsoDate } from '@shelvio/web/shared/formatting';
+import {
+  type CreditFormModel,
+  creditFormOf,
+  creditsSchema,
+  toCredits,
+} from './credits/credit-form';
 import { longerThan, refuseUnless } from './form-rules';
 import { choice, fromChoice, fromText, text } from './form-values';
 import {
@@ -29,6 +35,8 @@ export interface CommonFormModel {
   price: string;
   purchaseDate: Date | null;
   notes: string;
+  /** "Twórcy", in the printed order. */
+  credits: CreditFormModel[];
 }
 
 /**
@@ -53,6 +61,7 @@ export const emptyItemForm = (
   price: '',
   purchaseDate: null,
   notes: '',
+  credits: [],
   ...emptyTypeModels(),
 });
 
@@ -70,6 +79,7 @@ export const itemFormOf = (item: Item): ItemFormModel => ({
   price: item.purchase?.price ? formatAmount(item.purchase.price.amountMinor) : '',
   purchaseDate: item.purchase?.date ? fromIsoDate(item.purchase.date) : null,
   notes: fromText(item.notes),
+  credits: creditFormOf(item.credits),
   ...typeModelsOf(item),
 });
 
@@ -89,6 +99,7 @@ export function itemFormSchema(path: SchemaPathTree<ItemFormModel>): void {
   validate(path.title, ({ value }) => (value().trim() ? undefined : { kind: 'required' }));
   longerThan(path.title, ITEM_LIMITS.title);
   longerThan(path.notes, ITEM_LIMITS.notes);
+  creditsSchema(path.credits);
   applyWhen(
     path,
     ({ valueOf }) => valueOf(path.ownershipStatus) === 'owned',
@@ -113,6 +124,7 @@ export function toCreateItem(model: ItemFormModel): CreateItemRequest {
     purchasePrice: amountMinor === null ? null : { amountMinor, currency: 'PLN' },
     purchaseDate: model.purchaseDate ? toIsoDate(model.purchaseDate) : null,
     notes: text(model.notes),
+    credits: toCredits(model.credits),
     ...typeRequest(model.itemType, model[model.itemType]),
   };
 }

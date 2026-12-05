@@ -34,6 +34,8 @@ import {
   OWNERSHIP_STATUS_KEYS,
   PRIORITY_KEYS,
 } from '../labels';
+import { isChosen, withRolesOf } from './credits/credit-form';
+import { CreditsFields } from './credits/credits-fields';
 import { isFilled } from './form-values';
 import type { ItemFormModel } from './item-form-model';
 import { ITEM_TYPE_FORMS } from './item-type-forms';
@@ -41,6 +43,7 @@ import { ITEM_TYPE_FORMS } from './item-type-forms';
 /** The form's sections, in order, as the sticky index lists them (UI brief 3.5). */
 const SECTIONS = [
   { id: 'basics', key: marker('form.sections.basics', undefined, 'catalog') },
+  { id: 'credits', key: marker('form.sections.credits', undefined, 'catalog') },
   { id: 'details', key: marker('form.sections.details', undefined, 'catalog') },
   { id: 'status', key: marker('form.sections.status', undefined, 'catalog') },
   { id: 'purchase', key: marker('form.sections.purchase', undefined, 'catalog') },
@@ -62,12 +65,13 @@ const STARS = [1, 2, 3, 4, 5] as const;
  * scrolling page with a sticky section index on wide screens that marks the section in view.
  * Each item type's own fields come from `ITEM_TYPE_FORMS`, shown in Podstawowe (when the type
  * has any there) and Szczegóły. Typ shows only while the form's schema lets it change (it
- * doesn't in "Edytuj pozycję"). The page around it owns the form, the save bar and what saving
- * does. Credits, organisation
- * and the photo join with their tickets.
+ * doesn't in "Edytuj pozycję"); switching it resets credit roles the new type doesn't credit.
+ * The page around it owns the form, the save bar and what saving does. Organisation and the
+ * photo join with their tickets.
  */
 @Component({
   imports: [
+    CreditsFields,
     FormField,
     MatButtonToggle,
     MatButtonToggleGroup,
@@ -129,6 +133,7 @@ export class ItemFormFields {
     const owned = model.ownershipStatus === 'owned';
     return {
       basics: isFilled(model.title) && form.title().valid(),
+      credits: model.credits.some(isChosen) && form.credits().valid(),
       details: Object.values(model[model.itemType]).some(isFilled) && this.detailsForm()().valid(),
       status: form.ownershipStatus().valid(),
       purchase:
@@ -162,6 +167,13 @@ export class ItemFormFields {
     this.host.nativeElement
       .querySelector(`#section-${id}`)
       ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  /** After Typ changes: a credit role the new type doesn't credit becomes its first role. */
+  protected switchType(itemType: ItemType): void {
+    this.form()
+      .credits()
+      .value.update((credits) => withRolesOf(itemType, credits));
   }
 
   /** Sets the rating from the stars, which no `[formField]` marks as changed, so this does. */
