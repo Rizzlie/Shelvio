@@ -4,3 +4,6 @@ export const itemUrl = (id: string) => `/api/items/${encodeURIComponent(id)}`;
 /** A collection's items on the API: the temporary list and where new items are added. */
 export const collectionItemsUrl = (collectionId: string) =>
   `/api/collections/${encodeURIComponent(collectionId)}/items`;
+
+/** Creators on the API: the autocomplete's search. */
+export const creatorsUrl = '/api/creators';
