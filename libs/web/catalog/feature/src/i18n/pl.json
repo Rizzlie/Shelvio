@@ -145,6 +145,7 @@
     "private": "Prywatne",
     "organisation": "Organizacja i klasyfikacja",
     "collection": "Kolekcja",
+    "genres": "Gatunki",
     "notes": "Notatki",
     "seriesVolume": "{{ series }}, t. {{ volume }}",
     "format": "Format",

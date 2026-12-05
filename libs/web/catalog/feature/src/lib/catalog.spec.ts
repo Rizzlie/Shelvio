@@ -793,6 +793,24 @@ describe('catalog', () => {
       expect(credits).toEqual(['Olga Tokarczuk · autor', 'Jennifer Croft · tłumacz']);
     });
 
+    it('shows the genres as chips under "Organizacja i klasyfikacja"', async () => {
+      await openItemAt(`/items/${common.id}`, {
+        ...common,
+        itemType: 'book',
+        title: 'Solaris',
+        book: emptyBook,
+        genres: [scienceFiction, fantasy],
+      });
+
+      const organisation = section('Organizacja i klasyfikacja');
+      expect(
+        [...(organisation?.querySelectorAll('.genres li') ?? [])].map((chip) =>
+          chip.textContent?.trim(),
+        ),
+      ).toEqual(['Science fiction', 'Fantasy']);
+      expect(organisation?.textContent).toContain('Gatunki');
+    });
+
     it('shows no Twórcy for an item without credits', async () => {
       await openItem(solaris);
 
