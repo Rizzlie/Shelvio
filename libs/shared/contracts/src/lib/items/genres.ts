@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import { ItemType } from './item-fields';
 
 /*
  * Genres: each item type's fixed, flat list (map ticket 06). Only migrations change the lists;
@@ -20,6 +21,10 @@ export const Genre = z.object({
   name: z.string(),
 });
 export type Genre = z.infer<typeof Genre>;
+
+/** `GET /api/genres?itemType=`: the list the genre picker offers. */
+export const GenresQuery = z.object({ itemType: ItemType });
+export type GenresQuery = z.infer<typeof GenresQuery>;
 
 /**
  * The item's genres, any number or none, in no order; a genre given twice counts once. Each

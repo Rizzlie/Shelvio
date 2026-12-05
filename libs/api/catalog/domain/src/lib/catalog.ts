@@ -9,6 +9,7 @@ import {
   type CollectionItemsPage,
   type CreateItem,
   type Creator,
+  type Genre,
   type Item,
   type ItemType,
   type UpdateItem,
@@ -26,7 +27,7 @@ import {
 import { BOOK_DETAILS } from './details/book-details';
 import type { ItemDetails, PreparedDetails } from './details/item-type-details';
 import { VINYL_DETAILS } from './details/vinyl-details';
-import { checkGenres, loadGenres, writeGenres } from './genres';
+import { checkGenres, listGenres, loadGenres, writeGenres } from './genres';
 import { searchText } from './search-text';
 
 export interface CatalogDependencies {
@@ -278,6 +279,14 @@ export class Catalog {
    */
   searchCreators(query: string): Promise<Creator[]> {
     return searchCreators(this.deps.db, query);
+  }
+
+  /**
+   * The genre picker's list for `itemType`, in order, without retired genres (items keep those).
+   * Genres belong to no collection, so anyone signed in may read them.
+   */
+  listGenres(itemType: ItemType): Promise<Genre[]> {
+    return listGenres(this.deps.db, itemType);
   }
 
   /**
