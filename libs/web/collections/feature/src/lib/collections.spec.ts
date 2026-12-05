@@ -170,11 +170,13 @@ describe('collections', () => {
         id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4e70',
         itemType: 'book',
         title: 'Solaris',
+        firstCreator: null,
       } as const;
       const astigmatic = {
         id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4e71',
         itemType: 'vinyl',
         title: 'Astigmatic',
+        firstCreator: null,
       } as const;
       await openCollection(`/collections/${dom.id}`, dom);
       await answerItems(dom, { items: [solaris], nextCursor: solaris.id });

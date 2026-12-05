@@ -66,7 +66,7 @@ describe('items over HTTP', () => {
       await (await call(cookie, 'GET', `/collections/${dom.id}/items`)).json(),
     );
     expect(list).toEqual({
-      items: [{ id: item.id, itemType: 'book', title: 'Księgi Jakubowe' }],
+      items: [{ id: item.id, itemType: 'book', title: 'Księgi Jakubowe', firstCreator: null }],
       nextCursor: null,
     });
   });

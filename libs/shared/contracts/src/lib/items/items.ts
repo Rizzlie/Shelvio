@@ -1,14 +1,15 @@
 import * as z from 'zod';
 import { Collection } from '../collections';
 import { BookDetails, BookDetailsInput } from './book';
+import { Credit, CreditsInput } from './credits';
 import { IsoDate, ITEM_LIMITS, ItemType, Money, OwnershipStatus, Priority } from './item-fields';
 import { optional, optionalText } from './optional';
 import { VinylDetails, VinylDetailsInput } from './vinyl';
 
 /*
  * Items (ADR-0002): fields every item has, plus a nested `book` or `vinyl` object chosen by
- * `itemType`. Credits, genres, shelf, tags, cover and photo join the contracts with their own
- * tickets. A new item type adds its file beside `book.ts` and a variant to `CreateItem` and `Item`.
+ * `itemType`, and the credits. Genres, shelf, tags, cover and photo join the contracts with their
+ * own tickets. A new item type adds its file beside `book.ts` and a variant to `CreateItem` and `Item`.
  */
 
 /** The item's title: trimmed, then 1–500 characters. */
@@ -24,6 +25,11 @@ const ItemFieldsInput = z.object({
   purchasePrice: optional(Money),
   purchaseDate: optional(IsoDate),
   notes: optionalText(ITEM_LIMITS.notes),
+  /**
+   * In the printed order. Each role must be one the item type credits (`item.roleNotAllowed`),
+   * and a creator may appear once (`item.creatorCreditedTwice`).
+   */
+  credits: CreditsInput,
 });
 
 /**
@@ -90,6 +96,8 @@ const ItemFields = z.object({
   consumed: z.boolean(),
   purchase: PurchaseDetails.optional(),
   notes: z.string().nullable(),
+  /** In the printed order. */
+  credits: z.array(Credit),
   /** The item's collection, with the actor's role in it for the role chip. */
   collection: Collection,
   externalIds: ExternalIds,
@@ -109,6 +117,8 @@ export const ItemSummary = z.object({
   id: z.uuid(),
   itemType: ItemType,
   title: z.string(),
+  /** The name of the creator credited first, if any. */
+  firstCreator: z.string().nullable(),
 });
 export type ItemSummary = z.infer<typeof ItemSummary>;
 

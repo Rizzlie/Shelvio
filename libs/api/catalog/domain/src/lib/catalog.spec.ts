@@ -7,12 +7,17 @@ import type { Actor } from '@shelvio/api/identity/domain';
 import {
   CreateItem,
   type CreateItemRequest,
+  CreditInput,
   Item,
   UpdateItem,
   type UpdateItemRequest,
 } from '@shelvio/shared/contracts';
 import { eq } from 'drizzle-orm';
+import type * as z from 'zod';
 import { Catalog } from './catalog';
+
+/** One credit as a request body carries it. */
+type CreditRequest = z.input<typeof CreditInput>;
 
 describe('Catalog: items', () => {
   const database = useTestDatabase();
@@ -98,6 +103,7 @@ describe('Catalog: items', () => {
         consumed: true,
         purchase: { price: { amountMinor: 3990, currency: 'PLN' }, date: '2021-11-20' },
         notes: 'Pierwszy tom.',
+        credits: [],
         collection: { id: collection.id, name: 'Dom', role: 'owner' },
         externalIds: {},
         createdAt: expect.any(String),
@@ -403,7 +409,7 @@ describe('Catalog: items', () => {
         new NotFound('common.notFound'),
       );
       expect((await catalog.listCollectionItems(actor, collection.id)).items).toEqual([
-        { id: kept.id, itemType: 'book', title: 'Zostaje' },
+        { id: kept.id, itemType: 'book', title: 'Zostaje', firstCreator: null },
       ]);
       expect(await storedRow(item.id)).toMatchObject({
         deletedAt: clock.now(),
@@ -434,6 +440,7 @@ describe('Catalog: items', () => {
         id: expect.any(String),
         itemType: 'book',
         title: 'Pozycja 52',
+        firstCreator: null,
       });
       expect(first.nextCursor).toBe(first.items[49].id);
 
@@ -458,7 +465,9 @@ describe('Catalog: items', () => {
       const page = await catalog.listCollectionItems(actor, winyle.id);
 
       expect(page).toEqual({
-        items: [{ id: expect.any(String), itemType: 'vinyl', title: 'Astigmatic' }],
+        items: [
+          { id: expect.any(String), itemType: 'vinyl', title: 'Astigmatic', firstCreator: null },
+        ],
         nextCursor: null,
       });
     });
@@ -469,6 +478,180 @@ describe('Catalog: items', () => {
       await expect(catalog.listCollectionItems(await person(), collection.id)).rejects.toEqual(
         new NotFound('common.notFound'),
       );
+    });
+
+    it('shows the creator credited first', async () => {
+      const { actor, collection } = await owner();
+      await create(actor, collection.id, {
+        ...minimalBook,
+        credits: [
+          { newCreator: { name: 'Stanisław Lem' }, role: 'author' },
+          { newCreator: { name: 'Bill Johnston' }, role: 'translator' },
+        ],
+      });
+
+      const page = await catalog.listCollectionItems(actor, collection.id);
+
+      expect(page.items).toEqual([expect.objectContaining({ firstCreator: 'Stanisław Lem' })]);
+    });
+  });
+
+  describe('credits', () => {
+    /** A book crediting `credits`, as created. */
+    const bookCrediting = async (actor: Actor, collectionId: string, credits: CreditRequest[]) =>
+      create(actor, collectionId, { ...minimalBook, credits });
+
+    it('creates new creators and links existing ones, in the given order', async () => {
+      const { actor, collection } = await owner();
+      const first = await bookCrediting(actor, collection.id, [
+        { newCreator: { name: 'Olga Tokarczuk', sortName: 'Tokarczuk, Olga' }, role: 'author' },
+      ]);
+      const tokarczuk = first.credits[0].creator;
+
+      const second = await bookCrediting(actor, collection.id, [
+        { newCreator: { name: 'Jennifer Croft' }, role: 'translator' },
+        { creatorId: tokarczuk.id, role: 'author' },
+      ]);
+
+      expect(tokarczuk).toEqual({
+        id: expect.any(String),
+        name: 'Olga Tokarczuk',
+        sortName: 'Tokarczuk, Olga',
+      });
+      expect(second.credits).toEqual([
+        {
+          creator: { id: expect.any(String), name: 'Jennifer Croft', sortName: null },
+          role: 'translator',
+          position: 0,
+        },
+        { creator: tokarczuk, role: 'author', position: 1 },
+      ]);
+      expect(await catalog.getItem(actor, second.id)).toEqual(second);
+    });
+
+    it('normalises typed names: NFC, trimmed, whitespace collapsed', async () => {
+      const { actor, collection } = await owner();
+
+      const item = await bookCrediting(actor, collection.id, [
+        {
+          newCreator: { name: '  Stanisláw \t  Lem ', sortName: ' Lem,   Stanisław ' },
+          role: 'author',
+        },
+      ]);
+
+      expect(item.credits[0].creator).toMatchObject({
+        name: 'Stanisláw Lem',
+        sortName: 'Lem, Stanisław',
+      });
+    });
+
+    it('always creates a new creator for "Utwórz", even when the name exists', async () => {
+      const { actor, collection } = await owner();
+      const first = await bookCrediting(actor, collection.id, [
+        { newCreator: { name: 'Jan Kowalski' }, role: 'author' },
+      ]);
+
+      const second = await bookCrediting(actor, collection.id, [
+        { newCreator: { name: 'Jan Kowalski' }, role: 'author' },
+      ]);
+
+      expect(second.credits[0].creator.id).not.toBe(first.credits[0].creator.id);
+    });
+
+    it('replaces the credits on edit', async () => {
+      const { actor, collection } = await owner();
+      const created = await bookCrediting(actor, collection.id, [
+        { newCreator: { name: 'Stanisław Lem' }, role: 'author' },
+        { newCreator: { name: 'Bill Johnston' }, role: 'translator' },
+      ]);
+      const [lem, johnston] = created.credits.map(({ creator }) => creator);
+
+      const updated = await update(actor, created.id, {
+        ...minimalBook,
+        credits: [
+          { creatorId: johnston.id, role: 'translator' },
+          { creatorId: lem.id, role: 'author' },
+        ],
+      });
+      const cleared = await update(actor, created.id, minimalBook);
+
+      expect(updated.credits).toEqual([
+        { creator: johnston, role: 'translator', position: 0 },
+        { creator: lem, role: 'author', position: 1 },
+      ]);
+      expect(cleared.credits).toEqual([]);
+    });
+
+    it('puts the credited names and sort names into search_text', async () => {
+      const { actor, collection } = await owner();
+
+      const item = await bookCrediting(actor, collection.id, [
+        { newCreator: { name: 'Olga Tokarczuk', sortName: 'Tokarczuk, Olga' }, role: 'author' },
+      ]);
+
+      expect((await storedRow(item.id)).searchText).toBe('solaris olga tokarczuk tokarczuk, olga');
+    });
+
+    it.each([
+      ['a translator on a vinyl record', 'vinyl', 'translator'],
+      ['an artist on a book', 'book', 'artist'],
+    ] as const)('refuses %s and saves nothing', async (_case, itemType, role) => {
+      const { actor, collection } = await owner();
+      const body: CreateItemRequest =
+        itemType === 'book'
+          ? { ...minimalBook, credits: [{ newCreator: { name: 'Ktoś' }, role }] }
+          : {
+              itemType,
+              title: 'Astigmatic',
+              ownershipStatus: 'owned',
+              vinyl: {},
+              credits: [{ newCreator: { name: 'Ktoś' }, role }],
+            };
+
+      await expect(create(actor, collection.id, body)).rejects.toEqual(
+        new ValidationFailed('item.roleNotAllowed', { field: 'credits', index: 0, role }),
+      );
+      expect((await catalog.listCollectionItems(actor, collection.id)).items).toEqual([]);
+    });
+
+    it('refuses the same creator twice, on create and on edit', async () => {
+      const { actor, collection } = await owner();
+      const item = await bookCrediting(actor, collection.id, [
+        { newCreator: { name: 'Stanisław Lem' }, role: 'author' },
+      ]);
+      const lem = item.credits[0].creator;
+      const twice: CreditRequest[] = [
+        { creatorId: lem.id, role: 'author' },
+        { creatorId: lem.id, role: 'translator' },
+      ];
+      const refusal = new ValidationFailed('item.creatorCreditedTwice', {
+        field: 'credits',
+        creatorId: lem.id,
+      });
+
+      await expect(bookCrediting(actor, collection.id, twice)).rejects.toEqual(refusal);
+      await expect(update(actor, item.id, { ...minimalBook, credits: twice })).rejects.toEqual(
+        refusal,
+      );
+      expect((await catalog.getItem(actor, item.id)).credits).toEqual(item.credits);
+    });
+
+    it('refuses an unknown creator id', async () => {
+      const { actor, collection } = await owner();
+
+      await expect(
+        bookCrediting(actor, collection.id, [
+          { creatorId: '0193a0a0-0000-7000-8000-000000000000', role: 'author' },
+        ]),
+      ).rejects.toEqual(new ValidationFailed('common.invalid', { field: 'credits' }));
+    });
+
+    it.each([
+      ['an empty new name', [{ newCreator: { name: '   ' }, role: 'author' }]],
+      ['an unknown role', [{ newCreator: { name: 'Lem' }, role: 'editor' }]],
+      ['neither a creator id nor a new creator', [{ role: 'author' }]],
+    ])('is refused by the contract for %s', (_case, credits) => {
+      expect(CreateItem.safeParse({ ...minimalBook, credits }).success).toBe(false);
     });
   });
 });
