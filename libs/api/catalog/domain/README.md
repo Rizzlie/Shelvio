@@ -2,17 +2,17 @@
 
 `@shelvio/api/catalog/domain` (`scope:api`, `type:domain`): the Catalog module's domain operations (ADR-0001). Items, with their per-type details. Plain TypeScript with Drizzle persistence inside and no Nest imports, so the REST adapter (`@shelvio/api/catalog/feature`) and the later MCP server call the same code.
 
-Catalog owns the `items`, `book_details` and `vinyl_details` tables in `@shelvio/api/db`; no other module touches them. Before every operation it asks Collections & Access (`Collections`) whether the actor may act in the item's collection. Credits, creators, genres, shelves, tags and images join with their own tickets.
+Catalog owns the `items`, `book_details`, `vinyl_details`, `creators` and `item_credits` tables in `@shelvio/api/db`; no other module touches them. Before every operation it asks Collections & Access (`Collections`) whether the actor may act in the item's collection. Genres, shelves, tags and images join with their own tickets.
 
 ## Operations
 
 `new Catalog({ db, collections, clock })`:
 
-- `createItem(actor, collectionId, input)` → `Item`. Needs `item:edit`. Inserts the `items` row and the details row of its type in one transaction (ADR-0002). `input` is `CreateItem` as parsed by its contract: only the type, the title and the ownership status are required, every other field is `null` when empty. The ISBN may be typed as ISBN-10 or ISBN-13, with hyphens or spaces; it is stored as ISBN-13, and one that isn't a valid ISBN throws `ValidationFailed('item.invalidIsbn', { field: 'isbn' })`. Sets `created_by_user_id` and `updated_by_user_id`, and builds `search_text`.
+- `createItem(actor, collectionId, input)` → `Item`. Needs `item:edit`. Inserts the `items` row and the details row of its type in one transaction (ADR-0002). `input` is `CreateItem` as parsed by its contract: only the type, the title and the ownership status are required, every other field is `null` when empty. The ISBN may be typed as ISBN-10 or ISBN-13, with hyphens or spaces; it is stored as ISBN-13, and one that isn't a valid ISBN throws `ValidationFailed('item.invalidIsbn', { field: 'isbn' })`. Sets `created_by_user_id` and `updated_by_user_id`, and builds `search_text`. Writes the credits (see "Credits").
 - `getItem(actor, id)` → `Item`. Needs `collection:view`. The `purchase` field (price and date) is there only when `canSeePurchaseDetails` allows it, and then whatever the ownership status, so a kept value comes back when a wanted item becomes owned again.
-- `updateItem(actor, id, input)` → `Item`. Needs `item:edit`. `input` is `UpdateItem`, the shape of `CreateItem`: it replaces every editable field of the `items` row and its details row in one transaction, so a field left out becomes empty. The item type and collection never change: an `itemType` other than the item's throws `ValidationFailed('common.invalid', { field: 'itemType' })`. External IDs stay. Bumps `updated_at` and `updated_by_user_id`, and rebuilds `search_text`.
+- `updateItem(actor, id, input)` → `Item`. Needs `item:edit`. `input` is `UpdateItem`, the shape of `CreateItem`: it replaces every editable field of the `items` row, its details row and its credits in one transaction, so a field left out becomes empty. The item type and collection never change: an `itemType` other than the item's throws `ValidationFailed('common.invalid', { field: 'itemType' })`. External IDs stay. Bumps `updated_at` and `updated_by_user_id`, and rebuilds `search_text`.
 - `deleteItem(actor, id)`. Needs `item:edit`. Soft delete (ADR-0003): sets `deleted_at` (from the clock) and `deleted_by_user_id`; the details row stays. From then on every operation treats the item as unknown.
-- `listCollectionItems(actor, collectionId, { cursor? })` → `CollectionItemsPage`. Needs `collection:view`. The temporary collection list until `mvp-browse`: id, type and title, newest first, 50 per page; pass the previous page's `nextCursor` for the next one.
+- `listCollectionItems(actor, collectionId, { cursor? })` → `CollectionItemsPage`. Needs `collection:view`. The temporary collection list until `mvp-browse`: id, type, title and the first creator's name, newest first, 50 per page; pass the previous page's `nextCursor` for the next one.
 
 An unknown item, an id that isn't a UUID, a deleted item and an item in someone else's or a deleted collection all give `NotFound('common.notFound')`. No response carries `created_by_user_id`, `updated_by_user_id` or `deleted_by_user_id` (ticket 21).
 
@@ -28,9 +28,15 @@ To add a type, do this in each layer:
 
 The compiler points at any switch that is missing the new type.
 
+## Credits
+
+`CreateItem.credits` lists the item's credits in the printed order, each `{ creatorId, role }` (an existing creator) or `{ newCreator: { name, sortName? }, role }` (the form's "Utwórz „…”", which always creates a new creator, whatever creators share the name). The contract normalises names: Unicode NFC, trimmed, whitespace runs collapsed. Before anything is written Catalog refuses a role the item type doesn't credit (`CREDIT_ROLES`: a book credits `author` and `translator`, a vinyl record `artist`) with `ValidationFailed('item.roleNotAllowed', { field: 'credits', index, role })`, and the same creator twice with `ValidationFailed('item.creatorCreditedTwice', { field: 'credits', creatorId })`. An unknown `creatorId` is `ValidationFailed('common.invalid', { field: 'credits' })`. Credits are stored with `position` from 0 in the given order and replaced as a whole on every edit; `Item.credits` reads them back in that order. Users never rename creators.
+
+`creators.search_text` is the name and the sort name, folded like `items.search_text`, one per line, so a search matches within either but never across the two.
+
 ## `search_text`
 
-`items.search_text` is the item's title, subtitle, series, publisher, ISBN-13, label, catalogue number and barcode, lowercased, without diacritics (ł → l, as Postgres' `unaccent`) and joined by spaces. Catalog writes it on every change; nothing reads it until `mvp-browse` adds search.
+`items.search_text` is the item's title, subtitle, series, publisher, ISBN-13, label, catalogue number, barcode and its credited creators' names and sort names, lowercased, without diacritics (ł → l, as Postgres' `unaccent`) and joined by spaces. Catalog writes it on every change; nothing reads it until `mvp-browse` adds search.
 
 ## Tests
 
