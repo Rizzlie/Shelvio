@@ -1,6 +1,6 @@
 import { FakeClock } from '@shelvio/api/clock/testing';
 import { Collections } from '@shelvio/api/collections/domain';
-import { items, users } from '@shelvio/api/db';
+import { genres, items, users } from '@shelvio/api/db';
 import { useTestDatabase } from '@shelvio/api/db/testing';
 import { NotFound, ValidationFailed } from '@shelvio/api/errors';
 import type { Actor } from '@shelvio/api/identity/domain';
@@ -12,7 +12,7 @@ import {
   UpdateItem,
   type UpdateItemRequest,
 } from '@shelvio/shared/contracts';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type * as z from 'zod';
 import { Catalog } from './catalog';
 
@@ -104,6 +104,7 @@ describe('Catalog: items', () => {
         purchase: { price: { amountMinor: 3990, currency: 'PLN' }, date: '2021-11-20' },
         notes: 'Pierwszy tom.',
         credits: [],
+        genres: [],
         collection: { id: collection.id, name: 'Dom', role: 'owner' },
         externalIds: {},
         createdAt: expect.any(String),
@@ -652,6 +653,99 @@ describe('Catalog: items', () => {
       ['neither a creator id nor a new creator', [{ role: 'author' }]],
     ])('is refused by the contract for %s', (_case, credits) => {
       expect(CreateItem.safeParse({ ...minimalBook, credits }).success).toBe(false);
+    });
+  });
+
+  describe('genres', () => {
+    /** A seeded genre of `itemType`'s list, as items carry it. */
+    async function genre(itemType: 'book' | 'vinyl', slug: string) {
+      const [row] = await database.db
+        .select({ id: genres.id, slug: genres.slug, name: genres.namePl })
+        .from(genres)
+        .where(and(eq(genres.itemType, itemType), eq(genres.slug, slug)));
+      return row;
+    }
+
+    it('classifies an item with genres and reads them back in their list order', async () => {
+      const { actor, collection } = await owner();
+      const fantasy = await genre('book', 'fantasy');
+      const crime = await genre('book', 'crime-thriller');
+
+      const item = await create(actor, collection.id, {
+        ...minimalBook,
+        genreIds: [fantasy.id, crime.id, fantasy.id],
+      });
+
+      expect(item.genres).toEqual([crime, fantasy]);
+      expect(await catalog.getItem(actor, item.id)).toEqual(item);
+    });
+
+    it('replaces the genres on edit, and none clears them', async () => {
+      const { actor, collection } = await owner();
+      const poetry = await genre('book', 'poetry');
+      const drama = await genre('book', 'drama');
+      const created = await create(actor, collection.id, { ...minimalBook, genreIds: [poetry.id] });
+
+      const updated = await update(actor, created.id, { ...minimalBook, genreIds: [drama.id] });
+      const cleared = await update(actor, created.id, minimalBook);
+
+      expect(updated.genres).toEqual([drama]);
+      expect(cleared.genres).toEqual([]);
+    });
+
+    it("refuses another type's genre, on create and on edit, and saves nothing", async () => {
+      const { actor, collection } = await owner();
+      const fantasy = await genre('book', 'fantasy');
+      const jazz = await genre('vinyl', 'jazz');
+      const item = await create(actor, collection.id, { ...minimalBook, genreIds: [fantasy.id] });
+      const refusal = new ValidationFailed('item.genreWrongType', {
+        field: 'genreIds',
+        genreId: jazz.id,
+      });
+
+      await expect(
+        create(actor, collection.id, { ...minimalBook, genreIds: [fantasy.id, jazz.id] }),
+      ).rejects.toEqual(refusal);
+      await expect(update(actor, item.id, { ...minimalBook, genreIds: [jazz.id] })).rejects.toEqual(
+        refusal,
+      );
+      expect((await catalog.listCollectionItems(actor, collection.id)).items).toHaveLength(1);
+      expect((await catalog.getItem(actor, item.id)).genres).toEqual([fantasy]);
+    });
+
+    it('refuses an unknown genre id', async () => {
+      const { actor, collection } = await owner();
+
+      await expect(
+        create(actor, collection.id, {
+          ...minimalBook,
+          genreIds: ['0193a0a0-0000-7000-8000-000000000000'],
+        }),
+      ).rejects.toEqual(new ValidationFailed('common.invalid', { field: 'genreIds' }));
+    });
+
+    it('keeps a retired genre on the item, through an edit too', async () => {
+      const { actor, collection } = await owner();
+      const [retired] = await database.db
+        .insert(genres)
+        .values({
+          slug: 'retired-for-a-test',
+          itemType: 'book',
+          namePl: 'Wycofany',
+          sortOrder: 900,
+          retired: true,
+        })
+        .returning({ id: genres.id, slug: genres.slug, name: genres.namePl });
+
+      const item = await create(actor, collection.id, { ...minimalBook, genreIds: [retired.id] });
+      const edited = await update(actor, item.id, {
+        ...minimalBook,
+        title: 'Solaris (wyd. 2)',
+        genreIds: [retired.id],
+      });
+
+      expect(item.genres).toEqual([retired]);
+      expect(edited.genres).toEqual([retired]);
     });
   });
 

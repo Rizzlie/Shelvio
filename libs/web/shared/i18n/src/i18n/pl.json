@@ -22,7 +22,8 @@
       "item": {
         "invalidIsbn": "Ten ISBN jest nieprawidłowy. Sprawdź cyfry.",
         "roleNotAllowed": "Ta rola nie pasuje do typu pozycji.",
-        "creatorCreditedTwice": "Ten twórca jest już na liście twórców tej pozycji."
+        "creatorCreditedTwice": "Ten twórca jest już na liście twórców tej pozycji.",
+        "genreWrongType": "Ten gatunek nie pasuje do typu pozycji."
       },
       "unknown": "Coś poszło nie tak. Spróbuj ponownie za chwilę."
     },

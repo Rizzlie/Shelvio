@@ -2,14 +2,15 @@ import * as z from 'zod';
 import { Collection } from '../collections';
 import { BookDetails, BookDetailsInput } from './book';
 import { Credit, CreditsInput } from './credits';
+import { Genre, GenreIdsInput } from './genres';
 import { IsoDate, ITEM_LIMITS, ItemType, Money, OwnershipStatus, Priority } from './item-fields';
 import { optional, optionalText } from './optional';
 import { VinylDetails, VinylDetailsInput } from './vinyl';
 
 /*
  * Items (ADR-0002): fields every item has, plus a nested `book` or `vinyl` object chosen by
- * `itemType`, and the credits. Genres, shelf, tags, cover and photo join the contracts with their
- * own tickets. A new item type adds its file beside `book.ts` and a variant to `CreateItem` and `Item`.
+ * `itemType`, the credits and the genres. Shelf, tags, cover and photo join the contracts with
+ * their own tickets. A new item type adds its file beside `book.ts` and a variant to `CreateItem` and `Item`.
  */
 
 /** The item's title: trimmed, then 1–500 characters. */
@@ -30,6 +31,8 @@ const ItemFieldsInput = z.object({
    * and a creator may appear once (`item.creatorCreditedTwice`).
    */
   credits: CreditsInput,
+  /** Genres of the item's type, any number or none (`item.genreWrongType` for another type's). */
+  genreIds: GenreIdsInput,
 });
 
 /**
@@ -98,6 +101,8 @@ const ItemFields = z.object({
   notes: z.string().nullable(),
   /** In the printed order. */
   credits: z.array(Credit),
+  /** In their list's order, retired ones included. */
+  genres: z.array(Genre),
   /** The item's collection, with the actor's role in it for the role chip. */
   collection: Collection,
   externalIds: ExternalIds,

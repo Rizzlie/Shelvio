@@ -26,6 +26,7 @@ import {
 import { BOOK_DETAILS } from './details/book-details';
 import type { ItemDetails, PreparedDetails } from './details/item-type-details';
 import { VINYL_DETAILS } from './details/vinyl-details';
+import { checkGenres, loadGenres, writeGenres } from './genres';
 import { searchText } from './search-text';
 
 export interface CatalogDependencies {
@@ -141,10 +142,10 @@ export class Catalog {
   constructor(private readonly deps: CatalogDependencies) {}
 
   /**
-   * Adds an item to a collection (`item:edit`): the `items` row, its details row and its credits
-   * in one transaction. The ISBN is stored as ISBN-13 (`item.invalidIsbn` when it isn't an
-   * ISBN). Credits link existing creators or create new ones; see `checkCredits` for what is
-   * refused.
+   * Adds an item to a collection (`item:edit`): the `items` row, its details row, its credits
+   * and its genres in one transaction. The ISBN is stored as ISBN-13 (`item.invalidIsbn` when it
+   * isn't an ISBN). Credits link existing creators or create new ones; see `checkCredits` for
+   * what is refused, and `checkGenres` for genres.
    */
   async createItem(actor: Actor, collectionId: string, input: CreateItem): Promise<Item> {
     await this.deps.collections.assertCan(actor, collectionId, 'item:edit');
@@ -152,6 +153,7 @@ export class Catalog {
     checkCredits(input.itemType, input.credits);
 
     const id = await this.deps.db.transaction(async (tx) => {
+      await checkGenres(tx, input.itemType, input.genreIds);
       const credits = await resolveCredits(tx, input.credits);
       const [item] = await tx
         .insert(items)
@@ -165,6 +167,7 @@ export class Catalog {
         .returning({ id: items.id });
       await details.insert(tx, item.id);
       await writeCredits(tx, item.id, credits);
+      await writeGenres(tx, item.id, input.genreIds);
       return item.id;
     });
     return this.getItem(actor, id);
@@ -179,17 +182,18 @@ export class Catalog {
     const { collections } = this.deps;
     const collection = await collections.getCollection(actor, item.collectionId);
     const seesPurchaseDetails = await collections.canSeePurchaseDetails(actor, collection.id);
-    const [details, credits] = await Promise.all([
+    const [details, credits, genres] = await Promise.all([
       loadDetails(this.deps.db, item),
       loadCredits(this.deps.db, item.id),
+      loadGenres(this.deps.db, item.id),
     ]);
     if (!details) throw new Error(`Item ${id} has no details row for its type ${item.itemType}`);
-    return { ...commonFields(item, collection, seesPurchaseDetails), credits, ...details };
+    return { ...commonFields(item, collection, seesPurchaseDetails), credits, genres, ...details };
   }
 
   /**
-   * Replaces every editable field of an item (`item:edit`), its details row and its credits
-   * included, in one transaction. The item type and collection stay: `input.itemType` must be the item's own
+   * Replaces every editable field of an item (`item:edit`), its details row, its credits and its
+   * genres included, in one transaction. The item type and collection stay: `input.itemType` must be the item's own
    * (`common.invalid` for `itemType` otherwise). External IDs stay; `updated_at`,
    * `updated_by_user_id` and `search_text` follow the change.
    */
@@ -203,6 +207,7 @@ export class Catalog {
     checkCredits(input.itemType, input.credits);
 
     await this.deps.db.transaction(async (tx) => {
+      await checkGenres(tx, input.itemType, input.genreIds);
       const credits = await resolveCredits(tx, input.credits);
       await tx
         .update(items)
@@ -210,6 +215,7 @@ export class Catalog {
         .where(eq(items.id, id));
       await details.update(tx, id);
       await writeCredits(tx, id, credits);
+      await writeGenres(tx, id, input.genreIds);
     });
     return this.getItem(actor, id);
   }
