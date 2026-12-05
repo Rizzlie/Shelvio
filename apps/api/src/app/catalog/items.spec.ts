@@ -1,0 +1,140 @@
+import { useTestDatabase } from '@shelvio/api/db/testing';
+import {
+  Collection,
+  CollectionItemsPage,
+  type CreateItemRequest,
+  Item,
+} from '@shelvio/shared/contracts';
+import { signedIn } from '../../testing/signed-in';
+import { TestApp, startTestApp, testConfig } from '../../testing/test-app';
+
+const APP_ORIGIN = 'https://app.shelvio.test';
+
+describe('items over HTTP', () => {
+  const database = useTestDatabase();
+  let api: TestApp;
+
+  beforeAll(async () => {
+    api = await startTestApp(testConfig({ DATABASE_URL: database.url, APP_ORIGIN }));
+  });
+
+  afterAll(async () => {
+    await api?.app.close();
+  });
+
+  /** A request as the person behind `cookie`, from the web app's origin. */
+  const call = (cookie: string, method: string, path: string, body?: unknown) =>
+    fetch(`${api.baseUrl}/api${path}`, {
+      method,
+      headers: {
+        cookie,
+        origin: APP_ORIGIN,
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+
+  async function collectionOf(cookie: string, name = 'Dom'): Promise<Collection> {
+    return Collection.parse(await (await call(cookie, 'POST', '/collections', { name })).json());
+  }
+
+  const book: CreateItemRequest = {
+    itemType: 'book',
+    title: 'Księgi Jakubowe',
+    ownershipStatus: 'owned',
+    purchasePrice: { amountMinor: 6990, currency: 'PLN' },
+    book: { publisher: 'Wydawnictwo Literackie', year: 2014, isbn: '978-83-08-04918-1' },
+  };
+
+  it('creates an item, opens it and lists it in its collection', async () => {
+    const { cookie } = await signedIn(database.db, 'ala');
+    const dom = await collectionOf(cookie);
+
+    const created = await call(cookie, 'POST', `/collections/${dom.id}/items`, book);
+    expect(created.status).toBe(201);
+    const item = Item.parse(await created.json());
+    expect(item).toMatchObject({
+      itemType: 'book',
+      title: 'Księgi Jakubowe',
+      purchase: { price: { amountMinor: 6990, currency: 'PLN' }, date: null },
+      collection: { id: dom.id, name: 'Dom', role: 'owner' },
+      book: { publisher: 'Wydawnictwo Literackie', year: 2014, isbn13: '9788308049181' },
+    });
+
+    expect(await (await call(cookie, 'GET', `/items/${item.id}`)).json()).toEqual(item);
+    const list = CollectionItemsPage.parse(
+      await (await call(cookie, 'GET', `/collections/${dom.id}/items`)).json(),
+    );
+    expect(list).toEqual({
+      items: [{ id: item.id, itemType: 'book', title: 'Księgi Jakubowe' }],
+      nextCursor: null,
+    });
+  });
+
+  it('never sends who added the item', async () => {
+    const { cookie, userId } = await signedIn(database.db, 'bea');
+    const dom = await collectionOf(cookie);
+
+    const body = await (await call(cookie, 'POST', `/collections/${dom.id}/items`, book)).text();
+
+    expect(body).not.toMatch(/ByUserId|by_user_id/);
+    expect(body).not.toContain(userId);
+  });
+
+  it('refuses an invalid ISBN with 400 item.invalidIsbn', async () => {
+    const { cookie } = await signedIn(database.db, 'cela');
+    const dom = await collectionOf(cookie);
+
+    const response = await call(cookie, 'POST', `/collections/${dom.id}/items`, {
+      ...book,
+      book: { isbn: '978-83-08-04918-2' },
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      code: 'item.invalidIsbn',
+      params: { field: 'isbn' },
+    });
+  });
+
+  it('refuses an empty title with 400 request.invalid pointing at the title', async () => {
+    const { cookie } = await signedIn(database.db, 'dora');
+    const dom = await collectionOf(cookie);
+
+    const response = await call(cookie, 'POST', `/collections/${dom.id}/items`, {
+      ...book,
+      title: ' ',
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      code: 'request.invalid',
+      params: { issues: [expect.objectContaining({ path: ['body', 'title'] })] },
+    });
+  });
+
+  it("answers 404 common.notFound for someone else's collection and item", async () => {
+    const owner = await signedIn(database.db, 'ewa');
+    const other = await signedIn(database.db, 'fela');
+    const dom = await collectionOf(owner.cookie);
+    const item = Item.parse(
+      await (await call(owner.cookie, 'POST', `/collections/${dom.id}/items`, book)).json(),
+    );
+
+    for (const [method, path, body] of [
+      ['GET', `/items/${item.id}`, undefined],
+      ['GET', `/collections/${dom.id}/items`, undefined],
+      ['POST', `/collections/${dom.id}/items`, book],
+    ] as const) {
+      const response = await call(other.cookie, method, path, body);
+      expect(response.status, `${method} ${path}`).toBe(404);
+      expect(await response.json()).toMatchObject({ code: 'common.notFound' });
+    }
+  });
+
+  it('answers 401 auth.unauthenticated without a session', async () => {
+    const response = await fetch(`${api.baseUrl}/api/items/01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4e5f`);
+
+    expect(response.status).toBe(401);
+  });
+});
