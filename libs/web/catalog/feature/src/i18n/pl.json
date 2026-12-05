@@ -134,6 +134,7 @@
   "item": {
     "added": "Dodano {{ date }}",
     "back": "Wróć do kolekcji",
+    "credits": "Twórcy",
     "edition": "Szczegóły wydania",
     "purchase": "Szczegóły zakupu",
     "private": "Prywatne",

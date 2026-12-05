@@ -126,6 +126,13 @@ h1 {
   color: var(--mat-sys-on-surface-variant);
 }
 
+.credits {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: var(--mat-sys-body-large);
+}
+
 section {
   margin-top: 12px;
 }
