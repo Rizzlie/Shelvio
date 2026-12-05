@@ -11,6 +11,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import type {
   Collection,
   CreateItemRequest,
+  Creator,
   Item,
   UpdateItemRequest,
 } from '@shelvio/shared/contracts';
@@ -65,6 +66,12 @@ const emptyVinyl = {
   reissue: false,
   formatNotes: null,
   barcode: null,
+};
+
+const tokarczuk: Creator = {
+  id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4e80',
+  name: 'Olga Tokarczuk',
+  sortName: 'Tokarczuk, Olga',
 };
 
 /** How long to wait for a lazily loaded page and its translations. */
@@ -160,6 +167,57 @@ describe('catalog', () => {
 
   const save = () => press('Zapisz');
 
+  /** The rows of "Twórcy", in order. */
+  const creditRows = () => [...root().querySelectorAll<HTMLElement>('app-credit-row')];
+
+  /**
+   * Types `query` into the autocomplete of the row at `row`, answers the search (for the query
+   * normalised as a name) with `found` and waits for the suggestions.
+   */
+  async function searchCreator(row: number, query: string, found: Creator[]) {
+    const input = creditRows()[row]?.querySelector('input');
+    if (!input) throw new Error(`No creator autocomplete in row ${row}`);
+    input.focus();
+    input.value = query;
+    input.dispatchEvent(new Event('input'));
+    await vi.waitFor(() =>
+      api
+        .expectOne(
+          ({ url, params }) =>
+            url === '/api/creators' && params.get('query') === query.replace(/\s+/g, ' ').trim(),
+        )
+        .flush(found),
+    );
+    await harness.fixture.whenStable();
+  }
+
+  /** The text of each option of the open autocomplete or select. */
+  const options = () =>
+    [...document.querySelectorAll<HTMLElement>('mat-option')].map((option) => ({
+      option,
+      text: option.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+    }));
+
+  /** Picks the open autocomplete's or select's option starting with `label`. */
+  async function pick(label: string) {
+    await vi.waitFor(() => {
+      const found = options().find(({ text }) => text.startsWith(label));
+      if (!found) throw new Error(`No option "${label}"`);
+      found.option.click();
+    });
+    await harness.fixture.whenStable();
+  }
+
+  /** The role the row at `row` shows. */
+  const roleOf = (row: number) =>
+    creditRows()[row]?.querySelector('.mat-mdc-select-value')?.textContent?.trim();
+
+  /** Chooses `role` in the role select of the row at `row`. */
+  async function chooseRole(row: number, role: string) {
+    creditRows()[row]?.querySelector<HTMLElement>('.mat-mdc-select-trigger')?.click();
+    await pick(role);
+  }
+
   /** The dialog on screen, once it is open. */
   const dialog = () => overlay.getHarness(MatDialogHarness);
 
@@ -253,6 +311,7 @@ describe('catalog', () => {
         purchasePrice: { amountMinor: 3990, currency: 'PLN' },
         purchaseDate: null,
         notes: 'Prezent',
+        credits: [],
         book: {
           subtitle: null,
           publisher: 'Wydawnictwo Literackie',
@@ -326,10 +385,11 @@ describe('catalog', () => {
         ]);
       expect(index()).toEqual([
         ['1. Podstawowe', false],
-        ['2. Szczegóły', false],
-        ['3. Status i ocena', true],
-        ['4. Zakup', false],
-        ['5. Notatki', false],
+        ['2. Twórcy', false],
+        ['3. Szczegóły', false],
+        ['4. Status i ocena', true],
+        ['5. Zakup', false],
+        ['6. Notatki', false],
       ]);
 
       await type('Tytuł', 'Solaris');
@@ -337,10 +397,10 @@ describe('catalog', () => {
       await type('Cena', '39,90');
 
       await vi.waitFor(() =>
-        expect(index().map(([, done]) => done)).toEqual([true, false, true, true, false]),
+        expect(index().map(([, done]) => done)).toEqual([true, false, false, true, true, false]),
       );
       await type('Rok', '1993');
-      await vi.waitFor(() => expect(index()[1]).toEqual(['2. Szczegóły', true]));
+      await vi.waitFor(() => expect(index()[2]).toEqual(['3. Szczegóły', true]));
     });
 
     it('counts choosing stars as an unsaved change', async () => {
@@ -377,6 +437,99 @@ describe('catalog', () => {
       expect(text()).toContain('Podaj tytuł');
       expect(text()).toContain('Podaj rok, np. 1993');
       expect(text()).toContain('Ten ISBN jest nieprawidłowy');
+    });
+
+    describe('Twórcy', () => {
+      it('credits an existing creator and a new one with a suggested sort name', async () => {
+        await openAddItem(`/add?collection=${dom.id}`);
+        await type('Tytuł', 'Bieguni');
+
+        press('Dodaj twórcę');
+        await harness.fixture.whenStable();
+        await searchCreator(0, 'tokarczuk', [tokarczuk]);
+        await pick('Olga Tokarczuk');
+        expect(creditRows()[0].querySelector('input')).toBeNull();
+        expect(creditRows()[0].textContent).toContain('Olga Tokarczuk');
+
+        press('Dodaj twórcę');
+        await harness.fixture.whenStable();
+        await searchCreator(1, '  Jennifer   Croft', []);
+        await pick('Utwórz „Jennifer Croft”');
+        expect(creditRows()[1].textContent).toContain('nowy');
+        expect(field('Nazwa do sortowania')?.value).toBe('Croft, Jennifer');
+        await type('Nazwa do sortowania', 'Croft, J.');
+        await chooseRole(1, 'tłumacz');
+        expect(roleOf(0)).toBe('autor');
+
+        save();
+        const body = await answerCreate(dom, {
+          ...common,
+          itemType: 'book',
+          title: 'Bieguni',
+          book: emptyBook,
+        });
+
+        expect(body.credits).toEqual([
+          { creatorId: tokarczuk.id, role: 'author' },
+          { newCreator: { name: 'Jennifer Croft', sortName: 'Croft, J.' }, role: 'translator' },
+        ]);
+        await vi.waitFor(() => expect(creditRows()).toEqual([]));
+      });
+
+      it('leaves a chosen creator out of the other rows’ suggestions', async () => {
+        await openAddItem(`/add?collection=${dom.id}`);
+        press('Dodaj twórcę');
+        await harness.fixture.whenStable();
+        await searchCreator(0, 'olga', [tokarczuk]);
+        await pick('Olga Tokarczuk');
+
+        press('Dodaj twórcę');
+        await harness.fixture.whenStable();
+        await searchCreator(1, 'olga', [tokarczuk]);
+
+        expect(options().map(({ text }) => text)).toEqual(['Utwórz „olga”']);
+      });
+
+      it('makes a role the new type doesn’t credit its first role when the type switches', async () => {
+        await openAddItem(`/add?collection=${dom.id}`);
+        await type('Tytuł', 'Astigmatic');
+        press('Dodaj twórcę');
+        await harness.fixture.whenStable();
+        await searchCreator(0, 'Krzysztof Komeda', []);
+        await pick('Utwórz „Krzysztof Komeda”');
+        await chooseRole(0, 'tłumacz');
+
+        await (await toggle('Winyl')).check();
+
+        expect(roleOf(0)).toBe('wykonawca');
+        save();
+        const body = await answerCreate(dom, {
+          ...common,
+          itemType: 'vinyl',
+          title: 'Astigmatic',
+          vinyl: emptyVinyl,
+        });
+        expect(body.credits).toEqual([
+          {
+            newCreator: { name: 'Krzysztof Komeda', sortName: 'Komeda, Krzysztof' },
+            role: 'artist',
+          },
+        ]);
+      });
+
+      it('sends nothing while typed text names no creator yet', async () => {
+        await openAddItem(`/add?collection=${dom.id}`);
+        await type('Tytuł', 'Bieguni');
+        press('Dodaj twórcę');
+        await harness.fixture.whenStable();
+        await searchCreator(0, 'Tokarczuk', []);
+
+        save();
+        await harness.fixture.whenStable();
+
+        api.expectNone({ method: 'POST' });
+        expect(text()).toContain('Wybierz twórcę z listy albo utwórz nowego');
+      });
     });
   });
 
@@ -516,6 +669,7 @@ describe('catalog', () => {
       rating: 4,
       purchase: { price: { amountMinor: 3990, currency: 'PLN' }, date: '2022-05-14' },
       notes: 'Prezent',
+      credits: [{ creator: tokarczuk, role: 'author', position: 0 }],
       book: { ...emptyBook, publisher: 'Iskry', year: 1961, isbn13: '9788370541538' },
     };
     const editUrl = `/items/${saved.id}/edit`;
@@ -529,6 +683,11 @@ describe('catalog', () => {
       expect(field('ISBN')?.value).toBe('9788370541538');
       expect(field('Cena')?.value).toBe('39,90');
       expect(field('Data zakupu')?.value).toBe('14.05.2022');
+      expect(creditRows()).toHaveLength(1);
+      expect(creditRows()[0].textContent).toContain('Olga Tokarczuk');
+      // An existing creator is never edited here: no name or sort name field.
+      expect(creditRows()[0].querySelector('input')).toBeNull();
+      expect(roleOf(0)).toBe('autor');
       expect(await page.getAllHarnesses(MatButtonToggleHarness.with({ text: 'Winyl' }))).toEqual(
         [],
       );
@@ -555,6 +714,7 @@ describe('catalog', () => {
         purchasePrice: { amountMinor: 3990, currency: 'PLN' },
         purchaseDate: '2022-05-14',
         notes: 'Prezent',
+        credits: [{ creatorId: tokarczuk.id, role: 'author' }],
         book: {
           subtitle: null,
           publisher: 'Iskry',
@@ -586,6 +746,25 @@ describe('catalog', () => {
 
       expect(field('Cena')?.value).toBe('99,00');
       expect(field('Data zakupu')?.value).toBe('02.01.2023');
+    });
+
+    it('removes a credit, which counts as an unsaved change', async () => {
+      await openItemAt(editUrl, saved);
+
+      creditRows()[0]
+        .querySelector<HTMLButtonElement>('button[aria-label="Usuń twórcę Olga Tokarczuk"]')
+        ?.click();
+      await harness.fixture.whenStable();
+
+      expect(creditRows()).toEqual([]);
+      expect(text()).toContain('Niezapisane zmiany');
+      save();
+      await vi.waitFor(() => {
+        const request = api.expectOne({ method: 'PUT', url: `/api/items/${saved.id}` });
+        expect((request.request.body as UpdateItemRequest).credits).toEqual([]);
+        request.flush({ ...saved, credits: [] });
+      });
+      await landsOn(`/items/${saved.id}`, { ...saved, credits: [] });
     });
 
     it('goes back with Anuluj, asking first when something changed', async () => {

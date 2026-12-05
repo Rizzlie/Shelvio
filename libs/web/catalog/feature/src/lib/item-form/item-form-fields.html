@@ -39,6 +39,7 @@
           aria-labelledby="item-type-label"
           hideSingleSelectionIndicator
           [formField]="form().itemType"
+          (change)="switchType($event.value)"
         >
           @for (type of itemTypes; track type) {
           <mat-button-toggle [value]="type">{{ t(itemTypeKeys[type]) }}</mat-button-toggle>
@@ -61,6 +62,14 @@
       @if (typeForm().basics; as basics) {
       <ng-container *ngComponentOutlet="basics; inputs: { form: detailsForm() }" />
       }
+    </section>
+
+    <section id="section-credits" aria-labelledby="section-credits-title">
+      <header>
+        <span class="number" aria-hidden="true">{{ numbers.credits }}</span>
+        <h2 id="section-credits-title">{{ t('form.sections.credits') }}</h2>
+      </header>
+      <app-credits-fields [credits]="form().credits" [itemType]="model().itemType" />
     </section>
 
     <section id="section-details" aria-labelledby="section-details-title">

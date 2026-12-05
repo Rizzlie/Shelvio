@@ -3,7 +3,7 @@ import { ITEM_LIMITS } from '@shelvio/shared/contracts';
 
 /** The kinds of error the form shows, each with its message in the `catalog` scope. */
 export type ItemFormError =
-  'required' | 'tooLong' | 'year' | 'wholeNumber' | 'isbn' | 'barcode' | 'price';
+  'required' | 'tooLong' | 'year' | 'wholeNumber' | 'isbn' | 'barcode' | 'price' | 'creator';
 
 /** Refuses the field's value with `kind` when `valid` says no; empty values always pass. */
 export const refuseUnless = (
