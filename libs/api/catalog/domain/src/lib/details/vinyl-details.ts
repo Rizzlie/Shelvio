@@ -37,6 +37,8 @@ export const VINYL_DETAILS: ItemTypeDetails<'vinyl'> = {
   prepare: (values) => ({
     searchable: [values.label, values.catalogueNumber, values.barcode],
     insert: (db, itemId) => db.insert(vinylDetails).values({ ...values, itemId }),
+    update: (db, itemId) =>
+      db.update(vinylDetails).set(values).where(eq(vinylDetails.itemId, itemId)),
   }),
   load: async (db, itemId) => {
     const [row] = await db.select().from(vinylDetails).where(eq(vinylDetails.itemId, itemId));

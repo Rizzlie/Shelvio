@@ -1,4 +1,15 @@
-import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Put,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { type Actor, CurrentActor, SessionGuard } from '@shelvio/api/auth';
 import { Catalog } from '@shelvio/api/catalog/domain';
 import {
@@ -8,6 +19,7 @@ import {
   CreateItem,
   type Item,
   ItemParams,
+  UpdateItem,
 } from '@shelvio/shared/contracts';
 import { createZodDto } from 'nestjs-zod';
 import type * as z from 'zod';
@@ -19,6 +31,8 @@ class CollectionItemsQueryDto extends createZodDto(CollectionItemsQuery) {}
  * declared over `object`. The pipe still validates with `CreateItem` and hands over its output.
  */
 class CreateItemDto extends createZodDto(CreateItem as z.ZodType<object>) {}
+/** As `CreateItemDto`, for the same union. */
+class UpdateItemDto extends createZodDto(UpdateItem as z.ZodType<object>) {}
 class ItemParamsDto extends createZodDto(ItemParams) {}
 
 /**
@@ -59,5 +73,22 @@ export class ItemsController {
   @Get(':id')
   get(@CurrentActor() actor: Actor, @Param() { id }: ItemParamsDto): Promise<Item> {
     return this.catalog.getItem(actor, id);
+  }
+
+  /** Replaces every editable field; the item type and collection stay. */
+  @Put(':id')
+  update(
+    @CurrentActor() actor: Actor,
+    @Param() { id }: ItemParamsDto,
+    @Body() body: UpdateItemDto,
+  ): Promise<Item> {
+    return this.catalog.updateItem(actor, id, body as UpdateItem);
+  }
+
+  /** Soft delete: from then on the item is 404 like an unknown one. */
+  @Delete(':id')
+  @HttpCode(204)
+  delete(@CurrentActor() actor: Actor, @Param() { id }: ItemParamsDto): Promise<void> {
+    return this.catalog.deleteItem(actor, id);
   }
 }

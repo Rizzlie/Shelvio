@@ -71,6 +71,56 @@ describe('items over HTTP', () => {
     });
   });
 
+  it('edits an item with PUT and deletes it with DELETE', async () => {
+    const { cookie } = await signedIn(database.db, 'gosia');
+    const dom = await collectionOf(cookie);
+    const item = Item.parse(
+      await (await call(cookie, 'POST', `/collections/${dom.id}/items`, book)).json(),
+    );
+
+    const updated = await call(cookie, 'PUT', `/items/${item.id}`, {
+      ...book,
+      title: 'Bieguni',
+      book: { year: 2007 },
+    });
+    expect(updated.status).toBe(200);
+    expect(Item.parse(await updated.json())).toMatchObject({
+      id: item.id,
+      title: 'Bieguni',
+      book: { publisher: null, year: 2007, isbn13: null },
+    });
+
+    const deleted = await call(cookie, 'DELETE', `/items/${item.id}`);
+    expect(deleted.status).toBe(204);
+    expect((await call(cookie, 'GET', `/items/${item.id}`)).status).toBe(404);
+    expect(
+      CollectionItemsPage.parse(
+        await (await call(cookie, 'GET', `/collections/${dom.id}/items`)).json(),
+      ).items,
+    ).toEqual([]);
+  });
+
+  it('refuses to change the item type with 400 common.invalid', async () => {
+    const { cookie } = await signedIn(database.db, 'hela');
+    const dom = await collectionOf(cookie);
+    const item = Item.parse(
+      await (await call(cookie, 'POST', `/collections/${dom.id}/items`, book)).json(),
+    );
+
+    const response = await call(cookie, 'PUT', `/items/${item.id}`, {
+      itemType: 'vinyl',
+      title: 'Bieguni',
+      ownershipStatus: 'owned',
+      vinyl: {},
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      code: 'common.invalid',
+      params: { field: 'itemType' },
+    });
+  });
+
   it('never sends who added the item', async () => {
     const { cookie, userId } = await signedIn(database.db, 'bea');
     const dom = await collectionOf(cookie);
@@ -123,6 +173,8 @@ describe('items over HTTP', () => {
 
     for (const [method, path, body] of [
       ['GET', `/items/${item.id}`, undefined],
+      ['PUT', `/items/${item.id}`, book],
+      ['DELETE', `/items/${item.id}`, undefined],
       ['GET', `/collections/${dom.id}/items`, undefined],
       ['POST', `/collections/${dom.id}/items`, book],
     ] as const) {

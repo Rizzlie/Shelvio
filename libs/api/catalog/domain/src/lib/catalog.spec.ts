@@ -1,10 +1,17 @@
 import { FakeClock } from '@shelvio/api/clock/testing';
 import { Collections } from '@shelvio/api/collections/domain';
-import { users } from '@shelvio/api/db';
+import { items, users } from '@shelvio/api/db';
 import { useTestDatabase } from '@shelvio/api/db/testing';
 import { NotFound, ValidationFailed } from '@shelvio/api/errors';
 import type { Actor } from '@shelvio/api/identity/domain';
-import { CreateItem, type CreateItemRequest, Item } from '@shelvio/shared/contracts';
+import {
+  CreateItem,
+  type CreateItemRequest,
+  Item,
+  UpdateItem,
+  type UpdateItemRequest,
+} from '@shelvio/shared/contracts';
+import { eq } from 'drizzle-orm';
 import { Catalog } from './catalog';
 
 describe('Catalog: items', () => {
@@ -15,7 +22,7 @@ describe('Catalog: items', () => {
 
   beforeAll(() => {
     collections = new Collections({ db: database.db, clock });
-    catalog = new Catalog({ db: database.db, collections });
+    catalog = new Catalog({ db: database.db, collections, clock });
   });
 
   let people = 0;
@@ -39,6 +46,14 @@ describe('Catalog: items', () => {
   /** Creates an item from a request body, parsed by the contract as the API would. */
   const create = (actor: Actor, collectionId: string, body: CreateItemRequest) =>
     catalog.createItem(actor, collectionId, CreateItem.parse(body));
+
+  /** Edits an item with a request body, parsed by the contract as the API would. */
+  const update = (actor: Actor, id: string, body: UpdateItemRequest) =>
+    catalog.updateItem(actor, id, UpdateItem.parse(body));
+
+  /** The item's row as stored, with what no response shows. */
+  const storedRow = async (id: string) =>
+    (await database.db.select().from(items).where(eq(items.id, id)))[0];
 
   const minimalBook: CreateItemRequest = {
     itemType: 'book',
@@ -259,6 +274,151 @@ describe('Catalog: items', () => {
       await expect(catalog.getItem(actor, item.id)).rejects.toEqual(
         new NotFound('common.notFound'),
       );
+    });
+  });
+
+  describe('updateItem', () => {
+    it('replaces every editable field, leaving out none', async () => {
+      const { actor, collection } = await owner();
+      const created = await create(actor, collection.id, {
+        ...minimalBook,
+        rating: 4,
+        notes: 'Do oddania.',
+        book: { publisher: 'Iskry', year: 1961, isbn: '83-7054-153-4' },
+      });
+
+      const updated = await update(actor, created.id, {
+        itemType: 'book',
+        title: 'Solaris (wydanie II)',
+        ownershipStatus: 'wanted',
+        priority: 'medium',
+        book: { publisher: 'Wydawnictwo Literackie', series: 'Dzieła' },
+      });
+
+      expect(updated).toMatchObject({
+        id: created.id,
+        title: 'Solaris (wydanie II)',
+        ownershipStatus: 'wanted',
+        priority: 'medium',
+        rating: null,
+        notes: null,
+        createdAt: created.createdAt,
+        book: { publisher: 'Wydawnictwo Literackie', series: 'Dzieła', year: null, isbn13: null },
+      });
+      expect(await catalog.getItem(actor, created.id)).toEqual(updated);
+    });
+
+    it('changes a vinyl record’s details row', async () => {
+      const { actor, collection } = await owner();
+      const created = await create(actor, collection.id, {
+        itemType: 'vinyl',
+        title: 'Astigmatic',
+        ownershipStatus: 'owned',
+        vinyl: { label: 'Muza', size: '12' },
+      });
+
+      const updated = await update(actor, created.id, {
+        itemType: 'vinyl',
+        title: 'Astigmatic',
+        ownershipStatus: 'owned',
+        vinyl: { label: 'Polskie Nagrania Muza', size: '10', reissue: true },
+      });
+
+      expect(updated).toMatchObject({
+        vinyl: { label: 'Polskie Nagrania Muza', size: '10', reissue: true },
+      });
+    });
+
+    it('bumps updated_at and updated_by_user_id and refreshes search_text', async () => {
+      const { actor, collection } = await owner();
+      const created = await create(actor, collection.id, minimalBook);
+
+      const updated = await update(actor, created.id, {
+        ...minimalBook,
+        title: 'Niezwyciężony',
+        book: { publisher: 'Łódź' },
+      });
+
+      expect(Date.parse(updated.updatedAt)).toBeGreaterThan(Date.parse(created.updatedAt));
+      const row = await storedRow(created.id);
+      expect(row.updatedByUserId).toBe(actor.userId);
+      expect(row.searchText).toBe('niezwyciezony lodz');
+    });
+
+    it('keeps the type: a different one is refused and nothing changes', async () => {
+      const { actor, collection } = await owner();
+      const created = await create(actor, collection.id, minimalBook);
+
+      await expect(
+        update(actor, created.id, {
+          itemType: 'vinyl',
+          title: 'Teraz winyl',
+          ownershipStatus: 'owned',
+          vinyl: {},
+        }),
+      ).rejects.toEqual(new ValidationFailed('common.invalid', { field: 'itemType' }));
+      expect(await catalog.getItem(actor, created.id)).toEqual(created);
+    });
+
+    it('refuses an invalid ISBN and changes nothing', async () => {
+      const { actor, collection } = await owner();
+      const created = await create(actor, collection.id, minimalBook);
+
+      await expect(
+        update(actor, created.id, { ...minimalBook, title: 'Nowy', book: { isbn: '123' } }),
+      ).rejects.toEqual(new ValidationFailed('item.invalidIsbn', { field: 'isbn' }));
+      expect(await catalog.getItem(actor, created.id)).toEqual(created);
+    });
+
+    it("is NotFound for someone else's item, a deleted one and an unknown id", async () => {
+      const { actor, collection } = await owner();
+      const item = await create(actor, collection.id, minimalBook);
+      const deleted = await create(actor, collection.id, minimalBook);
+      await catalog.deleteItem(actor, deleted.id);
+
+      await expect(update(await person(), item.id, minimalBook)).rejects.toEqual(
+        new NotFound('common.notFound'),
+      );
+      for (const id of [deleted.id, '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4e5f', 'nie-uuid']) {
+        await expect(update(actor, id, minimalBook)).rejects.toEqual(
+          new NotFound('common.notFound'),
+        );
+      }
+      expect(await catalog.getItem(actor, item.id)).toEqual(item);
+    });
+  });
+
+  describe('deleteItem', () => {
+    it('hides the item from every operation and records who deleted it and when', async () => {
+      const { actor, collection } = await owner();
+      const kept = await create(actor, collection.id, { ...minimalBook, title: 'Zostaje' });
+      const item = await create(actor, collection.id, minimalBook);
+
+      await catalog.deleteItem(actor, item.id);
+
+      await expect(catalog.getItem(actor, item.id)).rejects.toEqual(
+        new NotFound('common.notFound'),
+      );
+      await expect(catalog.deleteItem(actor, item.id)).rejects.toEqual(
+        new NotFound('common.notFound'),
+      );
+      expect((await catalog.listCollectionItems(actor, collection.id)).items).toEqual([
+        { id: kept.id, itemType: 'book', title: 'Zostaje' },
+      ]);
+      expect(await storedRow(item.id)).toMatchObject({
+        deletedAt: clock.now(),
+        deletedByUserId: actor.userId,
+      });
+    });
+
+    it("is NotFound for someone else's item and leaves it alone", async () => {
+      const { actor, collection } = await owner();
+      const item = await create(actor, collection.id, minimalBook);
+
+      await expect(catalog.deleteItem(await person(), item.id)).rejects.toEqual(
+        new NotFound('common.notFound'),
+      );
+      expect(await catalog.getItem(actor, item.id)).toEqual(item);
     });
   });
 

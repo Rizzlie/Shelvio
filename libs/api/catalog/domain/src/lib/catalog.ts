@@ -1,3 +1,4 @@
+import type { Clock } from '@shelvio/api/clock';
 import type { Collections } from '@shelvio/api/collections/domain';
 import { type Database, items } from '@shelvio/api/db';
 import { NotFound, ValidationFailed } from '@shelvio/api/errors';
@@ -9,6 +10,7 @@ import {
   type CreateItem,
   type Item,
   type ItemType,
+  type UpdateItem,
 } from '@shelvio/shared/contracts';
 import { and, desc, eq, isNull, lt } from 'drizzle-orm';
 import { validate as isUuid } from 'uuid';
@@ -21,12 +23,17 @@ export interface CatalogDependencies {
   db: Database;
   /** Asked before every operation whether the actor may do it in the collection. */
   collections: Collections;
+  /** When an item was deleted. */
+  clock: Clock;
 }
 
 type ItemRow = typeof items.$inferSelect;
 
 /** An unknown, deleted or inaccessible item: the caller can't tell which. */
 const notFound = () => new NotFound('common.notFound');
+
+/** Items that are not deleted. */
+const live = isNull(items.deletedAt);
 
 /** The details row of the input's type, ready to write. */
 function prepareDetails(input: CreateItem): PreparedDetails {
@@ -51,8 +58,8 @@ function loadDetails(
   }
 }
 
-/** The columns of `items` a create or an edit writes, from the parsed input. */
-const itemColumns = (input: CreateItem) => ({
+/** The columns of `items` a create or an edit writes, from the parsed input and its details. */
+const itemColumns = (input: CreateItem, details: PreparedDetails) => ({
   title: input.title,
   ownershipStatus: input.ownershipStatus,
   priority: input.priority,
@@ -62,6 +69,7 @@ const itemColumns = (input: CreateItem) => ({
   purchaseCurrency: input.purchasePrice?.currency ?? null,
   purchaseDate: input.purchaseDate,
   notes: input.notes,
+  searchText: searchText([input.title, ...details.searchable]),
 });
 
 /** What everyone with access reads of an item, whatever its type. */
@@ -110,10 +118,9 @@ export class Catalog {
       const [item] = await tx
         .insert(items)
         .values({
-          ...itemColumns(input),
+          ...itemColumns(input, details),
           collectionId,
           itemType: input.itemType,
-          searchText: searchText([input.title, ...details.searchable]),
           createdByUserId: actor.userId,
           updatedByUserId: actor.userId,
         })
@@ -129,20 +136,50 @@ export class Catalog {
    * may see them in its collection.
    */
   async getItem(actor: Actor, id: string): Promise<Item> {
-    // An id that isn't a UUID names nothing; Postgres would refuse to compare it.
-    if (!isUuid(id)) throw notFound();
-    const [item] = await this.deps.db
-      .select()
-      .from(items)
-      .where(and(eq(items.id, id), isNull(items.deletedAt)));
-    if (!item) throw notFound();
-
+    const item = await this.liveItem(id);
     const { collections } = this.deps;
     const collection = await collections.getCollection(actor, item.collectionId);
     const seesPurchaseDetails = await collections.canSeePurchaseDetails(actor, collection.id);
     const details = await loadDetails(this.deps.db, item);
     if (!details) throw new Error(`Item ${id} has no details row for its type ${item.itemType}`);
     return { ...commonFields(item, collection, seesPurchaseDetails), ...details };
+  }
+
+  /**
+   * Replaces every editable field of an item (`item:edit`), its details row included, in one
+   * transaction. The item type and collection stay: `input.itemType` must be the item's own
+   * (`common.invalid` for `itemType` otherwise). External IDs stay; `updated_at`,
+   * `updated_by_user_id` and `search_text` follow the change.
+   */
+  async updateItem(actor: Actor, id: string, input: UpdateItem): Promise<Item> {
+    const item = await this.liveItem(id);
+    await this.deps.collections.assertCan(actor, item.collectionId, 'item:edit');
+    if (input.itemType !== item.itemType) {
+      throw new ValidationFailed('common.invalid', { field: 'itemType' });
+    }
+    const details = prepareDetails(input);
+
+    await this.deps.db.transaction(async (tx) => {
+      await tx
+        .update(items)
+        .set({ ...itemColumns(input, details), updatedByUserId: actor.userId })
+        .where(eq(items.id, id));
+      await details.update(tx, id);
+    });
+    return this.getItem(actor, id);
+  }
+
+  /**
+   * Deletes an item (`item:edit`) by marking it (ADR-0003): from then on it is `NotFound` and
+   * left out of every list. Its details row stays with it.
+   */
+  async deleteItem(actor: Actor, id: string): Promise<void> {
+    const item = await this.liveItem(id);
+    await this.deps.collections.assertCan(actor, item.collectionId, 'item:edit');
+    await this.deps.db
+      .update(items)
+      .set({ deletedAt: this.deps.clock.now(), deletedByUserId: actor.userId })
+      .where(eq(items.id, id));
   }
 
   /**
@@ -165,7 +202,7 @@ export class Catalog {
       .where(
         and(
           eq(items.collectionId, collectionId),
-          isNull(items.deletedAt),
+          live,
           cursor === undefined ? undefined : lt(items.id, cursor),
         ),
       )
@@ -176,5 +213,19 @@ export class Catalog {
       items: page,
       nextCursor: rows.length > COLLECTION_ITEMS_PAGE_SIZE ? page[page.length - 1].id : null,
     };
+  }
+
+  /**
+   * The item's row, unless it is deleted. Access to its collection is the caller's to check.
+   */
+  private async liveItem(id: string): Promise<ItemRow> {
+    // An id that isn't a UUID names nothing; Postgres would refuse to compare it.
+    if (!isUuid(id)) throw notFound();
+    const [item] = await this.deps.db
+      .select()
+      .from(items)
+      .where(and(eq(items.id, id), live));
+    if (!item) throw notFound();
+    return item;
   }
 }

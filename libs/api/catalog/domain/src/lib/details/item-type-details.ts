@@ -20,7 +20,10 @@ export type ItemDetails<T extends ItemType> = T extends ItemType
 /** A details row ready to be written once its item exists, and its searchable values. */
 export interface PreparedDetails {
   readonly searchable: readonly (string | null)[];
+  /** Adds the row of a new item. */
   insert(db: Pick<Database, 'insert'>, itemId: string): Promise<unknown>;
+  /** Replaces the typed fields of an existing item's row; its external IDs stay. */
+  update(db: Pick<Database, 'update'>, itemId: string): Promise<unknown>;
 }
 
 /**

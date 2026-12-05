@@ -6,17 +6,19 @@ Catalog owns the `items`, `book_details` and `vinyl_details` tables in `@shelvio
 
 ## Operations
 
-`new Catalog({ db, collections })`:
+`new Catalog({ db, collections, clock })`:
 
 - `createItem(actor, collectionId, input)` → `Item`. Needs `item:edit`. Inserts the `items` row and the details row of its type in one transaction (ADR-0002). `input` is `CreateItem` as parsed by its contract: only the type, the title and the ownership status are required, every other field is `null` when empty. The ISBN may be typed as ISBN-10 or ISBN-13, with hyphens or spaces; it is stored as ISBN-13, and one that isn't a valid ISBN throws `ValidationFailed('item.invalidIsbn', { field: 'isbn' })`. Sets `created_by_user_id` and `updated_by_user_id`, and builds `search_text`.
 - `getItem(actor, id)` → `Item`. Needs `collection:view`. The `purchase` field (price and date) is there only when `canSeePurchaseDetails` allows it, and then whatever the ownership status, so a kept value comes back when a wanted item becomes owned again.
+- `updateItem(actor, id, input)` → `Item`. Needs `item:edit`. `input` is `UpdateItem`, the shape of `CreateItem`: it replaces every editable field of the `items` row and its details row in one transaction, so a field left out becomes empty. The item type and collection never change: an `itemType` other than the item's throws `ValidationFailed('common.invalid', { field: 'itemType' })`. External IDs stay. Bumps `updated_at` and `updated_by_user_id`, and rebuilds `search_text`.
+- `deleteItem(actor, id)`. Needs `item:edit`. Soft delete (ADR-0003): sets `deleted_at` (from the clock) and `deleted_by_user_id`; the details row stays. From then on every operation treats the item as unknown.
 - `listCollectionItems(actor, collectionId, { cursor? })` → `CollectionItemsPage`. Needs `collection:view`. The temporary collection list until `mvp-browse`: id, type and title, newest first, 50 per page; pass the previous page's `nextCursor` for the next one.
 
 An unknown item, an id that isn't a UUID, a deleted item and an item in someone else's or a deleted collection all give `NotFound('common.notFound')`. No response carries `created_by_user_id`, `updated_by_user_id` or `deleted_by_user_id` (ticket 21).
 
 ## Item types
 
-Each item type has its own file in `src/lib/details/` (`book-details.ts`, `vinyl-details.ts`). Each one implements `ItemTypeDetails`: `prepare` turns what the person typed into the details row and its searchable values, and `load` reads the row back as the `Item`'s details and external IDs. `Catalog` picks the type's implementation with a `switch` on `itemType` (`prepareDetails`, `loadDetails`). `getItem` reads the `items` row first and then only its own type's table, so a new type adds no joins.
+Each item type has its own file in `src/lib/details/` (`book-details.ts`, `vinyl-details.ts`). Each one implements `ItemTypeDetails`: `prepare` turns what the person typed into the details row (to `insert` for a new item or `update` for an edit) and its searchable values, and `load` reads the row back as the `Item`'s details and external IDs. `Catalog` picks the type's implementation with a `switch` on `itemType` (`prepareDetails`, `loadDetails`). `getItem` reads the `items` row first and then only its own type's table, so a new type adds no joins.
 
 To add a type, do this in each layer:
 
