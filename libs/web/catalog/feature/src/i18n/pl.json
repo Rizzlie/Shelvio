@@ -59,6 +59,7 @@
       "details": "Szczegóły",
       "status": "Status i ocena",
       "purchase": "Zakup",
+      "organisation": "Organizacja",
       "notes": "Notatki"
     },
     "itemType": "Typ",
@@ -75,6 +76,11 @@
       "add": "Dodaj twórcę",
       "remove": "Usuń twórcę {{ name }}",
       "move": "Przeciągnij, aby zmienić kolejność"
+    },
+    "genres": {
+      "label": "Gatunki",
+      "search": "Szukaj gatunku",
+      "remove": "Usuń gatunek {{ name }}"
     },
     "book": {
       "publisher": "Wydawca",

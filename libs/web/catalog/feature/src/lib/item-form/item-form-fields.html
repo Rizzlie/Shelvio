@@ -181,6 +181,14 @@
       }
     </section>
 
+    <section id="section-organisation" aria-labelledby="section-organisation-title">
+      <header>
+        <span class="number" aria-hidden="true">{{ numbers.organisation }}</span>
+        <h2 id="section-organisation-title">{{ t('form.sections.organisation') }}</h2>
+      </header>
+      <app-genres-field [genres]="form().genres" [itemType]="model().itemType" />
+    </section>
+
     <section id="section-notes" aria-labelledby="section-notes-title">
       <header>
         <span class="number" aria-hidden="true">{{ numbers.notes }}</span>

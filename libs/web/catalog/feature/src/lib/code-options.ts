@@ -56,11 +56,14 @@ export const codeName = (options: readonly CodeOption[], code: string | null): s
 export const fold = (text: string): string =>
   text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/ł/g, 'l');
 
-/** The options whose name contains the query (case and diacritics ignored), prefix matches first. */
-export function matchingOptions(
-  options: readonly CodeOption[],
+/**
+ * The options whose name contains the query (case and diacritics ignored), prefix matches first.
+ * Serves any named option: countries, languages, genres.
+ */
+export function matchingOptions<T extends { readonly name: string }>(
+  options: readonly T[],
   query: string,
-): readonly CodeOption[] {
+): readonly T[] {
   const folded = fold(query.trim());
   if (!folded) return options;
   const matches = options.filter((option) => fold(option.name).includes(folded));

@@ -37,6 +37,7 @@ import {
 import { isChosen, withRolesOf } from './credits/credit-form';
 import { CreditsFields } from './credits/credits-fields';
 import { isFilled } from './form-values';
+import { GenresField } from './genres/genres-field';
 import type { ItemFormModel } from './item-form-model';
 import { ITEM_TYPE_FORMS } from './item-type-forms';
 
@@ -47,6 +48,7 @@ const SECTIONS = [
   { id: 'details', key: marker('form.sections.details', undefined, 'catalog') },
   { id: 'status', key: marker('form.sections.status', undefined, 'catalog') },
   { id: 'purchase', key: marker('form.sections.purchase', undefined, 'catalog') },
+  { id: 'organisation', key: marker('form.sections.organisation', undefined, 'catalog') },
   { id: 'notes', key: marker('form.sections.notes', undefined, 'catalog') },
 ] as const;
 
@@ -65,14 +67,15 @@ const STARS = [1, 2, 3, 4, 5] as const;
  * scrolling page with a sticky section index on wide screens that marks the section in view.
  * Each item type's own fields come from `ITEM_TYPE_FORMS`, shown in Podstawowe (when the type
  * has any there) and Szczegóły. Typ shows only while the form's schema lets it change (it
- * doesn't in "Edytuj pozycję"); switching it resets credit roles the new type doesn't credit.
- * The page around it owns the form, the save bar and what saving does. Organisation and the
- * photo join with their tickets.
+ * doesn't in "Edytuj pozycję"); switching it resets credit roles the new type doesn't credit
+ * and clears the genres, which were the old type's. The page around it owns the form, the save
+ * bar and what saving does. Shelf, tags and the photo join with their tickets.
  */
 @Component({
   imports: [
     CreditsFields,
     FormField,
+    GenresField,
     MatButtonToggle,
     MatButtonToggleGroup,
     MatDatepicker,
@@ -138,6 +141,7 @@ export class ItemFormFields {
       status: form.ownershipStatus().valid(),
       purchase:
         owned && (isFilled(model.price) || isFilled(model.purchaseDate)) && form.price().valid(),
+      organisation: model.genres.length > 0,
       notes: isFilled(model.notes) && form.notes().valid(),
     };
   });
@@ -169,11 +173,14 @@ export class ItemFormFields {
       ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  /** After Typ changes: a credit role the new type doesn't credit becomes its first role. */
+  /**
+   * After Typ changes: a credit role the new type doesn't credit becomes its first role, and the
+   * genres go, as every one of them is from the old type's list.
+   */
   protected switchType(itemType: ItemType): void {
-    this.form()
-      .credits()
-      .value.update((credits) => withRolesOf(itemType, credits));
+    const form = this.form();
+    form.credits().value.update((credits) => withRolesOf(itemType, credits));
+    form.genres().value.set([]);
   }
 
   /** Sets the rating from the stars, which no `[formField]` marks as changed, so this does. */
