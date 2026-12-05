@@ -8,6 +8,7 @@ import {
   COLLECTION_ITEMS_PAGE_SIZE,
   type CollectionItemsPage,
   type CreateItem,
+  type Creator,
   type Item,
   type ItemType,
   type UpdateItem,
@@ -19,6 +20,7 @@ import {
   loadCredits,
   type ResolvedCredit,
   resolveCredits,
+  searchCreators,
   writeCredits,
 } from './credits';
 import { BOOK_DETAILS } from './details/book-details';
@@ -261,6 +263,15 @@ export class Catalog {
       items: page,
       nextCursor: rows.length > COLLECTION_ITEMS_PAGE_SIZE ? page[page.length - 1].id : null,
     };
+  }
+
+  /**
+   * The creator autocomplete: creators whose name or sort name contains `query`, ignoring case
+   * and diacritics, those starting with it first, at most 10. Creators belong to no collection,
+   * so anyone signed in may search them.
+   */
+  searchCreators(query: string): Promise<Creator[]> {
+    return searchCreators(this.deps.db, query);
   }
 
   /**

@@ -1,14 +1,17 @@
-import { creators, type Database, itemCredits } from '@shelvio/api/db';
+import { creators, type Database, itemCredits, polishOrder } from '@shelvio/api/db';
 import { ValidationFailed } from '@shelvio/api/errors';
 import {
+  CREATOR_SEARCH_LIMIT,
+  type Creator,
   CREDIT_ROLES,
   type Credit,
   type CreditInput,
   type CreditRole,
   type ItemType,
+  normaliseCreatorName,
 } from '@shelvio/shared/contracts';
-import { eq, inArray } from 'drizzle-orm';
-import { creatorSearchText } from './search-text';
+import { eq, inArray, like, sql } from 'drizzle-orm';
+import { creatorSearchText, fold } from './search-text';
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
@@ -109,4 +112,27 @@ export async function loadCredits(db: Pick<Database, 'select'>, itemId: string):
     .where(eq(itemCredits.itemId, itemId))
     .orderBy(itemCredits.position);
   return rows.map(({ role, position, ...creator }) => ({ creator, role, position }));
+}
+
+/** `text` matched literally by `LIKE`: its wildcards and the escape character escaped. */
+const literal = (text: string): string => text.replace(/[\\%_]/g, '\\$&');
+
+/**
+ * Creators whose name or sort name contains `query`, ignoring case and diacritics: those where
+ * either starts with it first, then in Polish alphabetical order, at most
+ * `CREATOR_SEARCH_LIMIT`.
+ */
+export async function searchCreators(
+  db: Pick<Database, 'select'>,
+  query: string,
+): Promise<Creator[]> {
+  const folded = literal(fold(normaliseCreatorName(query)));
+  // The search column holds the name and the sort name on separate lines (`creatorSearchText`).
+  const startsWith = sql`(${creators.searchText} LIKE ${`${folded}%`} OR ${creators.searchText} LIKE ${`%\n${folded}%`})`;
+  return db
+    .select({ id: creators.id, name: creators.name, sortName: creators.sortName })
+    .from(creators)
+    .where(like(creators.searchText, `%${folded}%`))
+    .orderBy(sql`${startsWith} DESC`, polishOrder(creators.name), creators.id)
+    .limit(CREATOR_SEARCH_LIMIT);
 }
