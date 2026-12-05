@@ -165,12 +165,12 @@ describe('collections', () => {
       );
     });
 
-    it('lists the items newest first, each opening its page, and loads 50 more on demand', async () => {
+    it('lists the items newest first with their first creator, each opening its page, and loads 50 more on demand', async () => {
       const solaris = {
         id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4e70',
         itemType: 'book',
         title: 'Solaris',
-        firstCreator: null,
+        firstCreator: 'Stanisław Lem',
       } as const;
       const astigmatic = {
         id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4e71',
@@ -182,7 +182,7 @@ describe('collections', () => {
       await answerItems(dom, { items: [solaris], nextCursor: solaris.id });
 
       await vi.waitFor(() => expect(text()).toContain('Solaris'));
-      expect(links()).toContainEqual(['Solaris', `/items/${solaris.id}`]);
+      expect(links()).toContainEqual([expect.stringContaining('Solaris'), `/items/${solaris.id}`]);
       expect(text()).not.toContain('Ta kolekcja jest pusta');
 
       // A harness click would wait for the app to settle, which it does only once the page arrives.
@@ -195,8 +195,14 @@ describe('collections', () => {
       await vi.waitFor(() => expect(text()).toContain('Astigmatic'));
       const titles = [
         ...(harness.fixture.nativeElement as HTMLElement).querySelectorAll('ul.items li'),
-      ].map((li) => li.textContent?.trim());
-      expect(titles).toEqual(['Solaris', 'Astigmatic']);
+      ].map((li) => [
+        li.querySelector('.name')?.textContent?.trim(),
+        li.querySelector('.creator')?.textContent?.trim(),
+      ]);
+      expect(titles).toEqual([
+        ['Solaris', 'Stanisław Lem'],
+        ['Astigmatic', undefined],
+      ]);
       expect(await page.getAllHarnesses(MatButtonHarness.with({ text: 'Pokaż więcej' }))).toEqual(
         [],
       );

@@ -22,7 +22,12 @@
     <li>
       <a [routerLink]="itemLink(item.id)">
         <mat-icon [fontIcon]="typeIcons[item.itemType]" aria-hidden="true" />
-        <span>{{ item.title }}</span>
+        <span class="text">
+          <span class="name">{{ item.title }}</span>
+          @if (item.firstCreator; as creator) {
+          <span class="creator">{{ creator }}</span>
+          }
+        </span>
       </a>
     </li>
     }
