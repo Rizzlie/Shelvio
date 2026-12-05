@@ -36,6 +36,13 @@
       "when": 1796497681687,
       "tag": "0004_catalog_creators",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796507871121,
+      "tag": "0005_catalog_genres",
+      "breakpoints": true
     }
   ]
 }
