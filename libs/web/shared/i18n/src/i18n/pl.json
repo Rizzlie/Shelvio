@@ -20,7 +20,9 @@
         "emailNotVerified": "Google nie potwierdził Twojego adresu e-mail. Potwierdź go i spróbuj ponownie."
       },
       "item": {
-        "invalidIsbn": "Ten ISBN jest nieprawidłowy. Sprawdź cyfry."
+        "invalidIsbn": "Ten ISBN jest nieprawidłowy. Sprawdź cyfry.",
+        "roleNotAllowed": "Ta rola nie pasuje do typu pozycji.",
+        "creatorCreditedTwice": "Ten twórca jest już na liście twórców tej pozycji."
       },
       "unknown": "Coś poszło nie tak. Spróbuj ponownie za chwilę."
     },

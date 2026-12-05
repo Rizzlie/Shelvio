@@ -12,6 +12,7 @@ const item = (n: number, title: string): ItemSummary => ({
   id: `01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4e7${n}`,
   itemType: 'book',
   title,
+  firstCreator: null,
 });
 const solaris = item(0, 'Solaris');
 const eden = item(1, 'Eden');

@@ -1,6 +1,6 @@
 import type { Clock } from '@shelvio/api/clock';
 import type { Collections } from '@shelvio/api/collections/domain';
-import { type Database, items } from '@shelvio/api/db';
+import { creators, type Database, itemCredits, items } from '@shelvio/api/db';
 import { NotFound, ValidationFailed } from '@shelvio/api/errors';
 import type { Actor } from '@shelvio/api/identity/domain';
 import {
@@ -12,8 +12,15 @@ import {
   type ItemType,
   type UpdateItem,
 } from '@shelvio/shared/contracts';
-import { and, desc, eq, isNull, lt } from 'drizzle-orm';
+import { and, desc, eq, isNull, lt, sql } from 'drizzle-orm';
 import { validate as isUuid } from 'uuid';
+import {
+  checkCredits,
+  loadCredits,
+  type ResolvedCredit,
+  resolveCredits,
+  writeCredits,
+} from './credits';
 import { BOOK_DETAILS } from './details/book-details';
 import type { ItemDetails, PreparedDetails } from './details/item-type-details';
 import { VINYL_DETAILS } from './details/vinyl-details';
@@ -58,8 +65,29 @@ function loadDetails(
   }
 }
 
-/** The columns of `items` a create or an edit writes, from the parsed input and its details. */
-const itemColumns = (input: CreateItem, details: PreparedDetails) => ({
+/**
+ * The name of the creator credited first on the item in the outer query's row, for the
+ * temporary list. Built by Drizzle, which qualifies every column of a joined query, so
+ * `items.id` names the outer row and not the creator's id.
+ */
+const firstCreator = (db: Pick<Database, 'select'>) =>
+  sql<string | null>`(${db
+    .select({ name: creators.name })
+    .from(itemCredits)
+    .innerJoin(creators, eq(creators.id, itemCredits.creatorId))
+    .where(eq(itemCredits.itemId, items.id))
+    .orderBy(itemCredits.position)
+    .limit(1)})`;
+
+/**
+ * The columns of `items` a create or an edit writes, from the parsed input, its details and its
+ * credits.
+ */
+const itemColumns = (
+  input: CreateItem,
+  details: PreparedDetails,
+  credits: readonly ResolvedCredit[],
+) => ({
   title: input.title,
   ownershipStatus: input.ownershipStatus,
   priority: input.priority,
@@ -69,7 +97,11 @@ const itemColumns = (input: CreateItem, details: PreparedDetails) => ({
   purchaseCurrency: input.purchasePrice?.currency ?? null,
   purchaseDate: input.purchaseDate,
   notes: input.notes,
-  searchText: searchText([input.title, ...details.searchable]),
+  searchText: searchText([
+    input.title,
+    ...details.searchable,
+    ...credits.flatMap(({ name, sortName }) => [name, sortName]),
+  ]),
 });
 
 /** What everyone with access reads of an item, whatever its type. */
@@ -107,18 +139,22 @@ export class Catalog {
   constructor(private readonly deps: CatalogDependencies) {}
 
   /**
-   * Adds an item to a collection (`item:edit`): the `items` row and its details row in one
-   * transaction. The ISBN is stored as ISBN-13 (`item.invalidIsbn` when it isn't an ISBN).
+   * Adds an item to a collection (`item:edit`): the `items` row, its details row and its credits
+   * in one transaction. The ISBN is stored as ISBN-13 (`item.invalidIsbn` when it isn't an
+   * ISBN). Credits link existing creators or create new ones; see `checkCredits` for what is
+   * refused.
    */
   async createItem(actor: Actor, collectionId: string, input: CreateItem): Promise<Item> {
     await this.deps.collections.assertCan(actor, collectionId, 'item:edit');
     const details = prepareDetails(input);
+    checkCredits(input.itemType, input.credits);
 
     const id = await this.deps.db.transaction(async (tx) => {
+      const credits = await resolveCredits(tx, input.credits);
       const [item] = await tx
         .insert(items)
         .values({
-          ...itemColumns(input, details),
+          ...itemColumns(input, details, credits),
           collectionId,
           itemType: input.itemType,
           createdByUserId: actor.userId,
@@ -126,6 +162,7 @@ export class Catalog {
         })
         .returning({ id: items.id });
       await details.insert(tx, item.id);
+      await writeCredits(tx, item.id, credits);
       return item.id;
     });
     return this.getItem(actor, id);
@@ -140,14 +177,17 @@ export class Catalog {
     const { collections } = this.deps;
     const collection = await collections.getCollection(actor, item.collectionId);
     const seesPurchaseDetails = await collections.canSeePurchaseDetails(actor, collection.id);
-    const details = await loadDetails(this.deps.db, item);
+    const [details, credits] = await Promise.all([
+      loadDetails(this.deps.db, item),
+      loadCredits(this.deps.db, item.id),
+    ]);
     if (!details) throw new Error(`Item ${id} has no details row for its type ${item.itemType}`);
-    return { ...commonFields(item, collection, seesPurchaseDetails), ...details };
+    return { ...commonFields(item, collection, seesPurchaseDetails), credits, ...details };
   }
 
   /**
-   * Replaces every editable field of an item (`item:edit`), its details row included, in one
-   * transaction. The item type and collection stay: `input.itemType` must be the item's own
+   * Replaces every editable field of an item (`item:edit`), its details row and its credits
+   * included, in one transaction. The item type and collection stay: `input.itemType` must be the item's own
    * (`common.invalid` for `itemType` otherwise). External IDs stay; `updated_at`,
    * `updated_by_user_id` and `search_text` follow the change.
    */
@@ -158,13 +198,16 @@ export class Catalog {
       throw new ValidationFailed('common.invalid', { field: 'itemType' });
     }
     const details = prepareDetails(input);
+    checkCredits(input.itemType, input.credits);
 
     await this.deps.db.transaction(async (tx) => {
+      const credits = await resolveCredits(tx, input.credits);
       await tx
         .update(items)
-        .set({ ...itemColumns(input, details), updatedByUserId: actor.userId })
+        .set({ ...itemColumns(input, details, credits), updatedByUserId: actor.userId })
         .where(eq(items.id, id));
       await details.update(tx, id);
+      await writeCredits(tx, id, credits);
     });
     return this.getItem(actor, id);
   }
@@ -184,7 +227,7 @@ export class Catalog {
 
   /**
    * The temporary collection list (`collection:view`) until `mvp-browse` replaces it: the
-   * collection's items, newest first, 50 per page; `cursor` is the previous page's `nextCursor`.
+   * collection's items with their first creator, newest first, 50 per page; `cursor` is the previous page's `nextCursor`.
    */
   async listCollectionItems(
     actor: Actor,
@@ -197,7 +240,12 @@ export class Catalog {
     }
     // UUIDv7 ids are time-ordered, so the newest item has the greatest id.
     const rows = await this.deps.db
-      .select({ id: items.id, itemType: items.itemType, title: items.title })
+      .select({
+        id: items.id,
+        itemType: items.itemType,
+        title: items.title,
+        firstCreator: firstCreator(this.deps.db),
+      })
       .from(items)
       .where(
         and(

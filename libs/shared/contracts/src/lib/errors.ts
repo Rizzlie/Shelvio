@@ -31,6 +31,10 @@ export const ErrorCode = z.enum([
 
   /** The ISBN typed for a book is neither a valid ISBN-10 nor a valid ISBN-13. */
   'item.invalidIsbn',
+  /** A credit's role isn't one the item's type credits (a translator on a vinyl record). */
+  'item.roleNotAllowed',
+  /** The same creator is credited twice on one item. */
+  'item.creatorCreditedTwice',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 
