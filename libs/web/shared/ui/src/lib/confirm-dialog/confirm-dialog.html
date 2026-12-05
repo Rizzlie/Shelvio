@@ -1,0 +1,17 @@
+<h2 mat-dialog-title>{{ data.title }}</h2>
+@if (data.message; as message) {
+<mat-dialog-content>
+  <p>{{ message }}</p>
+</mat-dialog-content>
+}
+<mat-dialog-actions>
+  <button mat-button type="button" [mat-dialog-close]="false">{{ data.cancel }}</button>
+  <button
+    mat-flat-button
+    type="button"
+    [class.destructive]="data.destructive"
+    [mat-dialog-close]="true"
+  >
+    {{ data.confirm }}
+  </button>
+</mat-dialog-actions>

@@ -1,28 +1,43 @@
-import { Component, computed, input } from '@angular/core';
-import { MatIconButton } from '@angular/material/button';
+import { Component, computed, inject, input } from '@angular/core';
+import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import { RouterLink } from '@angular/router';
-import { TranslocoDirective } from '@jsverse/transloco';
+import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
+import { Router, RouterLink } from '@angular/router';
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
+import { marker } from '@jsverse/transloco-keys-manager/marker';
 import type { Item } from '@shelvio/shared/contracts';
-import { collectionLink } from '@shelvio/web/collections/data-access';
+import { editItemLink, ItemsClient } from '@shelvio/web/catalog/data-access';
+import { canEditItems, collectionLink } from '@shelvio/web/collections/data-access';
 import { DisplayDatePipe, MoneyPipe } from '@shelvio/web/shared/formatting';
-import { ItemPicture, RatingStars } from '@shelvio/web/shared/ui';
+import { injectConfirm, ItemPicture, RatingStars } from '@shelvio/web/shared/ui';
 import { CONSUMED_KEYS, OWNERSHIP_STATUS_KEYS, PRIORITY_KEYS, ROLE_KEYS } from '../labels';
 import { editionRows } from './edition-rows';
+
+/** "Usunąć „<tytuł>”? Tej operacji nie można cofnąć." with "Anuluj" / "Usuń" (UI brief 3.7). */
+const DELETE = {
+  title: marker('item.deleteDialog.title', undefined, 'catalog'),
+  message: marker('item.deleteDialog.message', undefined, 'catalog'),
+  confirm: marker('item.actions.delete', undefined, 'catalog'),
+} as const;
 
 /**
  * An item's own page (UI brief 3.3): the breadcrumb (one back arrow on a phone), the picture and
  * the purchase card on the left, and on the right the status, title, rating, edition details,
- * organisation and notes. Empty fields are hidden; who added the item is never shown. Edytuj,
- * Przenieś, Usuń and "Mam to" join with tickets 03, 07 and 08; creators, genres, shelf, tags and
- * the "Źródła" line with theirs.
+ * organisation and notes. Empty fields are hidden; who added the item is never shown. Those who
+ * may edit the collection's items get Edytuj and Usuń beside the breadcrumb, or in the "⋮" menu
+ * on a phone; Usuń asks first and then goes back to the collection. Przenieś and "Mam to" join
+ * with tickets 07 and 08; creators, genres, shelf, tags and the "Źródła" line with theirs.
  */
 @Component({
   imports: [
     DisplayDatePipe,
     ItemPicture,
+    MatButton,
     MatIcon,
     MatIconButton,
+    MatMenu,
+    MatMenuItem,
+    MatMenuTrigger,
     MoneyPipe,
     RatingStars,
     RouterLink,
@@ -35,6 +50,14 @@ import { editionRows } from './edition-rows';
 export class ItemPage {
   /** From the route's resolver; an inaccessible item never gets here (404 instead). */
   readonly item = input.required<Item>();
+
+  private readonly items = inject(ItemsClient);
+  private readonly router = inject(Router);
+  private readonly transloco = inject(TranslocoService);
+  private readonly confirm = injectConfirm();
+
+  protected readonly canEdit = computed(() => canEditItems(this.item().collection.role));
+  protected readonly editLink = computed(() => editItemLink(this.item().id));
 
   protected readonly collectionLink = computed(() => collectionLink(this.item().collection.id));
   protected readonly statusKey = computed(() => OWNERSHIP_STATUS_KEYS[this.item().ownershipStatus]);
@@ -55,4 +78,21 @@ export class ItemPage {
     const { ownershipStatus, purchase } = this.item();
     return ownershipStatus === 'owned' && (purchase?.price || purchase?.date) ? purchase : null;
   });
+
+  /** Deletes the item once confirmed, then shows its collection, where it is gone. */
+  protected async delete(): Promise<void> {
+    const { id, title, collection } = this.item();
+    const t = (key: string, params?: Record<string, unknown>) =>
+      this.transloco.translate(`catalog.${key}`, params);
+    const confirmed = await this.confirm({
+      title: t(DELETE.title, { title }),
+      message: t(DELETE.message),
+      cancel: this.transloco.translate('shared.actions.cancel'),
+      confirm: t(DELETE.confirm),
+      destructive: true,
+    });
+    if (!confirmed) return;
+    await this.items.remove(id);
+    await this.router.navigate(collectionLink(collection.id));
+  }
 }

@@ -61,7 +61,8 @@ const STARS = [1, 2, 3, 4, 5] as const;
  * The item form's sections over a form built from `ItemFormModel` and `itemFormSchema`: one
  * scrolling page with a sticky section index on wide screens that marks the section in view.
  * Each item type's own fields come from `ITEM_TYPE_FORMS`, shown in Podstawowe (when the type
- * has any there) and Szczegóły. The page around it owns the form, the save bar and what saving
+ * has any there) and Szczegóły. Typ shows only while the form's schema lets it change (it
+ * doesn't in "Edytuj pozycję"). The page around it owns the form, the save bar and what saving
  * does. Credits, organisation
  * and the photo join with their tickets.
  */

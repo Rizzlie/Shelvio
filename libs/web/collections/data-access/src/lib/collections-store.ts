@@ -1,15 +1,10 @@
 import { HttpClient, httpResource } from '@angular/common/http';
 import { computed, inject } from '@angular/core';
 import { signalStore, withComputed, withMethods, withProps } from '@ngrx/signals';
-import { Collection, CollectionList, type CollectionRole } from '@shelvio/shared/contracts';
+import { Collection, CollectionList } from '@shelvio/shared/contracts';
 import { firstValueFrom, map } from 'rxjs';
 import { COLLECTIONS_URL, collectionUrl } from './collections-api';
-
-/**
- * The roles that may add items to a collection (`item:edit` on the API). `mvp-sharing` adds the
- * Contributor (yes) and the Viewer (no).
- */
-const ADDS_ITEMS = { owner: true } as const satisfies Record<CollectionRole, boolean>;
+import { canEditItems } from './item-permissions';
 
 /**
  * The signed-in person's collections, as the sidebar lists them: `collections()` in the API's
@@ -28,7 +23,7 @@ export const CollectionsStore = signalStore(
       /** Whether the API has answered, so an empty `collections()` really means none. */
       loaded: computed(() => _list.hasValue()),
       /** The collections new items may go to ("Do kolekcji"), in the same order. */
-      addTargets: computed(() => collections().filter(({ role }) => ADDS_ITEMS[role])),
+      addTargets: computed(() => collections().filter(({ role }) => canEditItems(role))),
     };
   }),
   withMethods(({ _list }, http = inject(HttpClient)) => {

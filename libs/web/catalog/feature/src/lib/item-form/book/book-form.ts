@@ -1,7 +1,7 @@
 import type { SchemaPathTree } from '@angular/forms/signals';
 import { type Binding, ITEM_LIMITS, normaliseIsbn } from '@shelvio/shared/contracts';
 import { longerThan, refuseUnless, wholeNumber, year } from '../form-rules';
-import { choice, integer, text } from '../form-values';
+import { choice, fromChoice, fromInteger, fromText, integer, text } from '../form-values';
 import type { ItemTypeForm } from '../item-type-form';
 import { BookBasicsFields } from './book-basics-fields';
 import { BookDetailsFields } from './book-details-fields';
@@ -56,6 +56,18 @@ export const BOOK_FORM: ItemTypeForm<'book', BookFormModel> = {
       binding: choice(book.binding),
       isbn: text(book.isbn),
     },
+  }),
+  fromDetails: (book) => ({
+    subtitle: fromText(book.subtitle),
+    publisher: fromText(book.publisher),
+    year: fromInteger(book.year),
+    language: fromText(book.language),
+    pageCount: fromInteger(book.pageCount),
+    series: fromText(book.series),
+    volumeNumber: fromText(book.volumeNumber),
+    binding: fromChoice(book.binding),
+    // The ISBN is saved as ISBN-13, whatever was typed.
+    isbn: fromText(book.isbn13),
   }),
   details: BookDetailsFields,
   basics: BookBasicsFields,

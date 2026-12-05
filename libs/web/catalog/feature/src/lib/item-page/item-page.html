@@ -1,14 +1,49 @@
 <ng-container *transloco="let t; prefix: 'catalog'">
-  <nav class="breadcrumb">
-    <a [routerLink]="collectionLink()">{{ item().collection.name }}</a>
-    <span aria-hidden="true">/</span>
-    <span aria-current="page">{{ item().title }}</span>
-  </nav>
+  <div class="top">
+    <nav class="breadcrumb">
+      <a [routerLink]="collectionLink()">{{ item().collection.name }}</a>
+      <span aria-hidden="true">/</span>
+      <span aria-current="page">{{ item().title }}</span>
+    </nav>
+    @if (canEdit()) {
+    <div class="actions">
+      <a mat-stroked-button [routerLink]="editLink()">
+        <mat-icon fontIcon="edit" />
+        {{ t('item.actions.edit') }}
+      </a>
+      <button mat-stroked-button type="button" class="destructive" (click)="delete()">
+        <mat-icon fontIcon="delete" />
+        {{ t('item.actions.delete') }}
+      </button>
+    </div>
+    }
+  </div>
   <nav class="back">
     <a mat-icon-button [routerLink]="collectionLink()" [attr.aria-label]="t('item.back')">
       <mat-icon fontIcon="arrow_back" />
     </a>
     <span>{{ item().title }}</span>
+    @if (canEdit()) {
+    <button
+      mat-icon-button
+      type="button"
+      class="more"
+      [matMenuTriggerFor]="actions"
+      [attr.aria-label]="t('item.actions.more')"
+    >
+      <mat-icon fontIcon="more_vert" />
+    </button>
+    <mat-menu #actions="matMenu" [xPosition]="'before'">
+      <a mat-menu-item [routerLink]="editLink()">
+        <mat-icon fontIcon="edit" />
+        {{ t('item.actions.edit') }}
+      </a>
+      <button mat-menu-item type="button" class="destructive" (click)="delete()">
+        <mat-icon fontIcon="delete" />
+        {{ t('item.actions.delete') }}
+      </button>
+    </mat-menu>
+    }
   </nav>
 
   <div class="layout">

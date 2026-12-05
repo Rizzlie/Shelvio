@@ -6,7 +6,7 @@ import {
   type VinylSpeed,
 } from '@shelvio/shared/contracts';
 import { longerThan, refuseUnless, wholeNumber, year } from '../form-rules';
-import { choice, integer, text } from '../form-values';
+import { choice, fromChoice, fromInteger, fromText, integer, text } from '../form-values';
 import type { ItemTypeForm } from '../item-type-form';
 import { VinylDetailsFields } from './vinyl-details-fields';
 
@@ -73,6 +73,20 @@ export const VINYL_FORM: ItemTypeForm<'vinyl', VinylFormModel> = {
       formatNotes: text(vinyl.formatNotes),
       barcode: text(digitsOnly(vinyl.barcode)),
     },
+  }),
+  fromDetails: (vinyl) => ({
+    label: fromText(vinyl.label),
+    catalogueNumber: fromText(vinyl.catalogueNumber),
+    country: fromText(vinyl.country),
+    year: fromInteger(vinyl.year),
+    originalYear: fromInteger(vinyl.originalYear),
+    discCount: fromInteger(vinyl.discCount),
+    size: fromChoice(vinyl.size),
+    speed: fromChoice(vinyl.speed),
+    releaseKind: fromChoice(vinyl.releaseKind),
+    reissue: vinyl.reissue,
+    formatNotes: fromText(vinyl.formatNotes),
+    barcode: fromText(vinyl.barcode),
   }),
   details: VinylDetailsFields,
 };

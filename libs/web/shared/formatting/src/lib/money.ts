@@ -11,6 +11,16 @@ export function formatMoney(minor: number): string {
   return pln.format(minor / groszePerZloty);
 }
 
+/**
+ * Grosze as a person would type them into a price field, which `parseAmount` reads back:
+ * `3990` → "39,90", `142000` → "1420,00". No currency and no group separators.
+ */
+export function formatAmount(minor: number): string {
+  const zloty = Math.trunc(minor / groszePerZloty);
+  const grosze = String(minor % groszePerZloty).padStart(2, '0');
+  return `${zloty},${grosze}`;
+}
+
 /** Whole złoty, then optionally a comma or a dot and at most two decimals. */
 const amountPattern = /^(?<zloty>\d+)(?:[,.](?<grosze>\d{1,2}))?$/;
 

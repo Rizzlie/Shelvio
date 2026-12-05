@@ -16,3 +16,6 @@ export interface AddItemContext {
 
 /** Router commands for an item's own page. */
 export const itemLink = (id: string) => ['/items', id] as const;
+
+/** Router commands for "Edytuj pozycję" of an item. */
+export const editItemLink = (id: string) => [...itemLink(id), 'edit'] as const;
