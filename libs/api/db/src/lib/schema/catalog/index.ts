@@ -4,5 +4,6 @@
  * (ADR-0002); a new item type adds its details file beside `book-details.ts`.
  */
 export * from './book-details';
+export * from './creators';
 export * from './items';
 export * from './vinyl-details';
