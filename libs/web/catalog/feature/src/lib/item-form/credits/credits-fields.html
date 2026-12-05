@@ -1,0 +1,20 @@
+<ng-container *transloco="let t; prefix: 'catalog'">
+  @if (credits().length) {
+  <ol class="credits" cdkDropList [cdkDropListLockAxis]="'y'" (cdkDropListDropped)="move($event)">
+    @for (credit of credits(); track $index; let index = $index) {
+    <li cdkDrag>
+      <app-credit-row
+        [credit]="credit"
+        [roles]="roles()"
+        [taken]="taken()"
+        (removed)="remove(index)"
+      />
+    </li>
+    }
+  </ol>
+  }
+  <button mat-button type="button" class="add" (click)="add()">
+    <mat-icon fontIcon="add" />
+    {{ t('form.credits.add') }}
+  </button>
+</ng-container>

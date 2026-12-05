@@ -2,6 +2,7 @@ import { marker } from '@jsverse/transloco-keys-manager/marker';
 import type {
   Binding,
   CollectionRole,
+  CreditRole,
   ItemType,
   OwnershipStatus,
   Priority,
@@ -71,6 +72,13 @@ export const VINYL_SPEED_TEXT = {
   '78': '78',
 } as const satisfies Record<VinylSpeed, string>;
 
+/** What a creator did on an item, as "Twórcy" names it. */
+export const CREDIT_ROLE_KEYS = {
+  author: marker('values.creditRole.author', undefined, 'catalog'),
+  translator: marker('values.creditRole.translator', undefined, 'catalog'),
+  artist: marker('values.creditRole.artist', undefined, 'catalog'),
+} as const satisfies Record<CreditRole, string>;
+
 /** The person's role in the item's collection, for the chip beside it. */
 export const ROLE_KEYS = {
   owner: marker('values.role.owner', undefined, 'catalog'),
@@ -90,6 +98,7 @@ export const FORM_ERROR_KEYS = {
   isbn: marker('form.errors.isbn', undefined, 'catalog'),
   barcode: marker('form.errors.barcode', undefined, 'catalog'),
   price: marker('form.errors.price', undefined, 'catalog'),
+  creator: marker('form.errors.creator', undefined, 'catalog'),
 } as const satisfies Record<ItemFormError, string>;
 
 /** The message key for a field's first error, if it has one. */
