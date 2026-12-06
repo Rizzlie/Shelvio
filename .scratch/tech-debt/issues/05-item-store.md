@@ -14,3 +14,7 @@
 - [ ] Whichever of 04 and 05 lands second removes `notFoundOnPageLoad` and its registration in `app.config.ts`.
 - [ ] Specs: a store spec with `HttpTestingController` (load, 404 redirect, update written back, create, remove); `catalog.spec.ts` updated only where behaviour changed (loading indicator, 404 after render).
 - [ ] `nx run-many -t lint test build` and the e2e suite pass.
+
+## Notes
+
+- A route's `providers` injector outlives the page: Angular keeps it with the route, so `ItemStore` and its last answer survive leaving the item. Opening the same item again then asks nothing, and after a 404 the redirect (`onNotFound: 'show404'` reacts to the error changing) does not happen a second time; the page shows the error instead. Make reopening an item ask again (e.g. `forItem` reloads), and cover "open a missing item, go back, open it again" in the store spec.

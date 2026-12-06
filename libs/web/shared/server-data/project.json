@@ -1,0 +1,10 @@
+{
+  "name": "web-shared-server-data",
+  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/web/shared/server-data/src",
+  "prefix": "app",
+  "projectType": "library",
+  "tags": ["scope:web", "type:util"],
+  "// targets": "to see all targets run: nx show project web-shared-server-data --web",
+  "targets": {}
+}

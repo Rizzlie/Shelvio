@@ -43,7 +43,8 @@
       "@shelvio/web/collections/data-access": ["./libs/web/collections/data-access/src/index.ts"],
       "@shelvio/web/collections/feature": ["./libs/web/collections/feature/src/index.ts"],
       "@shelvio/web/shell": ["./libs/web/shell/src/index.ts"],
-      "@shelvio/web/about/feature": ["./libs/web/about/feature/src/index.ts"]
+      "@shelvio/web/about/feature": ["./libs/web/about/feature/src/index.ts"],
+      "@shelvio/web/shared/server-data": ["./libs/web/shared/server-data/src/index.ts"]
     }
   },
   "exclude": ["node_modules", "tmp"]
