@@ -1,12 +1,17 @@
 {
-  "version": 2,
   "skills": {
     "angular-developer": {
-      "source": "angular/skills",
       "commit": "97c663a02b376a19eccc60f75909f20f15a2c9c1",
-      "sourceType": "github",
+      "computedHash": "05d5488f770874f6f12e6d365611a6eae449f29481a52cd8a89929e448426c54",
       "skillPath": "angular-developer/SKILL.md",
-      "computedHash": "05d5488f770874f6f12e6d365611a6eae449f29481a52cd8a89929e448426c54"
+      "source": "angular/skills",
+      "sourceType": "github"
+    },
+    "drizzle": {
+      "computedHash": "c91331769b0cf9a9f5592d9ea5cf0998fdfcd81c4ed1fb0d8784ada819a797e9",
+      "source": "../../AppData/Local/npm-cache/_npx/60d8d9150ea45388/node_modules/drizzle-kit/skills",
+      "sourceType": "local"
     }
-  }
+  },
+  "version": 2
 }
