@@ -24,8 +24,8 @@ export interface NewShelfData {
 
 /** The contract's Zod issue codes, and a name the API says is taken, as full translation keys. */
 const ERROR_KEYS: Readonly<Record<string, string>> = {
-  too_small: marker('catalog.form.newShelf.required'),
-  too_big: marker('catalog.form.newShelf.tooLong'),
+  too_small: `catalog.${marker('form.newShelf.required', undefined, 'catalog')}`,
+  too_big: `catalog.${marker('form.newShelf.tooLong', undefined, 'catalog')}`,
   nameTaken: errorMessageKeys['shelf.nameTaken'],
 };
 
