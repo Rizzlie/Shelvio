@@ -8,7 +8,6 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
-import type { Collection } from '@shelvio/shared/contracts';
 import { CollectionsStore } from '@shelvio/web/collections/data-access';
 import { firstValueFrom } from 'rxjs';
 import { nameErrorKey, validCollectionName } from './collection-name';
@@ -30,20 +29,20 @@ const DELETED = marker('settings.general.deleted', undefined, 'collections');
   styleUrl: './general-settings.scss',
 })
 export class GeneralSettings {
-  /** From the collection route's resolver, inherited by this tab's route. */
-  readonly collection = input.required<Collection>();
+  /** From the collection route's `:collectionId`, inherited by this tab's route. */
+  readonly collectionId = input.required<string>();
 
   private readonly collections = inject(CollectionsStore);
+  /** `CollectionFrame` renders this tab only once the collection is on the list. */
+  private readonly collection = computed(() => this.collections.collection(this.collectionId()));
   private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
   private readonly transloco = inject(TranslocoService);
 
-  private readonly current = computed(() => this.collections.latest(this.collection()));
-
   /** Starts from the current name, and again whenever it changes. */
   protected readonly nameForm = form(
-    linkedSignal(() => ({ name: this.current().name })),
+    linkedSignal(() => ({ name: this.collection().name })),
     (path) => validCollectionName(path.name),
   );
 
@@ -52,13 +51,13 @@ export class GeneralSettings {
   protected rename(event: Event): void {
     event.preventDefault();
     submit(this.nameForm, async () => {
-      await this.collections.rename(this.current().id, this.nameForm.name().value());
+      await this.collections.rename(this.collection().id, this.nameForm.name().value());
       this.notify(SAVED);
     });
   }
 
   protected async delete(): Promise<void> {
-    const { id, name } = this.current();
+    const { id, name } = this.collection();
     const dialog = this.dialog.open<DeleteCollectionDialog, DeleteCollectionData, boolean>(
       DeleteCollectionDialog,
       { data: { name }, width: '30rem' },

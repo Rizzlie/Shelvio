@@ -1,17 +1,17 @@
 import { Routes } from '@angular/router';
-import { collectionResolver } from '@shelvio/web/collections/data-access';
 import { collectionsScope } from './collections-scope';
 
 /**
  * Mount at `collections/:collectionId` inside the signed-in shell, with
  * `withComponentInputBinding()` and `paramsInheritanceStrategy: 'always'`: every page below gets
- * the resolved collection as its `collection` input. An inaccessible collection fails the
- * navigation with a 404, which the app shows as "Nie znaleziono".
+ * `collectionId` as an input and reads the collection from `CollectionsStore`. `CollectionFrame`
+ * renders them only once the collection is on the person's list, and shows "Nie znaleziono" when
+ * it isn't.
  */
 export const collectionRoutes: Routes = [
   {
     path: '',
-    resolve: { collection: collectionResolver },
+    loadComponent: () => import('./collection-frame').then((m) => m.CollectionFrame),
     providers: [collectionsScope],
     children: [
       {

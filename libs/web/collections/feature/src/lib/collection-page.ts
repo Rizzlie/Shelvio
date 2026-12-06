@@ -3,7 +3,7 @@ import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
-import type { Collection, ItemType } from '@shelvio/shared/contracts';
+import type { ItemType } from '@shelvio/shared/contracts';
 import { ADD_ITEM_PATH, collectionItems, itemLink } from '@shelvio/web/catalog/data-access';
 import { collectionSettingsLink, CollectionsStore } from '@shelvio/web/collections/data-access';
 import { ROLE_KEYS } from './role-keys';
@@ -27,24 +27,26 @@ const TYPE_ICONS = { book: 'menu_book', vinyl: 'album' } as const satisfies Reco
   styleUrl: './collection-page.scss',
 })
 export class CollectionPage {
-  /** From the route's resolver; an inaccessible collection never gets here (404 instead). */
-  readonly collection = input.required<Collection>();
+  /** From the route's `:collectionId`. */
+  readonly collectionId = input.required<string>();
 
   private readonly collections = inject(CollectionsStore);
 
-  /** The collection as the sidebar now knows it, so a rename shows here without a reload. */
-  protected readonly current = computed(() => this.collections.latest(this.collection()));
-  protected readonly roleKey = computed(() => ROLE_KEYS[this.current().role]);
-  protected readonly settingsLink = computed(() => collectionSettingsLink(this.current().id));
+  /**
+   * As the sidebar now knows it, so a rename shows here without a reload. `CollectionFrame`
+   * renders this page only once the collection is on the list, so it is always there.
+   */
+  protected readonly collection = computed(() => this.collections.collection(this.collectionId()));
+  protected readonly roleKey = computed(() => ROLE_KEYS[this.collection().role]);
+  protected readonly settingsLink = computed(() => collectionSettingsLink(this.collectionId()));
 
-  private readonly collectionId = computed(() => this.collection().id);
   protected readonly items = collectionItems(this.collectionId);
   protected readonly empty = computed(
     () => this.items.loaded() && !this.items.loading() && this.items.items().length === 0,
   );
 
   protected readonly addPath = ADD_ITEM_PATH;
-  protected readonly addContext = computed(() => ({ collection: this.collection().id }));
+  protected readonly addContext = computed(() => ({ collection: this.collectionId() }));
   protected readonly itemLink = itemLink;
   protected readonly typeIcons = TYPE_ICONS;
 }

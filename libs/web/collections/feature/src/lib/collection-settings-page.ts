@@ -3,7 +3,6 @@ import { MatTabLink, MatTabNav, MatTabNavPanel } from '@angular/material/tabs';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
-import type { Collection } from '@shelvio/shared/contracts';
 import { CollectionsStore } from '@shelvio/web/collections/data-access';
 
 /**
@@ -31,12 +30,15 @@ const TABS = [
   styleUrl: './collection-settings-page.scss',
 })
 export class CollectionSettingsPage {
-  /** From the collection route's resolver. */
-  readonly collection = input.required<Collection>();
+  /** From the route's `:collectionId`. */
+  readonly collectionId = input.required<string>();
 
   private readonly collections = inject(CollectionsStore);
 
-  /** The collection as the sidebar now knows it, so a rename shows in the title at once. */
-  protected readonly current = computed(() => this.collections.latest(this.collection()));
+  /**
+   * As the sidebar now knows it, so a rename shows in the title at once. `CollectionFrame`
+   * renders this page only once the collection is on the list, so it is always there.
+   */
+  protected readonly collection = computed(() => this.collections.collection(this.collectionId()));
   protected readonly tabs = TABS;
 }

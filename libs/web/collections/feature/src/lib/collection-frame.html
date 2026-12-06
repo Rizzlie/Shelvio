@@ -1,0 +1,5 @@
+@switch (opened().state) { @case ('loading') {
+<mat-progress-bar mode="indeterminate" />
+} @case ('found') {
+<router-outlet />
+} }
