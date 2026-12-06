@@ -4,9 +4,11 @@ export { collectionItems, type CollectionItems } from './lib/collection-items';
 export { creatorSuggestions } from './lib/creator-suggestions';
 export { genreList } from './lib/genre-list';
 export {
-  type OrganisationEntries,
+  isNameTaken,
+  type NameTaken,
   type OrganisationKind,
-  organisationEntries,
-} from './lib/organisation-entries';
+  type OrganisationSaveResult,
+  OrganisationStore,
+} from './lib/organisation-store';
 export { itemResolver } from './lib/item.resolver';
 export { ItemsClient } from './lib/items-client';

@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, Injector, input } from '@angular/core';
 import type { FieldTree } from '@angular/forms/signals';
 import { MatOption } from '@angular/material/core';
 import { MatDialog } from '@angular/material/dialog';
@@ -7,9 +7,9 @@ import { MatIcon } from '@angular/material/icon';
 import { MatSelect, type MatSelectChange } from '@angular/material/select';
 import { TranslocoDirective } from '@jsverse/transloco';
 import type { Shelf } from '@shelvio/shared/contracts';
-import { organisationEntries } from '@shelvio/web/catalog/data-access';
+import { OrganisationStore } from '@shelvio/web/catalog/data-access';
 import { firstValueFrom } from 'rxjs';
-import { type NewShelfData, NewShelfDialog } from './new-shelf-dialog';
+import { NewShelfDialog } from './new-shelf-dialog';
 
 /** The option that opens "Nowa półka" instead of choosing a shelf. */
 const NEW_SHELF = '+new';
@@ -17,7 +17,8 @@ const NEW_SHELF = '+new';
 /**
  * "Półka" (UI brief 3.5 section 6): a select over the collection's shelves with "Bez półki"
  * first and "+ Nowa półka" last, which adds a shelf in a dialog and chooses it. The value is the
- * shelf's id, `''` for none.
+ * shelf's id, `''` for none. The shelves come from the `OrganisationStore` the item form
+ * provides, which the dialog adds to as well.
  */
 @Component({
   imports: [MatFormField, MatIcon, MatOption, MatSelect, TranslocoDirective],
@@ -27,12 +28,12 @@ const NEW_SHELF = '+new';
 })
 export class ShelfField {
   readonly shelf = input.required<FieldTree<string>>();
-  readonly collectionId = input.required<string>();
 
   private readonly dialog = inject(MatDialog);
-  private readonly list = organisationEntries('shelves', this.collectionId);
+  private readonly injector = inject(Injector);
+  private readonly organisation = inject(OrganisationStore);
 
-  protected readonly shelves = this.list.entries;
+  protected readonly shelves = computed(() => this.organisation.shelves() ?? []);
   protected readonly value = computed(() => this.shelf()().value());
   protected readonly newShelf = NEW_SHELF;
 
@@ -45,8 +46,9 @@ export class ShelfField {
     source.value = this.value();
     const created = await firstValueFrom(
       this.dialog
-        .open<NewShelfDialog, NewShelfData, Shelf>(NewShelfDialog, {
-          data: { create: (name) => this.list.create(name) },
+        // The field's injector, so the dialog adds to the form's `OrganisationStore`.
+        .open<NewShelfDialog, void, Shelf>(NewShelfDialog, {
+          injector: this.injector,
           width: '28rem',
         })
         .afterClosed(),

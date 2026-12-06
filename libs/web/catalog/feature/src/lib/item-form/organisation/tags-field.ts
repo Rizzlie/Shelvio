@@ -1,4 +1,4 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import type { FieldTree } from '@angular/forms/signals';
 import {
   MatAutocomplete,
@@ -11,7 +11,7 @@ import { MatFormField } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
 import { TranslocoDirective } from '@jsverse/transloco';
 import type { OrganisationEntry, Tag } from '@shelvio/shared/contracts';
-import { organisationEntries } from '@shelvio/web/catalog/data-access';
+import { isNameTaken, OrganisationStore } from '@shelvio/web/catalog/data-access';
 import { matchingOptions } from '../../code-options';
 
 /**
@@ -19,7 +19,7 @@ import { matchingOptions } from '../../code-options';
  * collection's tags, which loads once the field is first focused. Typing narrows the list (case
  * and diacritics ignored, prefix matches first); its last option, "Utwórz tag „…”", adds the
  * typed name to the collection and chooses it, unless a tag of that name, whatever its case,
- * already exists.
+ * already exists. The tags come from the `OrganisationStore` the item form provides.
  */
 @Component({
   imports: [
@@ -40,29 +40,24 @@ import { matchingOptions } from '../../code-options';
 })
 export class TagsField {
   readonly tags = input.required<FieldTree<Tag[]>>();
-  readonly collectionId = input.required<string>();
 
   /** What is typed to narrow the list or to name a new tag. */
   protected readonly query = signal('');
-  /** Whether the field has had focus, from when on the list is loaded. */
-  protected readonly opened = signal(false);
 
-  private readonly listCollection = computed(() =>
-    this.opened() ? this.collectionId() : undefined,
-  );
-  private readonly list = organisationEntries('tags', this.listCollection);
+  protected readonly organisation = inject(OrganisationStore);
+  private readonly list = computed(() => this.organisation.tags() ?? []);
   protected readonly chosen = computed(() => this.tags()().value());
   protected readonly options = computed(() => {
     const chosen = new Set(this.chosen().map(({ id }) => id));
     return matchingOptions(
-      this.list.entries().filter(({ id }) => !chosen.has(id)),
+      this.list().filter(({ id }) => !chosen.has(id)),
       this.query(),
     );
   });
   /** The name "Utwórz tag „…”" would add, while no tag has it. */
   protected readonly newName = computed(() => {
     const name = this.query().trim();
-    const taken = [...this.list.entries(), ...this.chosen()].some(
+    const taken = [...this.list(), ...this.chosen()].some(
       (tag) => tag.name.toLowerCase() === name.toLowerCase(),
     );
     return name && !taken ? name : '';
@@ -76,7 +71,11 @@ export class TagsField {
     const picked = option.value as OrganisationEntry | string;
     search.value = '';
     this.query.set('');
-    const { id, name } = typeof picked === 'string' ? await this.list.create(picked) : picked;
+    const tag =
+      typeof picked === 'string' ? await this.organisation.create('tags', picked) : picked;
+    // Only when someone else added the name meanwhile: "Utw�rz" isn't offered for a listed one.
+    if (isNameTaken(tag)) return;
+    const { id, name } = tag;
     this.change((tags) => [...tags, { id, name }]);
   }
 

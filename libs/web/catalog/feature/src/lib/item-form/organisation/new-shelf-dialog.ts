@@ -2,7 +2,6 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { form, FormField, submit, validate } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
 import {
-  MAT_DIALOG_DATA,
   MatDialogActions,
   MatDialogClose,
   MatDialogContent,
@@ -14,13 +13,9 @@ import { MatInput } from '@angular/material/input';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
 import { OrganisationName, type Shelf } from '@shelvio/shared/contracts';
-import { errorMessageKeys, problemOf } from '@shelvio/web/shared/i18n';
+import { isNameTaken, OrganisationStore } from '@shelvio/web/catalog/data-access';
+import { errorMessageKeys } from '@shelvio/web/shared/i18n';
 import { catalogScope } from '../../catalog-scope';
-
-export interface NewShelfData {
-  /** Adds the shelf to the item's collection. */
-  readonly create: (name: string) => Promise<Shelf>;
-}
 
 /** The contract's Zod issue codes, and a name the API says is taken, as full translation keys. */
 const ERROR_KEYS: Readonly<Record<string, string>> = {
@@ -32,7 +27,8 @@ const ERROR_KEYS: Readonly<Record<string, string>> = {
 /**
  * "+ Nowa półka" from the item form: one name field following the API's `OrganisationName`
  * (trimmed, 1–50 characters) and "Utwórz". A name the collection already has shows under the
- * field. Closes with the new shelf, or with nothing when given up.
+ * field. Adds to the `OrganisationStore` of the injector it is opened with (the shelf field's).
+ * Closes with the new shelf, or with nothing when given up.
  */
 @Component({
   imports: [
@@ -53,7 +49,7 @@ const ERROR_KEYS: Readonly<Record<string, string>> = {
   templateUrl: './new-shelf-dialog.html',
 })
 export class NewShelfDialog {
-  private readonly data = inject<NewShelfData>(MAT_DIALOG_DATA);
+  private readonly organisation = inject(OrganisationStore);
   private readonly dialog = inject<MatDialogRef<NewShelfDialog, Shelf>>(MatDialogRef);
 
   protected readonly shelfForm = form(signal({ name: '' }), (path) =>
@@ -71,15 +67,10 @@ export class NewShelfDialog {
   protected create(event: Event): void {
     event.preventDefault();
     submit(this.shelfForm, async () => {
-      try {
-        this.dialog.close(await this.data.create(this.shelfForm.name().value().trim()));
-        return undefined;
-      } catch (error) {
-        if (problemOf(error)?.code === 'shelf.nameTaken') {
-          return { kind: 'nameTaken', fieldTree: this.shelfForm.name };
-        }
-        throw error;
-      }
+      const shelf = await this.organisation.create('shelves', this.shelfForm.name().value().trim());
+      if (isNameTaken(shelf)) return { kind: 'nameTaken', fieldTree: this.shelfForm.name };
+      this.dialog.close(shelf);
+      return undefined;
     });
   }
 }

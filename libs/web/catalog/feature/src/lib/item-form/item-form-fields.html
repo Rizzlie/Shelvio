@@ -187,8 +187,8 @@
         <h2 id="section-organisation-title">{{ t('form.sections.organisation') }}</h2>
       </header>
       <div class="organisation">
-        <app-shelf-field [shelf]="form().shelf" [collectionId]="collectionId()" />
-        <app-tags-field [tags]="form().tags" [collectionId]="collectionId()" />
+        <app-shelf-field [shelf]="form().shelf" />
+        <app-tags-field [tags]="form().tags" />
         <app-genres-field [genres]="form().genres" [itemType]="model().itemType" />
       </div>
     </section>

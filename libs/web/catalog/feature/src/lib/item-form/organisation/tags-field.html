@@ -22,7 +22,7 @@
         [attr.aria-label]="t('form.tags.search')"
         [matChipInputFor]="chips"
         [matAutocomplete]="tagOptions"
-        (focus)="opened.set(true)"
+        (focus)="organisation.loadTags()"
         (input)="query.set(search.value)"
       />
       <mat-autocomplete #tagOptions (optionSelected)="add($event, search)">
