@@ -7,4 +7,6 @@ export * from './book-details';
 export * from './creators';
 export * from './genres';
 export * from './items';
+export * from './shelves';
+export * from './tags';
 export * from './vinyl-details';

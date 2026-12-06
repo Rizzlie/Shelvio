@@ -43,6 +43,13 @@
       "when": 1796507871121,
       "tag": "0005_catalog_genres",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796551373754,
+      "tag": "0006_catalog_shelves_tags",
+      "breakpoints": true
     }
   ]
 }
