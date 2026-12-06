@@ -39,6 +39,8 @@ import { CreditsFields } from './credits/credits-fields';
 import { isFilled } from './form-values';
 import { GenresField } from './genres/genres-field';
 import type { ItemFormModel } from './item-form-model';
+import { ShelfField } from './organisation/shelf-field';
+import { TagsField } from './organisation/tags-field';
 import { ITEM_TYPE_FORMS } from './item-type-forms';
 
 /** The form's sections, in order, as the sticky index lists them (UI brief 3.5). */
@@ -68,8 +70,9 @@ const STARS = [1, 2, 3, 4, 5] as const;
  * Each item type's own fields come from `ITEM_TYPE_FORMS`, shown in Podstawowe (when the type
  * has any there) and Szczegóły. Typ shows only while the form's schema lets it change (it
  * doesn't in "Edytuj pozycję"); switching it resets credit roles the new type doesn't credit
- * and clears the genres, which were the old type's. The page around it owns the form, the save
- * bar and what saving does. Shelf, tags and the photo join with their tickets.
+ * and clears the genres, which were the old type's. Organizacja offers the shelves and tags of
+ * the collection in `collectionId`. The page around it owns the form, the save bar and what
+ * saving does. The photo joins with its ticket.
  */
 @Component({
   imports: [
@@ -91,6 +94,8 @@ const STARS = [1, 2, 3, 4, 5] as const;
     MatSlideToggle,
     MatSuffix,
     NgComponentOutlet,
+    ShelfField,
+    TagsField,
     TranslocoDirective,
   ],
   selector: 'app-item-form-fields',
@@ -99,6 +104,8 @@ const STARS = [1, 2, 3, 4, 5] as const;
 })
 export class ItemFormFields {
   readonly form = input.required<FieldTree<ItemFormModel>>();
+  /** The collection the item is in or goes to, whose shelves and tags the form offers. */
+  readonly collectionId = input.required<string>();
 
   protected readonly sections = SECTIONS;
   protected readonly numbers = SECTION_NUMBERS;
@@ -141,7 +148,7 @@ export class ItemFormFields {
       status: form.ownershipStatus().valid(),
       purchase:
         owned && (isFilled(model.price) || isFilled(model.purchaseDate)) && form.price().valid(),
-      organisation: model.genres.length > 0,
+      organisation: !!model.shelf || model.tags.length > 0 || model.genres.length > 0,
       notes: isFilled(model.notes) && form.notes().valid(),
     };
   });

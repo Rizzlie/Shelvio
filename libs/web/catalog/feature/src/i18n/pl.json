@@ -77,6 +77,17 @@
       "remove": "Usuń twórcę {{ name }}",
       "move": "Przeciągnij, aby zmienić kolejność"
     },
+    "shelf": {
+      "label": "Półka",
+      "none": "Bez półki",
+      "new": "Nowa półka"
+    },
+    "tags": {
+      "label": "Tagi",
+      "search": "Szukaj tagu",
+      "create": "Utwórz tag „{{ name }}”",
+      "remove": "Usuń tag {{ name }}"
+    },
     "genres": {
       "label": "Gatunki",
       "search": "Szukaj gatunku",
@@ -134,6 +145,13 @@
       "barcode": "Kod kreskowy może zawierać tylko cyfry",
       "price": "Podaj kwotę, np. 39,90",
       "creator": "Wybierz twórcę z listy albo utwórz nowego"
+    },
+    "newShelf": {
+      "title": "Nowa półka",
+      "name": "Nazwa półki",
+      "create": "Utwórz",
+      "required": "Podaj nazwę",
+      "tooLong": "Nazwa może mieć najwyżej 50 znaków"
     }
   },
   "item": {

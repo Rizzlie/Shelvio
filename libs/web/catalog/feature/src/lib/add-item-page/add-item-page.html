@@ -5,7 +5,11 @@
       <div class="target">
         <span class="label" id="add-target-label">{{ t('add.collection') }}</span>
         <mat-form-field>
-          <mat-select aria-labelledby="add-target-label" [formField]="targetForm">
+          <mat-select
+            aria-labelledby="add-target-label"
+            [formField]="targetForm"
+            (selectionChange)="leaveOrganisation()"
+          >
             @for (target of targets(); track target.id) {
             <mat-option [value]="target.id">{{ target.name }}</mat-option>
             }
@@ -37,7 +41,7 @@
       [id]="'add-panel-' + activeTab"
       [attr.aria-labelledby]="'add-tab-' + activeTab"
     >
-      <app-item-form-fields [form]="itemForm" />
+      <app-item-form-fields [form]="itemForm" [collectionId]="target()" />
     </div>
 
     <app-save-bar [form]="itemForm" (cancelled)="cancel()" />
