@@ -29,11 +29,11 @@ const DELETE = {
 /**
  * An item's own page (UI brief 3.3): the breadcrumb (one back arrow on a phone), the picture and
  * the purchase card on the left, and on the right the status, title, rating, the creators
- * ("Name · rola" in the printed order), edition details, organisation (the collection and the
- * genre chips) and notes. Empty fields are hidden; who added the item is never shown. Those who
+ * ("Name · rola" in the printed order), edition details, organisation (the collection, the shelf,
+ * the genre chips and the tag chips) and notes. Empty fields are hidden; who added the item is never shown. Those who
  * may edit the collection's items get Edytuj and Usuń beside the breadcrumb, or in the "⋮" menu
  * on a phone; Usuń asks first and then goes back to the collection. Przenieś and "Mam to" join
- * with tickets 07 and 08; shelf, tags and the "Źródła" line with theirs.
+ * with tickets 07 and 08; the "Źródła" line with its own.
  */
 @Component({
   imports: [
