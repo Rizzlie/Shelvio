@@ -4,7 +4,7 @@ import { OrganisationStore } from '@shelvio/web/catalog/data-access';
 import { OrganisationSection } from './organisation-section';
 
 /**
- * The "P�ki i tagi" tab (UI brief 3.6): the collection's shelves and its tags, two lists managed
+ * The "Półki i tagi" tab (UI brief 3.6): the collection's shelves and its tags, two lists managed
  * the same way, from one `OrganisationStore` asked afresh each time the tab opens.
  */
 @Component({

@@ -41,7 +41,7 @@
       [id]="'add-panel-' + activeTab"
       [attr.aria-labelledby]="'add-tab-' + activeTab"
     >
-      <app-item-form-fields [form]="itemForm" [collectionId]="target()" />
+      <app-item-form-fields [form]="itemForm" />
     </div>
 
     <app-save-bar [form]="itemForm" (cancelled)="cancel()" />

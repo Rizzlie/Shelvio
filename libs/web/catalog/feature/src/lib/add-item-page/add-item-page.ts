@@ -10,7 +10,7 @@ import { Router } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
 import { type Item, ItemType, OwnershipStatus } from '@shelvio/shared/contracts';
-import { itemLink, ItemsClient } from '@shelvio/web/catalog/data-access';
+import { itemLink, ItemsClient, OrganisationStore } from '@shelvio/web/catalog/data-access';
 import { CollectionsStore } from '@shelvio/web/collections/data-access';
 import { ItemFormFields } from '../item-form/item-form-fields';
 import { emptyItemForm, itemFormSchema, toCreateItem } from '../item-form/item-form-model';
@@ -51,7 +51,7 @@ const VIEW = marker('add.view', undefined, 'catalog');
     SaveBar,
     TranslocoDirective,
   ],
-  providers: [ITEM_FORM_FIELD_DEFAULTS],
+  providers: [ITEM_FORM_FIELD_DEFAULTS, OrganisationStore],
   selector: 'app-add-item-page',
   templateUrl: './add-item-page.html',
   styleUrl: './add-item-page.scss',
@@ -98,6 +98,11 @@ export class AddItemPage implements HasUnsavedChanges {
   protected readonly itemForm = form(this.model, itemFormSchema);
 
   readonly unsavedChanges = computed(() => this.itemForm().dirty());
+
+  constructor() {
+    // Organizacja offers the shelves and tags of the collection chosen in "Do kolekcji".
+    inject(OrganisationStore).forCollection(this.target);
+  }
 
   protected async save(event: Event): Promise<void> {
     event.preventDefault();

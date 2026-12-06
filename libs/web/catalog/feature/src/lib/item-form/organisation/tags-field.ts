@@ -19,7 +19,7 @@ import { matchingOptions } from '../../code-options';
  * collection's tags, which loads once the field is first focused. Typing narrows the list (case
  * and diacritics ignored, prefix matches first); its last option, "Utwórz tag „…”", adds the
  * typed name to the collection and chooses it, unless a tag of that name, whatever its case,
- * already exists. The tags come from the `OrganisationStore` the item form provides.
+ * already exists. The tags come from the `OrganisationStore` the item form's page provides.
  */
 @Component({
   imports: [
@@ -73,7 +73,7 @@ export class TagsField {
     this.query.set('');
     const tag =
       typeof picked === 'string' ? await this.organisation.create('tags', picked) : picked;
-    // Only when someone else added the name meanwhile: "Utw�rz" isn't offered for a listed one.
+    // Only when someone else added the name meanwhile: "Utwórz" isn't offered for a listed one.
     if (isNameTaken(tag)) return;
     const { id, name } = tag;
     this.change((tags) => [...tags, { id, name }]);
