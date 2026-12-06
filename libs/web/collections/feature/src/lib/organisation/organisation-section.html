@@ -1,0 +1,49 @@
+<ng-container *transloco="let t">
+  @let text = kindText[kind()];
+  <section [attr.aria-labelledby]="kind() + '-heading'">
+    <h2 [id]="kind() + '-heading'">{{ t(text.heading) }}</h2>
+    <ul>
+      @for (entry of entries().entries(); track entry.id) {
+      <li>
+        @if (editing() === entry.id) {
+        <app-organisation-name-form
+          [name]="entry.name"
+          [label]="text.name"
+          [nameTakenKey]="text.nameTaken"
+          [save]="save"
+          (closed)="editing.set(null)"
+        />
+        } @else {
+        <span class="name">{{ entry.name }}</span>
+        <span class="count">
+          {{ t('collections.settings.organisation.itemCount', { count: entry.itemCount }) }}
+        </span>
+        <span class="actions">
+          <button mat-button type="button" (click)="editing.set(entry.id)">
+            {{ t('collections.settings.organisation.rename') }}
+          </button>
+          <button mat-button type="button" class="danger" (click)="delete(entry)">
+            {{ t('collections.settings.organisation.delete') }}
+          </button>
+        </span>
+        }
+      </li>
+      } @empty { @if (entries().loaded()) {
+      <li class="empty">{{ t(text.empty) }}</li>
+      } }
+    </ul>
+    @if (editing() === isNew) {
+    <app-organisation-name-form
+      [label]="text.name"
+      [nameTakenKey]="text.nameTaken"
+      [save]="save"
+      (closed)="editing.set(null)"
+    />
+    } @else {
+    <button mat-button type="button" class="add" (click)="editing.set(isNew)">
+      <mat-icon fontIcon="add" />
+      {{ t(text.add) }}
+    </button>
+    }
+  </section>
+</ng-container>
