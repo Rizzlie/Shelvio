@@ -2,7 +2,7 @@
 
 `@shelvio/api/catalog/domain` (`scope:api`, `type:domain`): the Catalog module's domain operations (ADR-0001). Items, with their per-type details. Plain TypeScript with Drizzle persistence inside and no Nest imports, so the REST adapter (`@shelvio/api/catalog/feature`) and the later MCP server call the same code.
 
-Catalog owns the `items`, `book_details`, `vinyl_details`, `creators`, `item_credits`, `genres` and `item_genres` tables in `@shelvio/api/db`; no other module touches them, and only migrations write `genres`. Before every operation it asks Collections & Access (`Collections`) whether the actor may act in the item's collection. Shelves, tags and images join with their own tickets.
+Catalog owns the `items`, `book_details`, `vinyl_details`, `creators`, `item_credits`, `genres`, `item_genres`, `shelves`, `tags` and `item_tags` tables in `@shelvio/api/db`; no other module touches them, and only migrations write `genres`. Before every operation it asks Collections & Access (`Collections`) whether the actor may act in the item's collection. Images join with their own ticket.
 
 ## Operations
 
@@ -13,6 +13,8 @@ Catalog owns the `items`, `book_details`, `vinyl_details`, `creators`, `item_cre
 - `updateItem(actor, id, input)` → `Item`. Needs `item:edit`. `input` is `UpdateItem`, the shape of `CreateItem`: it replaces every editable field of the `items` row, its details row, its credits and its genres in one transaction, so a field left out becomes empty. The item type and collection never change: an `itemType` other than the item's throws `ValidationFailed('common.invalid', { field: 'itemType' })`. External IDs stay. Bumps `updated_at` and `updated_by_user_id`, and rebuilds `search_text`.
 - `deleteItem(actor, id)`. Needs `item:edit`. Soft delete (ADR-0003): sets `deleted_at` (from the clock) and `deleted_by_user_id`; the details row stays. From then on every operation treats the item as unknown.
 - `listGenres(itemType)` → `Genre[]`. The genre picker's list: the type's genres in order, without retired ones. Genres belong to no collection, so it asks nobody.
+- `listShelves(actor, collectionId)` / `listTags(actor, collectionId)` → `OrganisationList`. Needs `collection:view` (the item form lists them too). The collection's shelves or tags in Polish alphabetical order, each with the number of its items that are not deleted.
+- `createShelf(actor, collectionId, { name })` / `createTag(…)` → `Shelf` / `Tag`, `renameShelf(actor, id, { name })` / `renameTag(…)`, `deleteShelf(actor, id)` / `deleteTag(…)`. Need `organisation:manage`. See "Shelves and tags".
 - `listCollectionItems(actor, collectionId, { cursor? })` → `CollectionItemsPage`. Needs `collection:view`. The temporary collection list until `mvp-browse`: id, type, title and the first creator's name, newest first, 50 per page; pass the previous page's `nextCursor` for the next one.
 
 An unknown item, an id that isn't a UUID, a deleted item and an item in someone else's or a deleted collection all give `NotFound('common.notFound')`. No response carries `created_by_user_id`, `updated_by_user_id` or `deleted_by_user_id` (ticket 21).
@@ -38,6 +40,10 @@ The compiler points at any switch that is missing the new type.
 ## Genres
 
 Each item type has a fixed, flat list of genres (map ticket 06: 20 for vinyl records, 28 for books), seeded and changed only by migrations. `CreateItem.genreIds` lists the item's genres, any number or none; the contract counts a genre given twice once. Catalog refuses a genre from another type's list with `ValidationFailed('item.genreWrongType', { field: 'genreIds', genreId })` and an unknown id with `ValidationFailed('common.invalid', { field: 'genreIds' })`, before anything is written. A retired genre is accepted, so an edit can keep what the item has. Genres are replaced as a whole on every edit; `Item.genres` reads them back as `{ id, slug, name }` in their list's order, retired ones included. Genres are not part of `search_text`.
+
+## Shelves and tags
+
+Each collection has its own shelves and tags (`src/lib/organisation.ts`: one `Organisation` class, given the `SHELF` or `TAG` kind). Names are trimmed, 1–50 characters (`ValidationFailed('common.invalid', { field: 'name' })` otherwise), and unique in the collection ignoring case: the unique index on `(collection_id, lower(name))` refuses a duplicate, which Catalog turns into `Conflict('shelf.nameTaken' | 'tag.nameTaken', { field: 'name' })`. Renaming an entry to its own name in another case is allowed. Shelves and tags are hard-deleted (ADR-0003): the database sets `items.shelf_id` to NULL or drops the `item_tags` rows, so the items' `updated_at` and `updated_by_user_id` don't move. An unknown id, one that isn't a UUID and an entry in someone else's or a deleted collection give `NotFound('common.notFound')`.
 
 ## `search_text`
 

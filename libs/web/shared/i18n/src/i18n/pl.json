@@ -25,6 +25,15 @@
         "creatorCreditedTwice": "Ten twórca jest już na liście twórców tej pozycji.",
         "genreWrongType": "Ten gatunek nie pasuje do typu pozycji."
       },
+      "organisation": {
+        "otherCollection": "Ta półka lub ten tag należy do innej kolekcji."
+      },
+      "shelf": {
+        "nameTaken": "Półka o tej nazwie już istnieje w tej kolekcji."
+      },
+      "tag": {
+        "nameTaken": "Tag o tej nazwie już istnieje w tej kolekcji."
+      },
       "unknown": "Coś poszło nie tak. Spróbuj ponownie za chwilę."
     },
     "actions": {
