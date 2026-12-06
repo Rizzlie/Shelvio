@@ -993,6 +993,34 @@ describe('catalog', () => {
       expect(organisation?.textContent).toContain('Gatunki');
     });
 
+    it('shows the shelf and the tags as chips under "Organizacja i klasyfikacja"', async () => {
+      await openItemAt(`/items/${common.id}`, {
+        ...common,
+        itemType: 'book',
+        title: 'Solaris',
+        book: emptyBook,
+        shelf: salon,
+        tags: [gift, favourite],
+      });
+
+      const organisation = section('Organizacja i klasyfikacja');
+      expect(organisation?.textContent).toMatch(/Półka\s*Salon/);
+      expect(
+        [...(organisation?.querySelectorAll('.tags li') ?? [])].map((chip) =>
+          chip.textContent?.trim(),
+        ),
+      ).toEqual(['prezent', 'ulubione']);
+      expect(organisation?.textContent).toContain('Tagi');
+    });
+
+    it('shows neither Półka nor Tagi for an item without them', async () => {
+      await openItem(solaris);
+
+      const organisation = section('Organizacja i klasyfikacja');
+      expect(organisation?.textContent).not.toContain('Półka');
+      expect(organisation?.textContent).not.toContain('Tagi');
+    });
+
     it('shows no Twórcy for an item without credits', async () => {
       await openItem(solaris);
 
