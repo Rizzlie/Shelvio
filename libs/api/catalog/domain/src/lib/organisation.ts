@@ -10,7 +10,7 @@ import {
   type Shelf,
   type Tag,
 } from '@shelvio/shared/contracts';
-import { and, count, eq, isNull, type SQL, sql } from 'drizzle-orm';
+import { and, count, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm';
 import { validate as isUuid } from 'uuid';
 
 /**
@@ -18,6 +18,8 @@ import { validate as isUuid } from 'uuid';
  * so both are typed as `shelves`; the queries name whichever table the kind holds.
  */
 type OrganisationTable = typeof shelves;
+
+type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 /** What sets shelves and tags apart; everything else about them is the same. */
 export interface OrganisationKind {
@@ -163,4 +165,80 @@ export class Organisation {
       throw error;
     }
   }
+}
+
+/** What an item's shelf and tags are, as `CreateItem` gives them. */
+export interface ItemOrganisation {
+  shelfId: string | null;
+  tagIds: readonly string[];
+}
+
+/**
+ * Refuses a shelf or a tag of another collection than the item's (`organisation.otherCollection`)
+ * and an unknown one (`common.invalid`).
+ */
+export async function checkOrganisation(
+  tx: Transaction,
+  collectionId: string,
+  { shelfId, tagIds }: ItemOrganisation,
+): Promise<void> {
+  const [shelf] = shelfId
+    ? await tx
+        .select({ id: shelves.id, collectionId: shelves.collectionId })
+        .from(shelves)
+        .where(eq(shelves.id, shelfId))
+    : [];
+  const found = tagIds.length
+    ? await tx
+        .select({ id: tags.id, collectionId: tags.collectionId })
+        .from(tags)
+        .where(inArray(tags.id, [...tagIds]))
+    : [];
+  if (shelfId && !shelf) throw new ValidationFailed('common.invalid', { field: 'shelfId' });
+  if (found.length !== tagIds.length)
+    throw new ValidationFailed('common.invalid', { field: 'tagIds' });
+  if (shelf && shelf.collectionId !== collectionId) {
+    throw new ValidationFailed('organisation.otherCollection', { field: 'shelfId', shelfId });
+  }
+  const foreign = found.find((tag) => tag.collectionId !== collectionId);
+  if (foreign) {
+    throw new ValidationFailed('organisation.otherCollection', {
+      field: 'tagIds',
+      tagId: foreign.id,
+    });
+  }
+}
+
+/** Replaces the item's tags with `tagIds`. */
+export async function writeTags(
+  tx: Transaction,
+  itemId: string,
+  tagIds: readonly string[],
+): Promise<void> {
+  await tx.delete(itemTags).where(eq(itemTags.itemId, itemId));
+  if (!tagIds.length) return;
+  await tx.insert(itemTags).values(tagIds.map((tagId) => ({ itemId, tagId })));
+}
+
+/** The shelf an item stands on, if any. */
+export async function loadShelf(
+  db: Pick<Database, 'select'>,
+  shelfId: string | null,
+): Promise<Shelf | null> {
+  if (!shelfId) return null;
+  const [shelf] = await db
+    .select({ id: shelves.id, name: shelves.name })
+    .from(shelves)
+    .where(eq(shelves.id, shelfId));
+  return shelf ?? null;
+}
+
+/** The item's tags in Polish alphabetical order. */
+export function loadTags(db: Pick<Database, 'select'>, itemId: string): Promise<Tag[]> {
+  return db
+    .select({ id: tags.id, name: tags.name })
+    .from(itemTags)
+    .innerJoin(tags, eq(tags.id, itemTags.tagId))
+    .where(eq(itemTags.itemId, itemId))
+    .orderBy(polishOrder(tags.name), tags.id);
 }
