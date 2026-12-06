@@ -143,6 +143,21 @@ describe('shelves and tags over HTTP', () => {
       { ...salon, itemCount: 1 },
     ]);
 
+    const item = Item.parse(
+      await (
+        await call(cookie, 'GET', `/collections/${dom.id}/items`)
+      )
+        .json()
+        .then(async ({ items }: { items: { id: string }[] }) =>
+          (await call(cookie, 'GET', `/items/${items[0].id}`)).json(),
+        ),
+    );
+    expect((await call(cookie, 'DELETE', `/shelves/${salon.id}`)).status).toBe(204);
+    expect(await (await call(cookie, 'GET', `/items/${item.id}`)).json()).toMatchObject({
+      shelf: null,
+      tags: [gift],
+    });
+
     const refused = await call(cookie, 'POST', `/collections/${dom.id}/items`, {
       ...book,
       tagIds: [foreign.id],
