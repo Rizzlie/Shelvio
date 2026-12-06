@@ -37,6 +37,8 @@ const common = {
   notes: null,
   credits: [],
   genres: [],
+  shelf: null,
+  tags: [],
   collection: dom,
   externalIds: {},
   createdAt: '2026-12-04T10:00:00.000Z',
