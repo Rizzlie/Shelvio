@@ -139,7 +139,7 @@ export default [
           checkDuplicateId: false,
           // Values that are never text: a Material Symbols ligature name, a referrer policy, element
           // ids that label a region, the `aria-current` tokens, the virtual keyboard an input asks
-          // for, and Material's layout options for form-field hints.
+          // for, Material's layout options for form-field hints, and a progress bar's mode.
           ignoreAttributes: [
             'fontIcon',
             'referrerpolicy',
@@ -149,6 +149,7 @@ export default [
             'inputmode',
             'subscriptSizing',
             'align',
+            'mode',
           ],
         },
       ],

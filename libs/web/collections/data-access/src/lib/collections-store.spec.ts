@@ -35,13 +35,35 @@ describe('CollectionsStore', () => {
 
   it('is empty until the API answers, then lists the collections in its order', async () => {
     expect(store.collections()).toEqual([]);
+    expect(store.loaded()).toBe(false);
 
     await answerList([dom, winyle]);
 
     expect(store.collections()).toEqual([dom, winyle]);
+    expect(store.loaded()).toBe(true);
   });
 
-  it('asks for the list again after a change, so names and order are the API’s', async () => {
+  describe('one collection by id', () => {
+    it('is loading until the list has answered', () => {
+      expect(store.byId(dom.id)).toEqual({ state: 'loading' });
+      TestBed.tick();
+      api.expectOne('/api/collections');
+    });
+
+    it('is found on the loaded list', async () => {
+      await answerList([dom, winyle]);
+
+      expect(store.byId(winyle.id)).toEqual({ state: 'found', collection: winyle });
+    });
+
+    it('is missing when the loaded list has no such collection', async () => {
+      await answerList([winyle]);
+
+      expect(store.byId(dom.id)).toEqual({ state: 'missing' });
+    });
+  });
+
+  it('writes a created collection into the list, then asks for the list again', async () => {
     await answerList([winyle]);
 
     const creating = store.create('Dom');
@@ -50,17 +72,58 @@ describe('CollectionsStore', () => {
     request.flush(dom);
 
     await expect(creating).resolves.toEqual(dom);
+    expect(store.byId(dom.id)).toEqual({ state: 'found', collection: dom });
     await answerList([dom, winyle]);
     expect(store.collections()).toEqual([dom, winyle]);
   });
 
-  it('gives a collection as the list now has it', async () => {
-    expect(store.latest(dom)).toBe(dom);
+  it('writes a renamed collection into the list, then asks for the list again', async () => {
+    await answerList([dom, winyle]);
 
-    await answerList([{ ...dom, name: 'Dom rodzinny' }]);
+    const renaming = store.rename(dom.id, 'Dom rodzinny');
+    const request = api.expectOne({ method: 'PATCH', url: `/api/collections/${dom.id}` });
+    expect(request.request.body).toEqual({ name: 'Dom rodzinny' });
+    request.flush({ ...dom, name: 'Dom rodzinny' });
 
-    expect(store.latest(dom)).toEqual({ ...dom, name: 'Dom rodzinny' });
-    expect(store.latest(winyle)).toBe(winyle);
+    await expect(renaming).resolves.toEqual({ ...dom, name: 'Dom rodzinny' });
+    expect(store.collections()).toEqual([{ ...dom, name: 'Dom rodzinny' }, winyle]);
+    await answerList([{ ...dom, name: 'Dom rodzinny' }, winyle]);
+  });
+
+  it('asks for the list again after a deletion', async () => {
+    await answerList([dom, winyle]);
+
+    const removing = store.remove(dom.id);
+    api
+      .expectOne({ method: 'DELETE', url: `/api/collections/${dom.id}` })
+      .flush(null, { status: 204, statusText: 'No Content' });
+
+    await removing;
+    await answerList([winyle]);
+    expect(store.byId(dom.id)).toEqual({ state: 'missing' });
+  });
+
+  it('keeps the last list when asking for it again fails, so an open collection stays found', async () => {
+    await answerList([dom]);
+
+    const renaming = store.rename(dom.id, 'Dom rodzinny');
+    api
+      .expectOne({ method: 'PATCH', url: `/api/collections/${dom.id}` })
+      .flush({ ...dom, name: 'Dom rodzinny' });
+    await renaming;
+    // The open collection's page reads it on every render.
+    expect(store.byId(dom.id)).toMatchObject({ state: 'found' });
+    TestBed.tick();
+    api
+      .expectOne({ method: 'GET', url: '/api/collections' })
+      .flush(null, { status: 500, statusText: 'Internal Server Error' });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(store.byId(dom.id)).toEqual({
+      state: 'found',
+      collection: { ...dom, name: 'Dom rodzinny' },
+    });
+    expect(store.collections()).toEqual([{ ...dom, name: 'Dom rodzinny' }]);
   });
 
   it('keeps the list when a change fails', async () => {

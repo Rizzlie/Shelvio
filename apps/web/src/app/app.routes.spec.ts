@@ -89,9 +89,7 @@ describe('app routes', () => {
   });
 
   it('opens a collection at its route, empty until items exist', async () => {
-    const opening = open(`/collections/${dom.id}`, ada);
-    await vi.waitFor(() => api.expectOne(`/api/collections/${dom.id}`).flush(dom));
-    await opening;
+    await open(`/collections/${dom.id}`, ada);
     await answerSidebar([dom]);
     await vi.waitFor(() =>
       api.expectOne(`/api/collections/${dom.id}/items`).flush({ items: [], nextCursor: null }),
@@ -105,22 +103,10 @@ describe('app routes', () => {
     });
   });
 
-  it('shows "Nie znaleziono" at the address of a collection the API does not show', async () => {
+  it('shows "Nie znaleziono" at the address of a collection not on the person’s list', async () => {
     const url = `/collections/${dom.id}`;
-    const opening = open(url, ada);
-    await vi.waitFor(() =>
-      api.expectOne(`/api/collections/${dom.id}`).flush(
-        {
-          type: 'about:blank',
-          title: 'Not Found',
-          status: 404,
-          code: 'common.notFound',
-          params: {},
-        },
-        { status: 404, statusText: 'Not Found' },
-      ),
-    );
-    await opening;
+    await open(url, ada);
+    await answerSidebar([]);
 
     await vi.waitFor(() => expect(shownText()).toBe(notFound));
     expect(TestBed.inject(Location).path()).toBe(url);

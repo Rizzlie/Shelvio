@@ -1,10 +1,9 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component } from '@angular/core';
 import { MatTabLink, MatTabNav, MatTabNavPanel } from '@angular/material/tabs';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
-import type { Collection } from '@shelvio/shared/contracts';
-import { CollectionsStore } from '@shelvio/web/collections/data-access';
+import { injectOpenedCollection } from './opened-collection';
 
 /**
  * The settings tabs, each a child route; only the active tab's content is shown. `mvp-sharing`
@@ -31,12 +30,7 @@ const TABS = [
   styleUrl: './collection-settings-page.scss',
 })
 export class CollectionSettingsPage {
-  /** From the collection route's resolver. */
-  readonly collection = input.required<Collection>();
-
-  private readonly collections = inject(CollectionsStore);
-
-  /** The collection as the sidebar now knows it, so a rename shows in the title at once. */
-  protected readonly current = computed(() => this.collections.latest(this.collection()));
+  /** As the sidebar now knows it, so a rename shows in the title at once. */
+  protected readonly collection = injectOpenedCollection();
   protected readonly tabs = TABS;
 }

@@ -1,6 +1,6 @@
-import { Component, computed, inject, input } from '@angular/core';
-import type { Collection } from '@shelvio/shared/contracts';
+import { Component, computed, inject } from '@angular/core';
 import { OrganisationStore } from '@shelvio/web/catalog/data-access';
+import { injectOpenedCollection } from '../opened-collection';
 import { OrganisationSection } from './organisation-section';
 
 /**
@@ -15,12 +15,10 @@ import { OrganisationSection } from './organisation-section';
   styleUrl: './organisation-settings.scss',
 })
 export class OrganisationSettings {
-  /** From the collection route's resolver, inherited by this tab's route. */
-  readonly collection = input.required<Collection>();
-
   constructor() {
+    const collection = injectOpenedCollection();
     const organisation = inject(OrganisationStore);
-    organisation.forCollection(computed(() => this.collection().id));
+    organisation.forCollection(computed(() => collection().id));
     organisation.loadTags();
   }
 }

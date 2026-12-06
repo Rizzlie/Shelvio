@@ -1,6 +1,6 @@
 # web-shared-server-data
 
-`@shelvio/web/shared/server-data` (`scope:web`, `type:util`): `withHttpResource`, the signal store feature every store holding server data is built on (ADR 0006).
+`@shelvio/web/shared/server-data` (`scope:web`, `type:util`): `withHttpResource`, the signal store feature every store holding server data is built on (ADR 0006), and `show404`.
 
 ## `withHttpResource(name, request, options)`
 
@@ -36,3 +36,7 @@ export const ItemStore = signalStore(
 - `onNotFound: 'show404'`: a 404 answer shows "Nie znaleziono" at the address the person opened (`/404` with `browserUrl` kept). Without it a 404 is just an error. Only for a store that belongs to the page on screen, since it navigates whenever its request answers 404.
 
 `@ngrx/signals/resource` is not used: it only extends a resource and is experimental.
+
+## `show404(router)`
+
+Shows "Nie znaleziono" at the address the person opened, as `onNotFound: 'show404'` does. It is for a page that finds out its data is missing in some way other than a 404 answer, such as `CollectionFrame` when a collection is not on the person's list.

@@ -1,0 +1,5 @@
+@if (collection(); as collection) {
+<router-outlet [appOpenedCollection]="collection" />
+} @else if (opened().state === 'loading') {
+<mat-progress-bar mode="indeterminate" />
+}

@@ -1,3 +1,5 @@
+import { Location } from '@angular/common';
+import { provideLocationMocks } from '@angular/common/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
@@ -7,12 +9,7 @@ import { TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatDialogHarness } from '@angular/material/dialog/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
-import {
-  provideRouter,
-  Router,
-  withComponentInputBinding,
-  withRouterConfig,
-} from '@angular/router';
+import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import type { Collection, CollectionItemsPage } from '@shelvio/shared/contracts';
 import { provideI18n } from '@shelvio/web/shared/i18n';
@@ -29,6 +26,10 @@ const winyle: Collection = {
 @Component({ imports: [CollectionsNav], template: '<app-collections-nav />' })
 class Landing {}
 
+/** Stands for the app's "Nie znaleziono" screen, which `/404` shows. */
+@Component({ template: '<i id="not-found"></i>' })
+class NotFound {}
+
 describe('collections', () => {
   let harness: RouterTestingHarness;
   let api: HttpTestingController;
@@ -41,13 +42,14 @@ describe('collections', () => {
         provideI18n(),
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideLocationMocks(),
         provideRouter(
           [
             { path: '', component: Landing },
             { path: 'collections/:collectionId', children: collectionRoutes },
+            { path: '**', component: NotFound },
           ],
           withComponentInputBinding(),
-          withRouterConfig({ paramsInheritanceStrategy: 'always' }),
         ),
       ],
     });
@@ -65,11 +67,9 @@ describe('collections', () => {
   const answerList = (collections: Collection[]) =>
     vi.waitFor(() => api.expectOne({ method: 'GET', url: '/api/collections' }).flush(collections));
 
-  /** Opens `url` under `collections/:id`, answering the collection and the list. */
+  /** Opens `url` under `collections/:id` and answers the list with `collection` on it. */
   async function openCollection(url: string, collection: Collection, list = [collection]) {
-    const navigation = harness.navigateByUrl(url);
-    await vi.waitFor(() => api.expectOne(`/api/collections/${collection.id}`).flush(collection));
-    await navigation;
+    await harness.navigateByUrl(url);
     await answerList(list);
     await vi.waitFor(() => expect(text()).toContain(collection.name));
   }
@@ -128,11 +128,14 @@ describe('collections', () => {
         name: 'Płyty',
       };
       created.flush(plyty);
-      await answerList([dom, plyty, winyle]);
 
-      await vi.waitFor(() => api.expectOne(`/api/collections/${plyty.id}`).flush(plyty));
       await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe(`/collections/${plyty.id}`));
+      // Found at once: the store wrote the API's answer into the list before asking for it again.
+      await vi.waitFor(() =>
+        expect(harness.fixture.nativeElement.querySelector('h1')?.textContent).toBe('Płyty'),
+      );
       await answerItems(plyty, noItems);
+      await answerList([dom, plyty, winyle]);
       expect(await overlay.getAllHarnesses(MatDialogHarness)).toEqual([]);
     });
 
@@ -149,6 +152,31 @@ describe('collections', () => {
   });
 
   describe('the collection page', () => {
+    it('shows a loading indicator until the list has answered', async () => {
+      // A harness would wait for the app to settle, which it does only once the list arrives.
+      const progressBars = () =>
+        (harness.fixture.nativeElement as HTMLElement).querySelectorAll('mat-progress-bar').length;
+      await harness.navigateByUrl(`/collections/${dom.id}`);
+
+      expect(progressBars()).toBe(1);
+      expect(text()).not.toContain('Dom');
+
+      await answerList([dom]);
+      await vi.waitFor(() => expect(text()).toContain('Dom'));
+      expect(progressBars()).toBe(0);
+      await answerItems(dom, noItems);
+    });
+
+    it('shows "Nie znaleziono" at the address opened when the list has no such collection', async () => {
+      await harness.navigateByUrl(`/collections/${dom.id}/settings/general`);
+      await answerList([winyle]);
+
+      await vi.waitFor(() =>
+        expect(harness.fixture.nativeElement.querySelector('#not-found')).not.toBeNull(),
+      );
+      expect(TestBed.inject(Location).path()).toBe(`/collections/${dom.id}/settings/general`);
+    });
+
     it('shows the name, the role, the settings link and, once the API says so, the empty state', async () => {
       await openCollection(`/collections/${dom.id}`, dom);
       expect(text()).not.toContain('Ta kolekcja jest pusta');
@@ -326,18 +354,16 @@ describe('collections', () => {
       const name = await vi.waitFor(() => page.getHarness(MatInputHarness));
       await name.setValue('salon');
       await (await button(page, 'Zapisz')).click();
-      api
-        .expectOne({ method: 'POST', url: shelvesUrl })
-        .flush(
-          {
-            type: 'about:blank',
-            title: 'Conflict',
-            status: 409,
-            code: 'shelf.nameTaken',
-            params: {},
-          },
-          { status: 409, statusText: 'Conflict' },
-        );
+      api.expectOne({ method: 'POST', url: shelvesUrl }).flush(
+        {
+          type: 'about:blank',
+          title: 'Conflict',
+          status: 409,
+          code: 'shelf.nameTaken',
+          params: {},
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
       await vi.waitFor(() =>
         expect(text()).toContain('Półka o tej nazwie już istnieje w tej kolekcji.'),
       );

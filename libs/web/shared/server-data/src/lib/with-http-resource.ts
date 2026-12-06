@@ -87,16 +87,22 @@ const memberNames = (name: string) => {
 const asHttpRequest = (request: ServerDataRequest): HttpResourceRequest | undefined =>
   typeof request === 'string' ? { url: request } : request;
 
+/**
+ * Shows "Nie znaleziono" at the address the person opened: `/404` stands for any address the
+ * routes don't match, and `browserUrl` keeps the one opened.
+ */
+export const show404 = (router: Router): Promise<boolean> =>
+  router.navigateByUrl('/404', { browserUrl: router.url });
+
 const isNotFound = (error: Error | undefined) =>
   error instanceof HttpErrorResponse && error.status === 404;
 
 /** What a store does when its request answers 404, by `options.onNotFound`. */
 const notFoundHandlers = {
-  // `/404` stands for any address the routes don't match; `browserUrl` keeps the one opened.
   show404: (error: Signal<Error | undefined>) => {
     const router = inject(Router);
     effect(() => {
-      if (isNotFound(error())) void router.navigateByUrl('/404', { browserUrl: router.url });
+      if (isNotFound(error())) void show404(router);
     });
   },
 } satisfies Record<
