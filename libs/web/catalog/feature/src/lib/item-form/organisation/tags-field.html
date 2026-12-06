@@ -1,0 +1,40 @@
+<ng-container *transloco="let t; prefix: 'catalog'">
+  <div class="control">
+    <span class="label" id="tags-label">{{ t('form.tags.label') }}</span>
+    <mat-form-field>
+      <mat-chip-grid #chips aria-labelledby="tags-label">
+        @for (tag of chosen(); track tag.id) {
+        <mat-chip-row (removed)="remove(tag)">
+          {{ tag.name }}
+          <button
+            matChipRemove
+            type="button"
+            [attr.aria-label]="t('form.tags.remove', { name: tag.name })"
+          >
+            <mat-icon fontIcon="cancel" />
+          </button>
+        </mat-chip-row>
+        }
+      </mat-chip-grid>
+      <input
+        #search
+        [placeholder]="t('form.tags.search')"
+        [attr.aria-label]="t('form.tags.search')"
+        [matChipInputFor]="chips"
+        [matAutocomplete]="tagOptions"
+        (focus)="opened.set(true)"
+        (input)="query.set(search.value)"
+      />
+      <mat-autocomplete #tagOptions (optionSelected)="add($event, search)">
+        @for (tag of options(); track tag.id) {
+        <mat-option [value]="tag">{{ tag.name }}</mat-option>
+        } @if (newName(); as name) {
+        <mat-option class="create" [value]="name">
+          <mat-icon fontIcon="add" />
+          {{ t('form.tags.create', { name }) }}
+        </mat-option>
+        }
+      </mat-autocomplete>
+    </mat-form-field>
+  </div>
+</ng-container>
