@@ -15,7 +15,7 @@ import { MatInput } from '@angular/material/input';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
 import { OrganisationName } from '@shelvio/shared/contracts';
-import { problemOf } from '@shelvio/web/shared/i18n';
+import { isNameTaken, type OrganisationSaveResult } from '@shelvio/web/catalog/data-access';
 
 /** What can be wrong with a typed name: the contract's Zod issue codes, and a taken name. */
 const NAME_ERRORS = {
@@ -51,7 +51,7 @@ export class OrganisationNameForm {
   /** The message for a taken name, a translation key. */
   readonly nameTakenKey = input.required<string>();
   /** Sends the trimmed name to the API. */
-  readonly save = input.required<(name: string) => Promise<unknown>>();
+  readonly save = input.required<(name: string) => Promise<OrganisationSaveResult>>();
   readonly closed = output<void>();
 
   protected readonly nameForm = form(
@@ -77,14 +77,8 @@ export class OrganisationNameForm {
   protected send(event: Event): void {
     event.preventDefault();
     submit(this.nameForm, async () => {
-      try {
-        await this.save()(OrganisationName.parse(this.nameForm.name().value()));
-      } catch (error) {
-        if (problemOf(error)?.code.endsWith('.nameTaken')) {
-          return { kind: 'nameTaken', fieldTree: this.nameForm.name };
-        }
-        throw error;
-      }
+      const result = await this.save()(OrganisationName.parse(this.nameForm.name().value()));
+      if (isNameTaken(result)) return { kind: 'nameTaken', fieldTree: this.nameForm.name };
       this.closed.emit();
       return undefined;
     });

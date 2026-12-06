@@ -3,7 +3,7 @@
   <section [attr.aria-labelledby]="kind() + '-heading'">
     <h2 [id]="kind() + '-heading'">{{ t('collections.' + text.heading) }}</h2>
     <ul>
-      @for (entry of entries().entries(); track entry.id) {
+      @for (entry of entries() ?? []; track entry.id) {
       <li>
         @if (editing() === entry.id) {
         <app-organisation-name-form
@@ -28,7 +28,7 @@
         </span>
         }
       </li>
-      } @empty { @if (entries().loaded()) {
+      } @empty { @if (entries()) {
       <li class="empty">{{ t('collections.' + text.empty) }}</li>
       } }
     </ul>

@@ -1,10 +1,14 @@
-import { Component, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
 import type { OrganisationEntry } from '@shelvio/shared/contracts';
-import type { OrganisationEntries, OrganisationKind } from '@shelvio/web/catalog/data-access';
+import {
+  type OrganisationKind,
+  type OrganisationSaveResult,
+  OrganisationStore,
+} from '@shelvio/web/catalog/data-access';
 import { errorMessageKeys } from '@shelvio/web/shared/i18n';
 import { injectConfirm } from '@shelvio/web/shared/ui';
 import { OrganisationNameForm } from './organisation-name-form';
@@ -43,7 +47,8 @@ const NEW = 'new';
 /**
  * One list of "Półki i tagi" (UI brief 3.6): each shelf or tag with its item count, "Zmień
  * nazwę" in place and "Usuń" after a confirmation, and "+ Nowa półka" / "+ Nowy tag" at the
- * bottom. One name is edited at a time.
+ * bottom. One name is edited at a time. The list comes from the `OrganisationStore` the view
+ * around it provides.
  */
 @Component({
   imports: [MatButton, MatIcon, OrganisationNameForm, TranslocoDirective],
@@ -53,8 +58,8 @@ const NEW = 'new';
 })
 export class OrganisationSection {
   readonly kind = input.required<OrganisationKind>();
-  readonly entries = input.required<OrganisationEntries>();
 
+  private readonly organisation = inject(OrganisationStore);
   private readonly transloco = inject(TranslocoService);
   private readonly confirm = injectConfirm();
 
@@ -63,12 +68,15 @@ export class OrganisationSection {
   /** The entry whose name is being edited, `NEW` for a new one, or nothing. */
   protected readonly editing = signal<string | null>(null);
 
+  /** The list, `undefined` until the API has answered, so an empty one really means none. */
+  protected readonly entries = computed(() => this.organisation[this.kind()]());
+
   /** Saves the name being edited: a new entry, or the entry being renamed. */
-  protected readonly save = (name: string): Promise<unknown> => {
+  protected readonly save = (name: string): Promise<OrganisationSaveResult> => {
     const id = this.editing();
     return id === NEW || id === null
-      ? this.entries().create(name)
-      : this.entries().rename(id, name);
+      ? this.organisation.create(this.kind(), name)
+      : this.organisation.rename(this.kind(), id, name);
   };
 
   protected async delete({ id, name, itemCount }: OrganisationEntry): Promise<void> {
@@ -80,6 +88,6 @@ export class OrganisationSection {
       confirm: this.transloco.translate(`collections.${DELETE}`),
       destructive: true,
     });
-    if (confirmed) await this.entries().remove(id);
+    if (confirmed) await this.organisation.remove(this.kind(), id);
   }
 }

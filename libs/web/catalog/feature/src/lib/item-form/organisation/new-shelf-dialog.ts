@@ -14,12 +14,13 @@ import { MatInput } from '@angular/material/input';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
 import { OrganisationName, type Shelf } from '@shelvio/shared/contracts';
-import { errorMessageKeys, problemOf } from '@shelvio/web/shared/i18n';
+import { isNameTaken, type OrganisationSaveResult } from '@shelvio/web/catalog/data-access';
+import { errorMessageKeys } from '@shelvio/web/shared/i18n';
 import { catalogScope } from '../../catalog-scope';
 
 export interface NewShelfData {
-  /** Adds the shelf to the item's collection. */
-  readonly create: (name: string) => Promise<Shelf>;
+  /** Adds the shelf to the item's collection, or says its name is taken. */
+  readonly create: (name: string) => Promise<OrganisationSaveResult>;
 }
 
 /** The contract's Zod issue codes, and a name the API says is taken, as full translation keys. */
@@ -32,7 +33,8 @@ const ERROR_KEYS: Readonly<Record<string, string>> = {
 /**
  * "+ Nowa półka" from the item form: one name field following the API's `OrganisationName`
  * (trimmed, 1–50 characters) and "Utwórz". A name the collection already has shows under the
- * field. Closes with the new shelf, or with nothing when given up.
+ * field. Creates the shelf through `data.create`; closes with the new shelf, or with nothing when
+ * given up.
  */
 @Component({
   imports: [
@@ -71,15 +73,10 @@ export class NewShelfDialog {
   protected create(event: Event): void {
     event.preventDefault();
     submit(this.shelfForm, async () => {
-      try {
-        this.dialog.close(await this.data.create(this.shelfForm.name().value().trim()));
-        return undefined;
-      } catch (error) {
-        if (problemOf(error)?.code === 'shelf.nameTaken') {
-          return { kind: 'nameTaken', fieldTree: this.shelfForm.name };
-        }
-        throw error;
-      }
+      const shelf = await this.data.create(this.shelfForm.name().value().trim());
+      if (isNameTaken(shelf)) return { kind: 'nameTaken', fieldTree: this.shelfForm.name };
+      this.dialog.close(shelf);
+      return undefined;
     });
   }
 }

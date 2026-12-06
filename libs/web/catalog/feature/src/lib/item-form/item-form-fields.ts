@@ -71,8 +71,9 @@ const STARS = [1, 2, 3, 4, 5] as const;
  * has any there) and Szczegóły. Typ shows only while the form's schema lets it change (it
  * doesn't in "Edytuj pozycję"); switching it resets credit roles the new type doesn't credit
  * and clears the genres, which were the old type's. Organizacja offers the shelves and tags of
- * the collection in `collectionId`. The page around it owns the form, the save bar and what
- * saving does. The photo joins with its ticket.
+ * the `OrganisationStore` the page provides. The page around it owns the form, the save bar,
+ * what saving does and which collection's shelves and tags to offer. The photo joins with its
+ * ticket.
  */
 @Component({
   imports: [
@@ -104,8 +105,6 @@ const STARS = [1, 2, 3, 4, 5] as const;
 })
 export class ItemFormFields {
   readonly form = input.required<FieldTree<ItemFormModel>>();
-  /** The collection the item is in or goes to, whose shelves and tags the form offers. */
-  readonly collectionId = input.required<string>();
 
   protected readonly sections = SECTIONS;
   protected readonly numbers = SECTION_NUMBERS;

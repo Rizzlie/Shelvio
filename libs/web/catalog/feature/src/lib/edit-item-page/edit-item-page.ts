@@ -3,7 +3,7 @@ import { disabled, form, submit } from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
 import type { Item } from '@shelvio/shared/contracts';
-import { itemLink, ItemsClient } from '@shelvio/web/catalog/data-access';
+import { itemLink, ItemsClient, OrganisationStore } from '@shelvio/web/catalog/data-access';
 import { ItemFormFields } from '../item-form/item-form-fields';
 import { itemFormOf, itemFormSchema, toCreateItem } from '../item-form/item-form-model';
 import { ITEM_FORM_FIELD_DEFAULTS, injectScrollToFirstError } from '../item-form/item-form-page';
@@ -18,7 +18,7 @@ import type { HasUnsavedChanges } from '../unsaved-changes';
  */
 @Component({
   imports: [ItemFormFields, SaveBar, TranslocoDirective],
-  providers: [ITEM_FORM_FIELD_DEFAULTS],
+  providers: [ITEM_FORM_FIELD_DEFAULTS, OrganisationStore],
   selector: 'app-edit-item-page',
   templateUrl: './edit-item-page.html',
   styleUrl: './edit-item-page.scss',
@@ -38,6 +38,11 @@ export class EditItemPage implements HasUnsavedChanges {
   });
 
   readonly unsavedChanges = computed(() => this.itemForm().dirty());
+
+  constructor() {
+    // Organizacja offers the shelves and tags of the item's collection.
+    inject(OrganisationStore).forCollection(computed(() => this.item().collection.id));
+  }
 
   protected async save(event: Event): Promise<void> {
     event.preventDefault();
