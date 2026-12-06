@@ -277,4 +277,127 @@ describe('collections', () => {
       expect(TestBed.inject(Router).url).toBe(`/collections/${dom.id}/settings/general`);
     });
   });
+  describe('"Ustawienia kolekcji" → "Półki i tagi"', () => {
+    const shelvesUrl = `/api/collections/${dom.id}/shelves`;
+    const tagsUrl = `/api/collections/${dom.id}/tags`;
+    const salon = { id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4e80', name: 'Salon', itemCount: 3 };
+    const bedroom = { id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4e81', name: 'Sypialnia', itemCount: 1 };
+    const gift = { id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4e82', name: 'prezent', itemCount: 2 };
+
+    /** Answers the next request for the collection's shelves or tags. */
+    const answer = (url: string, list: unknown[]) =>
+      vi.waitFor(() => api.expectOne({ method: 'GET', url }).flush(list));
+
+    /** Opens the tab and answers both lists. */
+    async function openTab(shelves = [salon, bedroom], tags = [gift]) {
+      await openCollection(`/collections/${dom.id}/settings/organisation`, dom);
+      await answer(shelvesUrl, shelves);
+      await answer(tagsUrl, tags);
+      await vi.waitFor(() => expect(text()).toContain('Salon'));
+    }
+
+    /** The section of `heading`'s list. */
+    const section = (heading: string) =>
+      [...(harness.fixture.nativeElement as HTMLElement).querySelectorAll('section')].find(
+        (element) => element.querySelector('h2')?.textContent?.trim() === heading,
+      ) as HTMLElement;
+
+    const rows = (heading: string) =>
+      [...section(heading).querySelectorAll('li')].map((row) => [
+        row.querySelector('.name')?.textContent?.trim(),
+        row.querySelector('.count')?.textContent?.trim(),
+      ]);
+
+    it('lists shelves and tags with their item counts', async () => {
+      await openTab();
+
+      expect(text()).toContain('Półki i tagi');
+      expect(rows('Półki')).toEqual([
+        ['Salon', '3 pozycje'],
+        ['Sypialnia', '1 pozycja'],
+      ]);
+      expect(rows('Tagi')).toEqual([['prezent', '2 pozycje']]);
+    });
+
+    it('adds a shelf with "+ Nowa półka" and shows a taken name under the field', async () => {
+      await openTab();
+
+      await (await button(page, 'Nowa półka')).click();
+      const name = await vi.waitFor(() => page.getHarness(MatInputHarness));
+      await name.setValue('salon');
+      await (await button(page, 'Zapisz')).click();
+      api
+        .expectOne({ method: 'POST', url: shelvesUrl })
+        .flush(
+          {
+            type: 'about:blank',
+            title: 'Conflict',
+            status: 409,
+            code: 'shelf.nameTaken',
+            params: {},
+          },
+          { status: 409, statusText: 'Conflict' },
+        );
+      await vi.waitFor(() =>
+        expect(text()).toContain('Półka o tej nazwie już istnieje w tej kolekcji.'),
+      );
+
+      await name.setValue('Hol');
+      await (await button(page, 'Zapisz')).click();
+      const created = api.expectOne({ method: 'POST', url: shelvesUrl });
+      expect(created.request.body).toEqual({ name: 'Hol' });
+      created.flush({ id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4e83', name: 'Hol' });
+      await answer(shelvesUrl, [
+        { id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4e83', name: 'Hol', itemCount: 0 },
+        salon,
+        bedroom,
+      ]);
+
+      await vi.waitFor(() => expect(rows('Półki')[0]).toEqual(['Hol', '0 pozycji']));
+      expect(await page.getAllHarnesses(MatInputHarness)).toEqual([]);
+    });
+
+    it('renames a tag in place', async () => {
+      await openTab();
+
+      const tags = await page.getAllHarnesses(MatButtonHarness.with({ text: 'Zmień nazwę' }));
+      await tags[2].click();
+      const name = await vi.waitFor(() => page.getHarness(MatInputHarness));
+      expect(await name.getValue()).toBe('prezent');
+      await name.setValue('upominek');
+      await (await button(page, 'Zapisz')).click();
+      const renamed = api.expectOne({ method: 'PATCH', url: `/api/tags/${gift.id}` });
+      expect(renamed.request.body).toEqual({ name: 'upominek' });
+      renamed.flush({ id: gift.id, name: 'upominek' });
+      await answer(tagsUrl, [{ ...gift, name: 'upominek' }]);
+
+      await vi.waitFor(() => expect(rows('Tagi')).toEqual([['upominek', '2 pozycje']]));
+    });
+
+    it('asks before deleting a shelf and a tag, saying what happens to their items', async () => {
+      await openTab();
+      await (await page.getAllHarnesses(MatButtonHarness.with({ text: 'Usuń' })))[0].click();
+      let dialog = await overlay.getHarness(MatDialogHarness);
+      expect(await dialog.getTitleText()).toBe('Usunąć półkę „Salon”?');
+      expect(await dialog.getText()).toContain('Pozycje z tej półki zostaną bez półki.');
+      await (await button(dialog, 'Usuń')).click();
+      await vi.waitFor(() =>
+        api
+          .expectOne({ method: 'DELETE', url: `/api/shelves/${salon.id}` })
+          .flush(null, { status: 204, statusText: 'No Content' }),
+      );
+      await answer(shelvesUrl, [bedroom]);
+
+      await vi.waitFor(() => expect(rows('Półki')).toEqual([['Sypialnia', '1 pozycja']]));
+      await (await page.getAllHarnesses(MatButtonHarness.with({ text: 'Usuń' })))[1].click();
+      dialog = await overlay.getHarness(MatDialogHarness);
+      expect(await dialog.getTitleText()).toBe('Usunąć tag „prezent”?');
+      expect(await dialog.getText()).toContain('Tag zostanie usunięty z 2 pozycji.');
+      await (await button(dialog, 'Anuluj')).click();
+      await vi.waitFor(async () =>
+        expect(await overlay.getAllHarnesses(MatDialogHarness)).toEqual([]),
+      );
+      api.expectNone({ method: 'DELETE', url: `/api/tags/${gift.id}` });
+    });
+  });
 });
