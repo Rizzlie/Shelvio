@@ -23,6 +23,9 @@ export const errorMessageKeys = {
   'item.roleNotAllowed': marker('shared.errors.item.roleNotAllowed'),
   'item.creatorCreditedTwice': marker('shared.errors.item.creatorCreditedTwice'),
   'item.genreWrongType': marker('shared.errors.item.genreWrongType'),
+  'organisation.otherCollection': marker('shared.errors.organisation.otherCollection'),
+  'shelf.nameTaken': marker('shared.errors.shelf.nameTaken'),
+  'tag.nameTaken': marker('shared.errors.tag.nameTaken'),
 } as const satisfies { readonly [Code in ErrorCode]: `shared.errors.${Code}` };
 
 /** For an error without a code this app knows: an older API, a network failure, a bug. */
