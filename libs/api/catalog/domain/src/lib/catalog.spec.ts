@@ -1,8 +1,8 @@
 import { FakeClock } from '@shelvio/api/clock/testing';
 import { Collections } from '@shelvio/api/collections/domain';
-import { genres, items, users } from '@shelvio/api/db';
+import { genres, items, itemTags, users } from '@shelvio/api/db';
 import { useTestDatabase } from '@shelvio/api/db/testing';
-import { NotFound, ValidationFailed } from '@shelvio/api/errors';
+import { Conflict, NotFound, ValidationFailed } from '@shelvio/api/errors';
 import type { Actor } from '@shelvio/api/identity/domain';
 import {
   CreateItem,
@@ -12,7 +12,7 @@ import {
   UpdateItem,
   type UpdateItemRequest,
 } from '@shelvio/shared/contracts';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type * as z from 'zod';
 import { Catalog } from './catalog';
 
@@ -763,6 +763,150 @@ describe('Catalog: items', () => {
       expect(edited.genres).toEqual([retired]);
       expect(await catalog.listGenres('book')).not.toContainEqual(retired);
       expect(await catalog.listGenres('book')).toHaveLength(28);
+    });
+  });
+
+  describe('shelves and tags', () => {
+    /** The four operations of one kind, and what each refuses with. */
+    const KINDS = [
+      {
+        kind: 'shelf',
+        list: (actor: Actor, collectionId: string) => catalog.listShelves(actor, collectionId),
+        add: (actor: Actor, collectionId: string, name: string) =>
+          catalog.createShelf(actor, collectionId, { name }),
+        rename: (actor: Actor, id: string, name: string) =>
+          catalog.renameShelf(actor, id, { name }),
+        remove: (actor: Actor, id: string) => catalog.deleteShelf(actor, id),
+        nameTaken: 'shelf.nameTaken',
+      },
+      {
+        kind: 'tag',
+        list: (actor: Actor, collectionId: string) => catalog.listTags(actor, collectionId),
+        add: (actor: Actor, collectionId: string, name: string) =>
+          catalog.createTag(actor, collectionId, { name }),
+        rename: (actor: Actor, id: string, name: string) => catalog.renameTag(actor, id, { name }),
+        remove: (actor: Actor, id: string) => catalog.deleteTag(actor, id),
+        nameTaken: 'tag.nameTaken',
+      },
+    ] as const;
+
+    describe.each(KINDS)('$kind', ({ list, add, rename, remove, nameTaken }) => {
+      it('creates, lists in Polish alphabetical order, renames and deletes', async () => {
+        const { actor, collection } = await owner();
+
+        const salon = await add(actor, collection.id, '  Salon ');
+        const bathroom = await add(actor, collection.id, 'Łazienka');
+        await add(actor, collection.id, 'Lodówka');
+        await rename(actor, salon.id, 'Sypialnia');
+        await remove(actor, bathroom.id);
+
+        expect(salon).toEqual({ id: expect.any(String), name: 'Salon' });
+        expect(await list(actor, collection.id)).toEqual([
+          { id: expect.any(String), name: 'Lodówka', itemCount: 0 },
+          { id: salon.id, name: 'Sypialnia', itemCount: 0 },
+        ]);
+      });
+
+      it('sorts Polish letters after their base letter', async () => {
+        const { actor, collection } = await owner();
+        for (const name of ['Łazienka', 'Lodówka', 'Mansarda'])
+          await add(actor, collection.id, name);
+
+        expect((await list(actor, collection.id)).map(({ name }) => name)).toEqual([
+          'Lodówka',
+          'Łazienka',
+          'Mansarda',
+        ]);
+      });
+
+      it('keeps names unique in a collection ignoring case, not across collections', async () => {
+        const { actor, collection } = await owner();
+        const other = await collections.createCollection(actor, { name: 'Działka' });
+        const salon = await add(actor, collection.id, 'Salon');
+        const kitchen = await add(actor, collection.id, 'Kuchnia');
+        const taken = new Conflict(nameTaken, { field: 'name' });
+
+        await expect(add(actor, collection.id, 'SALON')).rejects.toEqual(taken);
+        await expect(rename(actor, kitchen.id, 'salon')).rejects.toEqual(taken);
+        expect(await rename(actor, salon.id, 'SALON')).toEqual({ id: salon.id, name: 'SALON' });
+        expect(await add(actor, other.id, 'Salon')).toMatchObject({ name: 'Salon' });
+      });
+
+      it('refuses a name that is empty or longer than 50 characters', async () => {
+        const { actor, collection } = await owner();
+        const invalid = new ValidationFailed('common.invalid', { field: 'name' });
+
+        await expect(add(actor, collection.id, '   ')).rejects.toEqual(invalid);
+        await expect(add(actor, collection.id, 'x'.repeat(51))).rejects.toEqual(invalid);
+        expect(await add(actor, collection.id, 'x'.repeat(50))).toMatchObject({
+          name: 'x'.repeat(50),
+        });
+      });
+
+      it("is NotFound in someone else's collection, a deleted one and for unknown ids", async () => {
+        const { actor, collection } = await owner();
+        const stranger = await person();
+        const salon = await add(actor, collection.id, 'Salon');
+
+        await expect(list(stranger, collection.id)).rejects.toBeInstanceOf(NotFound);
+        await expect(add(stranger, collection.id, 'Hol')).rejects.toBeInstanceOf(NotFound);
+        await expect(rename(stranger, salon.id, 'Hol')).rejects.toBeInstanceOf(NotFound);
+        await expect(remove(stranger, salon.id)).rejects.toBeInstanceOf(NotFound);
+        await expect(remove(actor, 'not-a-uuid')).rejects.toBeInstanceOf(NotFound);
+        await expect(remove(actor, '0193a0a0-0000-7000-8000-000000000000')).rejects.toBeInstanceOf(
+          NotFound,
+        );
+        await collections.deleteCollection(actor, collection.id);
+        await expect(rename(actor, salon.id, 'Hol')).rejects.toBeInstanceOf(NotFound);
+      });
+    });
+
+    it("counts a shelf's live items and leaves them without a shelf, unbumped, when it is deleted", async () => {
+      const { actor, collection } = await owner();
+      const salon = await catalog.createShelf(actor, collection.id, { name: 'Salon' });
+      const kept = await create(actor, collection.id, minimalBook);
+      const deleted = await create(actor, collection.id, minimalBook);
+      await create(actor, collection.id, minimalBook);
+      await database.db
+        .update(items)
+        .set({ shelfId: salon.id })
+        .where(inArray(items.id, [kept.id, deleted.id]));
+      await catalog.deleteItem(actor, deleted.id);
+
+      expect(await catalog.listShelves(actor, collection.id)).toEqual([{ ...salon, itemCount: 1 }]);
+
+      const before = await storedRow(kept.id);
+      await catalog.deleteShelf(actor, salon.id);
+
+      expect(await storedRow(kept.id)).toEqual({ ...before, shelfId: null });
+      expect(await catalog.listShelves(actor, collection.id)).toEqual([]);
+    });
+
+    it("counts a tag's live items and takes it off them, unbumped, when it is deleted", async () => {
+      const { actor, collection } = await owner();
+      const gift = await catalog.createTag(actor, collection.id, { name: 'prezent' });
+      const favourite = await catalog.createTag(actor, collection.id, { name: 'ulubione' });
+      const kept = await create(actor, collection.id, minimalBook);
+      const deleted = await create(actor, collection.id, minimalBook);
+      await database.db.insert(itemTags).values([
+        { itemId: kept.id, tagId: gift.id },
+        { itemId: kept.id, tagId: favourite.id },
+        { itemId: deleted.id, tagId: gift.id },
+      ]);
+      await catalog.deleteItem(actor, deleted.id);
+
+      expect(await catalog.listTags(actor, collection.id)).toEqual([
+        { ...gift, itemCount: 1 },
+        { ...favourite, itemCount: 1 },
+      ]);
+
+      const before = await storedRow(kept.id);
+      await catalog.deleteTag(actor, gift.id);
+
+      expect(await storedRow(kept.id)).toEqual(before);
+      expect(await database.db.select().from(itemTags).where(eq(itemTags.itemId, kept.id))).toEqual(
+        [{ itemId: kept.id, tagId: favourite.id }],
+      );
     });
   });
 

@@ -12,6 +12,10 @@ import {
   type Genre,
   type Item,
   type ItemType,
+  type OrganisationList,
+  type SaveOrganisationEntry,
+  type Shelf,
+  type Tag,
   type UpdateItem,
 } from '@shelvio/shared/contracts';
 import { and, desc, eq, isNull, lt, sql } from 'drizzle-orm';
@@ -28,6 +32,7 @@ import { BOOK_DETAILS } from './details/book-details';
 import type { ItemDetails, PreparedDetails } from './details/item-type-details';
 import { VINYL_DETAILS } from './details/vinyl-details';
 import { checkGenres, listGenres, loadGenres, writeGenres } from './genres';
+import { Organisation, SHELF, TAG } from './organisation';
 import { searchText } from './search-text';
 
 export interface CatalogDependencies {
@@ -140,7 +145,13 @@ function commonFields(row: ItemRow, collection: Collection, seesPurchaseDetails:
  * collection is `NotFound` like an unknown one.
  */
 export class Catalog {
-  constructor(private readonly deps: CatalogDependencies) {}
+  private readonly shelves: Organisation;
+  private readonly tags: Organisation;
+
+  constructor(private readonly deps: CatalogDependencies) {
+    this.shelves = new Organisation(SHELF, deps);
+    this.tags = new Organisation(TAG, deps);
+  }
 
   /**
    * Adds an item to a collection (`item:edit`): the `items` row, its details row, its credits
@@ -287,6 +298,46 @@ export class Catalog {
    */
   listGenres(itemType: ItemType): Promise<Genre[]> {
     return listGenres(this.deps.db, itemType);
+  }
+
+  /** The collection's shelves (`collection:view`) with their live items, by name. */
+  listShelves(actor: Actor, collectionId: string): Promise<OrganisationList> {
+    return this.shelves.list(actor, collectionId);
+  }
+
+  /** Adds a shelf (`organisation:manage`); `shelf.nameTaken` when the name is taken. */
+  createShelf(actor: Actor, collectionId: string, input: SaveOrganisationEntry): Promise<Shelf> {
+    return this.shelves.create(actor, collectionId, input);
+  }
+
+  /** Renames a shelf (`organisation:manage`); `shelf.nameTaken` when the name is taken. */
+  renameShelf(actor: Actor, id: string, input: SaveOrganisationEntry): Promise<Shelf> {
+    return this.shelves.rename(actor, id, input);
+  }
+
+  /** Deletes a shelf (`organisation:manage`); its items stay, without a shelf. */
+  deleteShelf(actor: Actor, id: string): Promise<void> {
+    return this.shelves.delete(actor, id);
+  }
+
+  /** The collection's tags (`collection:view`) with their live items, by name. */
+  listTags(actor: Actor, collectionId: string): Promise<OrganisationList> {
+    return this.tags.list(actor, collectionId);
+  }
+
+  /** Adds a tag (`organisation:manage`); `tag.nameTaken` when the name is taken. */
+  createTag(actor: Actor, collectionId: string, input: SaveOrganisationEntry): Promise<Tag> {
+    return this.tags.create(actor, collectionId, input);
+  }
+
+  /** Renames a tag (`organisation:manage`); `tag.nameTaken` when the name is taken. */
+  renameTag(actor: Actor, id: string, input: SaveOrganisationEntry): Promise<Tag> {
+    return this.tags.rename(actor, id, input);
+  }
+
+  /** Deletes a tag (`organisation:manage`), taking it off its items. */
+  deleteTag(actor: Actor, id: string): Promise<void> {
+    return this.tags.delete(actor, id);
   }
 
   /**

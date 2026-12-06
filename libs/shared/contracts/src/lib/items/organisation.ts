@@ -13,3 +13,39 @@ export const ORGANISATION_LIMITS = {
 
 /** A shelf's or a tag's name as typed: trimmed, then 1–50 characters, unique ignoring case. */
 export const OrganisationName = z.string().trim().min(1).max(ORGANISATION_LIMITS.name);
+
+/** A shelf as an item shows it. */
+export const Shelf = z.object({ id: z.uuid(), name: z.string() });
+export type Shelf = z.infer<typeof Shelf>;
+
+/** A tag as an item shows it. */
+export const Tag = z.object({ id: z.uuid(), name: z.string() });
+export type Tag = z.infer<typeof Tag>;
+
+/** A shelf or a tag in "Półki i tagi", with how many of the collection's items use it. */
+export const OrganisationEntry = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  /** Items that are not deleted. */
+  itemCount: z.number().int(),
+});
+export type OrganisationEntry = z.infer<typeof OrganisationEntry>;
+
+/**
+ * `GET /api/collections/{id}/shelves` and `/tags`: the collection's shelves or tags in Polish
+ * alphabetical order by name.
+ */
+export const OrganisationList = z.array(OrganisationEntry);
+export type OrganisationList = z.infer<typeof OrganisationList>;
+
+/**
+ * `POST /api/collections/{id}/shelves` and `/tags` (create), `PATCH /api/shelves/{id}` and
+ * `/api/tags/{id}` (rename). A name taken in the collection, whatever its case, is
+ * `shelf.nameTaken` or `tag.nameTaken`.
+ */
+export const SaveOrganisationEntry = z.object({ name: OrganisationName });
+export type SaveOrganisationEntry = z.infer<typeof SaveOrganisationEntry>;
+
+/** The `{id}` of the `/api/shelves/{id}` and `/api/tags/{id}` routes. */
+export const OrganisationParams = z.object({ id: z.uuid() });
+export type OrganisationParams = z.infer<typeof OrganisationParams>;
