@@ -1,14 +1,14 @@
 <ng-container *transloco="let t">
   @let text = kindText[kind()];
   <section [attr.aria-labelledby]="kind() + '-heading'">
-    <h2 [id]="kind() + '-heading'">{{ t(text.heading) }}</h2>
+    <h2 [id]="kind() + '-heading'">{{ t('collections.' + text.heading) }}</h2>
     <ul>
       @for (entry of entries().entries(); track entry.id) {
       <li>
         @if (editing() === entry.id) {
         <app-organisation-name-form
           [name]="entry.name"
-          [label]="text.name"
+          [label]="'collections.' + text.name"
           [nameTakenKey]="text.nameTaken"
           [save]="save"
           (closed)="editing.set(null)"
@@ -29,12 +29,12 @@
         }
       </li>
       } @empty { @if (entries().loaded()) {
-      <li class="empty">{{ t(text.empty) }}</li>
+      <li class="empty">{{ t('collections.' + text.empty) }}</li>
       } }
     </ul>
     @if (editing() === isNew) {
     <app-organisation-name-form
-      [label]="text.name"
+      [label]="'collections.' + text.name"
       [nameTakenKey]="text.nameTaken"
       [save]="save"
       (closed)="editing.set(null)"
@@ -42,7 +42,7 @@
     } @else {
     <button mat-button type="button" class="add" (click)="editing.set(isNew)">
       <mat-icon fontIcon="add" />
-      {{ t(text.add) }}
+      {{ t('collections.' + text.add) }}
     </button>
     }
   </section>

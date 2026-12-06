@@ -23,10 +23,10 @@ const NAME_ERRORS = {
   too_big: 'tooLong',
 } as const satisfies Record<string, string>;
 
-/** The message for each error but `nameTaken`, whose message the kind gives. */
+/** The message for each error but `nameTaken`, whose message the kind gives: full keys. */
 const NAME_ERROR_KEYS = {
-  required: marker('collections.name.required'),
-  tooLong: marker('collections.settings.organisation.tooLong'),
+  required: `collections.${marker('name.required', undefined, 'collections')}`,
+  tooLong: `collections.${marker('settings.organisation.tooLong', undefined, 'collections')}`,
 } as const;
 
 type NameError = keyof typeof NAME_ERROR_KEYS | 'nameTaken';

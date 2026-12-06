@@ -9,27 +9,33 @@ import { errorMessageKeys } from '@shelvio/web/shared/i18n';
 import { injectConfirm } from '@shelvio/web/shared/ui';
 import { OrganisationNameForm } from './organisation-name-form';
 
-/** The words of each list, as full translation keys. */
+/**
+ * The words of each list, as keys in the `collections` scope; `nameTaken` is a full key of the
+ * shared scope, for the name form.
+ */
 const KIND_TEXT = {
   shelves: {
-    heading: marker('collections.settings.organisation.shelves.heading'),
-    add: marker('collections.settings.organisation.shelves.add'),
-    name: marker('collections.settings.organisation.shelves.name'),
-    empty: marker('collections.settings.organisation.shelves.empty'),
-    deleteTitle: marker('collections.settings.organisation.shelves.deleteTitle'),
-    deleteMessage: marker('collections.settings.organisation.shelves.deleteMessage'),
+    heading: marker('settings.organisation.shelves.heading', undefined, 'collections'),
+    add: marker('settings.organisation.shelves.add', undefined, 'collections'),
+    name: marker('settings.organisation.shelves.name', undefined, 'collections'),
+    empty: marker('settings.organisation.shelves.empty', undefined, 'collections'),
+    deleteTitle: marker('settings.organisation.shelves.deleteTitle', undefined, 'collections'),
+    deleteMessage: marker('settings.organisation.shelves.deleteMessage', undefined, 'collections'),
     nameTaken: errorMessageKeys['shelf.nameTaken'],
   },
   tags: {
-    heading: marker('collections.settings.organisation.tags.heading'),
-    add: marker('collections.settings.organisation.tags.add'),
-    name: marker('collections.settings.organisation.tags.name'),
-    empty: marker('collections.settings.organisation.tags.empty'),
-    deleteTitle: marker('collections.settings.organisation.tags.deleteTitle'),
-    deleteMessage: marker('collections.settings.organisation.tags.deleteMessage'),
+    heading: marker('settings.organisation.tags.heading', undefined, 'collections'),
+    add: marker('settings.organisation.tags.add', undefined, 'collections'),
+    name: marker('settings.organisation.tags.name', undefined, 'collections'),
+    empty: marker('settings.organisation.tags.empty', undefined, 'collections'),
+    deleteTitle: marker('settings.organisation.tags.deleteTitle', undefined, 'collections'),
+    deleteMessage: marker('settings.organisation.tags.deleteMessage', undefined, 'collections'),
     nameTaken: errorMessageKeys['tag.nameTaken'],
   },
 } as const satisfies Record<OrganisationKind, Record<string, string>>;
+
+/** The delete button's word, also the confirmation's. */
+const DELETE = marker('settings.organisation.delete', undefined, 'collections');
 
 /** What `editing` holds while "+ Nowa półka" / "+ Nowy tag" is open; otherwise an entry's id. */
 const NEW = 'new';
@@ -68,10 +74,10 @@ export class OrganisationSection {
   protected async delete({ id, name, itemCount }: OrganisationEntry): Promise<void> {
     const text = KIND_TEXT[this.kind()];
     const confirmed = await this.confirm({
-      title: this.transloco.translate(text.deleteTitle, { name }),
-      message: this.transloco.translate(text.deleteMessage, { count: itemCount }),
+      title: this.transloco.translate(`collections.${text.deleteTitle}`, { name }),
+      message: this.transloco.translate(`collections.${text.deleteMessage}`, { count: itemCount }),
       cancel: this.transloco.translate('shared.actions.cancel'),
-      confirm: this.transloco.translate('collections.settings.organisation.delete'),
+      confirm: this.transloco.translate(`collections.${DELETE}`),
       destructive: true,
     });
     if (confirmed) await this.entries().remove(id);
