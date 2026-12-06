@@ -34,7 +34,8 @@ const VIEW = marker('add.view', undefined, 'catalog');
 /**
  * "Dodaj pozycję" (UI brief 3.4): the header with "Do kolekcji", and for now only the "Ręcznie"
  * tab with the empty item form (Szukaj and Skanuj come with tickets 11 and 21). Query
- * parameters carry where "Dodaj" was pressed: `collection`, `itemType` and `ownershipStatus`.
+ * parameters carry where "Dodaj" was pressed: `collection`, `itemType`, `ownershipStatus` and
+ * `shelf`, which counts only in its own collection.
  * After saving, the form starts over with the type and collection kept, and a snackbar offers
  * the new item. Leaving with unsaved changes asks first (`confirmDiscard` on the route).
  */
@@ -60,6 +61,7 @@ export class AddItemPage implements HasUnsavedChanges {
   readonly collection = input<string>();
   readonly itemType = input<string>();
   readonly ownershipStatus = input<string>();
+  readonly shelf = input<string>();
 
   private readonly collections = inject(CollectionsStore);
   private readonly items = inject(ItemsClient);
@@ -74,7 +76,7 @@ export class AddItemPage implements HasUnsavedChanges {
   protected readonly activeTab: TabId = 'manual';
 
   /** "Do kolekcji": the collection from the context if it may be added to, else the first one. */
-  private readonly target = linkedSignal(() => {
+  protected readonly target = linkedSignal(() => {
     const targets = this.targets();
     return targets.find(({ id }) => id === this.collection())?.id ?? targets[0]?.id ?? '';
   });
@@ -85,7 +87,14 @@ export class AddItemPage implements HasUnsavedChanges {
     () => OwnershipStatus.safeParse(this.ownershipStatus()).data ?? 'owned',
   );
 
-  private readonly model = linkedSignal(() => emptyItemForm(this.startType(), this.startStatus()));
+  /** The context's shelf, when its collection is one items may be added to. */
+  private readonly startShelf = computed(() =>
+    this.targets().some(({ id }) => id === this.collection()) ? (this.shelf() ?? '') : '',
+  );
+
+  private readonly model = linkedSignal(() =>
+    emptyItemForm(this.startType(), this.startStatus(), this.startShelf()),
+  );
   protected readonly itemForm = form(this.model, itemFormSchema);
 
   readonly unsavedChanges = computed(() => this.itemForm().dirty());
@@ -102,13 +111,21 @@ export class AddItemPage implements HasUnsavedChanges {
     if (this.itemForm().invalid()) this.scrollToFirstError();
   }
 
+  /** After "Do kolekcji" changes: the shelf and tags were the other collection's. */
+  protected leaveOrganisation(): void {
+    const form = this.itemForm;
+    form.shelf().value.set('');
+    form.tags().value.set([]);
+  }
+
   protected cancel(): void {
     this.location.back();
   }
 
-  /** An empty form again, of the same type, for the next item. */
+  /** An empty form again, of the same type and on the same shelf, for the next item. */
   private startOver(): void {
-    this.model.set(emptyItemForm(this.model().itemType, this.startStatus()));
+    const { itemType, shelf } = this.model();
+    this.model.set(emptyItemForm(itemType, this.startStatus(), shelf));
     this.itemForm().reset();
   }
 

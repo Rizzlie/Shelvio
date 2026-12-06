@@ -12,6 +12,8 @@ export interface AddItemContext {
   readonly collection?: string;
   readonly itemType?: ItemType;
   readonly ownershipStatus?: OwnershipStatus;
+  /** A shelf of `collection`. */
+  readonly shelf?: string;
 }
 
 /** Router commands for an item's own page. */

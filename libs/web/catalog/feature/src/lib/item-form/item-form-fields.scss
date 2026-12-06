@@ -189,3 +189,9 @@ section h2 {
     padding: 16px;
   }
 }
+
+/* Organizacja: Półka, Tagi and Gatunki, one under another. */
+.organisation {
+  display: grid;
+  gap: 16px;
+}

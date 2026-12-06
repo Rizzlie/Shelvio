@@ -186,7 +186,11 @@
         <span class="number" aria-hidden="true">{{ numbers.organisation }}</span>
         <h2 id="section-organisation-title">{{ t('form.sections.organisation') }}</h2>
       </header>
-      <app-genres-field [genres]="form().genres" [itemType]="model().itemType" />
+      <div class="organisation">
+        <app-shelf-field [shelf]="form().shelf" [collectionId]="collectionId()" />
+        <app-tags-field [tags]="form().tags" [collectionId]="collectionId()" />
+        <app-genres-field [genres]="form().genres" [itemType]="model().itemType" />
+      </div>
     </section>
 
     <section id="section-notes" aria-labelledby="section-notes-title">

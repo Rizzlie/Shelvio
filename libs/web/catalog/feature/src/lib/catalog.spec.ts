@@ -14,6 +14,8 @@ import type {
   Creator,
   Genre,
   Item,
+  OrganisationList,
+  Tag,
   UpdateItemRequest,
 } from '@shelvio/shared/contracts';
 import { provideDateFormat } from '@shelvio/web/shared/formatting';
@@ -95,6 +97,20 @@ const crime: Genre = {
 };
 /** The books' list as the API offers it, shortened. */
 const bookGenres = [crime, scienceFiction, fantasy];
+
+const salon = { id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4ea0', name: 'Salon' };
+const bedroom = { id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4ea1', name: 'Sypialnia' };
+const gift: Tag = { id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4eb0', name: 'prezent' };
+const favourite: Tag = { id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4eb1', name: 'ulubione' };
+/** Dom's shelves and tags as the API lists them. */
+const domShelves: OrganisationList = [
+  { ...salon, itemCount: 2 },
+  { ...bedroom, itemCount: 0 },
+];
+const domTags: OrganisationList = [
+  { ...gift, itemCount: 1 },
+  { ...favourite, itemCount: 0 },
+];
 
 /** How long to wait for a lazily loaded page and its translations. */
 const lazyPage = { timeout: 3000 };
@@ -287,11 +303,22 @@ describe('catalog', () => {
   /** Waits for "Odrzucić zmiany?". */
   const asksToDiscard = () => vi.waitFor(() => expect(dialogTitle()).toBe('Odrzucić zmiany?'));
 
-  /** Opens the item page or "Edytuj pozycję" at `url` and answers the item it asks for. */
-  async function openItemAt(url: string, item: Item) {
+  /** Answers the item form's request for its collection's shelves. */
+  const answerShelves = (collection: Collection, shelves: OrganisationList = []) =>
+    vi.waitFor(
+      () => api.expectOne(`/api/collections/${collection.id}/shelves`).flush(shelves),
+      lazyPage,
+    );
+
+  /**
+   * Opens the item page or "Edytuj pozycję" at `url` and answers the item it asks for, and the
+   * shelves of its collection for the form.
+   */
+  async function openItemAt(url: string, item: Item, shelves?: OrganisationList) {
     const navigation = harness.navigateByUrl(url);
     await vi.waitFor(() => api.expectOne(`/api/items/${item.id}`).flush(item), lazyPage);
     await navigation;
+    if (url.endsWith('/edit')) await answerShelves(item.collection, shelves);
     // The page shows once the catalog scope's translations are in.
     await vi.waitFor(() => expect(root().querySelector('h1')).not.toBeNull(), lazyPage);
   }
@@ -304,13 +331,14 @@ describe('catalog', () => {
 
   describe('"Dodaj pozycję"', () => {
     /** Opens the page at `url` and answers the collections "Do kolekcji" offers. */
-    async function openAddItem(url: string) {
+    async function openAddItem(url: string, shelves?: OrganisationList) {
       const navigation = harness.navigateByUrl(url);
       await vi.waitFor(
         () => api.expectOne({ method: 'GET', url: '/api/collections' }).flush([dom, plyty]),
         lazyPage,
       );
       await navigation;
+      await answerShelves(url.includes(plyty.id) ? plyty : dom, shelves);
       // The type's own fields come last, through their outlet, each with its translations: once
       // they are there, so is the whole form.
       await vi.waitFor(
@@ -369,6 +397,8 @@ describe('catalog', () => {
         notes: 'Prezent',
         credits: [],
         genreIds: [],
+        shelfId: null,
+        tagIds: [],
         book: {
           subtitle: null,
           publisher: 'Wydawnictwo Literackie',
@@ -675,6 +705,156 @@ describe('catalog', () => {
         expect(body.genreIds).toEqual([]);
       });
     });
+
+    describe('Półka i Tagi', () => {
+      /** The shelf the "Półka" select shows. */
+      const shelfShown = () =>
+        root().querySelector('app-shelf-field .mat-mdc-select-value')?.textContent?.trim();
+
+      async function chooseShelf(label: string) {
+        root().querySelector<HTMLElement>('app-shelf-field .mat-mdc-select-trigger')?.click();
+        await pick(label);
+      }
+
+      const tagSearch = () => {
+        const input = root().querySelector<HTMLInputElement>('app-tags-field input');
+        if (!input) throw new Error('No tag search');
+        return input;
+      };
+
+      /** Focuses "Tagi", which asks for the collection's tags, and answers them. */
+      async function openTags(tags: OrganisationList) {
+        tagSearch().focus();
+        tagSearch().dispatchEvent(new Event('focus'));
+        await vi.waitFor(() =>
+          api.expectOne({ method: 'GET', url: `/api/collections/${dom.id}/tags` }).flush(tags),
+        );
+        await harness.fixture.whenStable();
+      }
+
+      async function searchTag(query: string) {
+        tagSearch().value = query;
+        tagSearch().dispatchEvent(new Event('input'));
+        await harness.fixture.whenStable();
+      }
+
+      /** The texts of the open tag autocomplete's options. */
+      const tagOptions = () =>
+        [...document.querySelectorAll('.mat-mdc-autocomplete-panel mat-option')].map((option) =>
+          option.textContent?.replace(/\s+/g, ' ').trim(),
+        );
+
+      const tagChips = () =>
+        [...root().querySelectorAll('app-tags-field mat-chip-row')].map((chip) =>
+          chip.textContent?.replace(/\s+/g, ' ').trim(),
+        );
+
+      it('puts the item on a shelf, picks a tag, creates one, and sends their ids', async () => {
+        await openAddItem(`/add?collection=${dom.id}`, domShelves);
+        expect(shelfShown()).toBe('Bez półki');
+
+        await chooseShelf('Sypialnia');
+        expect(shelfShown()).toBe('Sypialnia');
+        await openTags(domTags);
+        await searchTag('ULU');
+        expect(tagOptions()).toEqual(['ulubione', 'Utwórz tag „ULU”']);
+        await pick('ulubione');
+        await searchTag('do-sprzedania');
+        expect(tagOptions()).toEqual(['Utwórz tag „do-sprzedania”']);
+        await pick('Utwórz tag');
+        const created = api.expectOne({ method: 'POST', url: `/api/collections/${dom.id}/tags` });
+        expect(created.request.body).toEqual({ name: 'do-sprzedania' });
+        const forSale = { id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4eb2', name: 'do-sprzedania' };
+        created.flush(forSale);
+        await vi.waitFor(() =>
+          api
+            .expectOne({ method: 'GET', url: `/api/collections/${dom.id}/tags` })
+            .flush([...domTags, { ...forSale, itemCount: 0 }]),
+        );
+        await vi.waitFor(() => expect(tagChips()).toEqual(['ulubione', 'do-sprzedania']));
+        // A name the collection has, whatever its case, offers no "Utwórz tag".
+        await searchTag('Prezent');
+        expect(tagOptions()).toEqual(['prezent']);
+        await searchTag('');
+
+        await type('Tytuł', 'Bieguni');
+        save();
+        const body = await answerCreate(dom, {
+          ...common,
+          itemType: 'book',
+          title: 'Bieguni',
+          book: emptyBook,
+        });
+        expect(body).toMatchObject({ shelfId: bedroom.id, tagIds: [favourite.id, forSale.id] });
+      });
+
+      it('adds a shelf with "+ Nowa półka" and chooses it, telling a taken name', async () => {
+        await openAddItem(`/add?collection=${dom.id}`, domShelves);
+
+        await chooseShelf('Nowa półka');
+        await vi.waitFor(() => expect(dialogTitle()).toBe('Nowa półka'));
+        expect(shelfShown()).toBe('Bez półki');
+        const name = document.querySelector<HTMLInputElement>('app-new-shelf-dialog input');
+        if (!name) throw new Error('No shelf name');
+        const typeName = async (value: string) => {
+          name.value = value;
+          name.dispatchEvent(new Event('input'));
+          await harness.fixture.whenStable();
+        };
+        await typeName('salon');
+        press('Utwórz');
+        await vi.waitFor(() =>
+          api.expectOne({ method: 'POST', url: `/api/collections/${dom.id}/shelves` }).flush(
+            {
+              type: 'about:blank',
+              title: 'Conflict',
+              status: 409,
+              code: 'shelf.nameTaken',
+              params: { field: 'name' },
+            },
+            { status: 409, statusText: 'Conflict' },
+          ),
+        );
+        await vi.waitFor(() =>
+          expect(document.body.textContent).toContain(
+            'Półka o tej nazwie już istnieje w tej kolekcji.',
+          ),
+        );
+
+        await typeName('Przedpokój');
+        press('Utwórz');
+        const hall = { id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4ea2', name: 'Przedpokój' };
+        await vi.waitFor(() => {
+          const request = api.expectOne({
+            method: 'POST',
+            url: `/api/collections/${dom.id}/shelves`,
+          });
+          expect(request.request.body).toEqual({ name: 'Przedpokój' });
+          request.flush(hall);
+        });
+        await answerShelves(dom, [...domShelves, { ...hall, itemCount: 0 }]);
+
+        await vi.waitFor(() => expect(dialogTitle()).toBeNull());
+        await vi.waitFor(() => expect(shelfShown()).toBe('Przedpokój'));
+        expect(text()).toContain('Niezapisane zmiany');
+      });
+
+      it('starts on the shelf the context names, and clears it when the collection changes', async () => {
+        await openAddItem(`/add?collection=${dom.id}&shelf=${salon.id}`, domShelves);
+        await vi.waitFor(() => expect(shelfShown()).toBe('Salon'));
+
+        root().querySelector<HTMLElement>('header mat-select .mat-mdc-select-trigger')?.click();
+        // Not `pick`: the page settles only once Płyty's shelves are answered.
+        await vi.waitFor(() =>
+          options()
+            .find(({ text }) => text === 'Płyty')
+            ?.option.click(),
+        );
+        await answerShelves(plyty);
+
+        await vi.waitFor(() => expect(shelfShown()).toBe('Bez półki'));
+      });
+    });
   });
 
   describe('the item page', () => {
@@ -863,12 +1043,14 @@ describe('catalog', () => {
       notes: 'Prezent',
       credits: [{ creator: tokarczuk, role: 'author', position: 0 }],
       genres: [fantasy],
+      shelf: salon,
+      tags: [gift],
       book: { ...emptyBook, publisher: 'Iskry', year: 1961, isbn13: '9788370541538' },
     };
     const editUrl = `/items/${saved.id}/edit`;
 
     it('holds the saved item without Typ, and saves every field', async () => {
-      await openItemAt(editUrl, saved);
+      await openItemAt(editUrl, saved, domShelves);
 
       expect(root().querySelector('h1')?.textContent).toBe('Edytuj pozycję');
       expect(field('Tytuł')?.value).toBe('Solaris');
@@ -882,6 +1064,12 @@ describe('catalog', () => {
       expect(creditRows()[0].querySelector('input')).toBeNull();
       expect(roleOf(0)).toBe('autor');
       expect(genreChips()).toEqual(['Fantasy']);
+      await vi.waitFor(() =>
+        expect(
+          root().querySelector('app-shelf-field .mat-mdc-select-value')?.textContent?.trim(),
+        ).toBe('Salon'),
+      );
+      expect(root().querySelector('app-tags-field mat-chip-row')?.textContent).toContain('prezent');
       expect(await page.getAllHarnesses(MatButtonToggleHarness.with({ text: 'Winyl' }))).toEqual(
         [],
       );
@@ -910,6 +1098,8 @@ describe('catalog', () => {
         notes: 'Prezent',
         credits: [{ creatorId: tokarczuk.id, role: 'author' }],
         genreIds: [fantasy.id],
+        shelfId: salon.id,
+        tagIds: [gift.id],
         book: {
           subtitle: null,
           publisher: 'Iskry',

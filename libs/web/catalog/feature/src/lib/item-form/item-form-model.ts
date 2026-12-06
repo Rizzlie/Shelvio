@@ -7,6 +7,7 @@ import {
   ItemType,
   type OwnershipStatus,
   type Priority,
+  type Tag,
 } from '@shelvio/shared/contracts';
 import { formatAmount, fromIsoDate, parseAmount, toIsoDate } from '@shelvio/web/shared/formatting';
 import {
@@ -40,6 +41,10 @@ export interface CommonFormModel {
   credits: CreditFormModel[];
   /** "Gatunki": whole genres, so a retired one an item keeps still shows its name. */
   genres: Genre[];
+  /** "Półka": the shelf's id, `''` for "Bez półki". */
+  shelf: string;
+  /** "Tagi": whole tags, so the chips show their names. */
+  tags: Tag[];
 }
 
 /**
@@ -50,10 +55,14 @@ export interface CommonFormModel {
  */
 export type ItemFormModel = CommonFormModel & ItemTypeModels;
 
-/** An empty form for a new item of `itemType`, Mam unless the context says Chcę mieć. */
+/**
+ * An empty form for a new item of `itemType`, Mam unless the context says Chcę mieć, on the
+ * context's shelf if it has one.
+ */
 export const emptyItemForm = (
   itemType: ItemType,
   ownershipStatus: OwnershipStatus,
+  shelf = '',
 ): ItemFormModel => ({
   itemType,
   title: '',
@@ -66,6 +75,8 @@ export const emptyItemForm = (
   notes: '',
   credits: [],
   genres: [],
+  shelf,
+  tags: [],
   ...emptyTypeModels(),
 });
 
@@ -85,6 +96,8 @@ export const itemFormOf = (item: Item): ItemFormModel => ({
   notes: fromText(item.notes),
   credits: creditFormOf(item.credits),
   genres: [...item.genres],
+  shelf: item.shelf?.id ?? '',
+  tags: [...item.tags],
   ...typeModelsOf(item),
 });
 
@@ -131,6 +144,8 @@ export function toCreateItem(model: ItemFormModel): CreateItemRequest {
     notes: text(model.notes),
     credits: toCredits(model.credits),
     genreIds: model.genres.map(({ id }) => id),
+    shelfId: model.shelf || null,
+    tagIds: model.tags.map(({ id }) => id),
     ...typeRequest(model.itemType, model[model.itemType]),
   };
 }
