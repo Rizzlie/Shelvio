@@ -23,6 +23,7 @@ import { enumCheck, primaryId, textEnum, timestamps } from '../../columns';
 import { collections } from '../collections';
 import { users } from '../identity';
 import { trimmedText } from './columns';
+import { shelves } from './shelves';
 
 /**
  * Every item, whatever its type: the fields all types share (ADR-0002). Each item has exactly one
@@ -48,6 +49,8 @@ export const items = pgTable(
     purchasePriceMinor: integer(),
     purchaseCurrency: textEnum(Currency.options),
     notes: text(),
+    /** The shelf the item stands on, in its own collection (Catalog's rule); none when deleted. */
+    shelfId: uuid().references(() => shelves.id, { onDelete: 'set null' }),
     /**
      * Lowercased, unaccented text of the item's searchable fields, kept by Catalog on every
      * change. Nothing queries it until `mvp-browse` adds search and its trigram index.
@@ -69,6 +72,10 @@ export const items = pgTable(
     index('items_collection_id_idx')
       .on(t.collectionId, t.id)
       .where(sql`${t.deletedAt} IS NULL`),
+    // Serves the shelf's item count and the `SET NULL` when a shelf is deleted.
+    index('items_shelf_id_idx')
+      .on(t.shelfId)
+      .where(sql`${t.shelfId} IS NOT NULL`),
     enumCheck('items_item_type_check', t.itemType, ItemType.options),
     enumCheck('items_ownership_status_check', t.ownershipStatus, OwnershipStatus.options),
     enumCheck('items_priority_check', t.priority, Priority.options),

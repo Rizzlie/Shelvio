@@ -4,3 +4,4 @@ export * from './genres';
 export * from './item-fields';
 export * from './items';
 export * from './vinyl';
+export * from './organisation';
