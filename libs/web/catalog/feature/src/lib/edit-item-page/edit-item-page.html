@@ -3,7 +3,7 @@
     <header>
       <h1>{{ t('edit.title') }}</h1>
     </header>
-    <app-item-form-fields [form]="itemForm" />
+    <app-item-form-fields [form]="itemForm" [collectionId]="item().collection.id" />
     <app-save-bar [form]="itemForm" (cancelled)="cancel()" />
   </form>
 </ng-container>

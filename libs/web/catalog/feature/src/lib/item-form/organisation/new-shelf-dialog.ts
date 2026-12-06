@@ -1,0 +1,85 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { form, FormField, submit, validate } from '@angular/forms/signals';
+import { MatButton } from '@angular/material/button';
+import {
+  MAT_DIALOG_DATA,
+  MatDialogActions,
+  MatDialogClose,
+  MatDialogContent,
+  MatDialogRef,
+  MatDialogTitle,
+} from '@angular/material/dialog';
+import { MatError, MatFormField, MatLabel } from '@angular/material/form-field';
+import { MatInput } from '@angular/material/input';
+import { TranslocoDirective } from '@jsverse/transloco';
+import { marker } from '@jsverse/transloco-keys-manager/marker';
+import { OrganisationName, type Shelf } from '@shelvio/shared/contracts';
+import { errorMessageKeys, problemOf } from '@shelvio/web/shared/i18n';
+import { catalogScope } from '../../catalog-scope';
+
+export interface NewShelfData {
+  /** Adds the shelf to the item's collection. */
+  readonly create: (name: string) => Promise<Shelf>;
+}
+
+/** The contract's Zod issue codes, and a name the API says is taken, as full translation keys. */
+const ERROR_KEYS: Readonly<Record<string, string>> = {
+  too_small: marker('catalog.form.newShelf.required'),
+  too_big: marker('catalog.form.newShelf.tooLong'),
+  nameTaken: errorMessageKeys['shelf.nameTaken'],
+};
+
+/**
+ * "+ Nowa półka" from the item form: one name field following the API's `OrganisationName`
+ * (trimmed, 1–50 characters) and "Utwórz". A name the collection already has shows under the
+ * field. Closes with the new shelf, or with nothing when given up.
+ */
+@Component({
+  imports: [
+    FormField,
+    MatButton,
+    MatDialogActions,
+    MatDialogClose,
+    MatDialogContent,
+    MatDialogTitle,
+    MatError,
+    MatFormField,
+    MatInput,
+    MatLabel,
+    TranslocoDirective,
+  ],
+  providers: [catalogScope],
+  selector: 'app-new-shelf-dialog',
+  templateUrl: './new-shelf-dialog.html',
+})
+export class NewShelfDialog {
+  private readonly data = inject<NewShelfData>(MAT_DIALOG_DATA);
+  private readonly dialog = inject<MatDialogRef<NewShelfDialog, Shelf>>(MatDialogRef);
+
+  protected readonly shelfForm = form(signal({ name: '' }), (path) =>
+    validate(path.name, ({ value }) => {
+      const [issue] = OrganisationName.safeParse(value()).error?.issues ?? [];
+      return issue && { kind: issue.code };
+    }),
+  );
+
+  protected readonly errorKey = computed(() => {
+    const [error] = this.shelfForm.name().errors();
+    return error && (ERROR_KEYS[error.kind] ?? ERROR_KEYS['too_small']);
+  });
+
+  protected create(event: Event): void {
+    event.preventDefault();
+    submit(this.shelfForm, async () => {
+      try {
+        this.dialog.close(await this.data.create(this.shelfForm.name().value().trim()));
+        return undefined;
+      } catch (error) {
+        if (problemOf(error)?.code === 'shelf.nameTaken') {
+          return { kind: 'nameTaken', fieldTree: this.shelfForm.name };
+        }
+        throw error;
+      }
+    });
+  }
+}
