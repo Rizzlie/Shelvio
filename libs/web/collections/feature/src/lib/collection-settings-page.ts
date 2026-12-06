@@ -3,7 +3,7 @@ import { MatTabLink, MatTabNav, MatTabNavPanel } from '@angular/material/tabs';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
-import { injectOpenedCollection } from './opened-collection';
+import { injectOpenedCollection } from './collection-frame';
 
 /**
  * The settings tabs, each a child route; only the active tab's content is shown. `mvp-sharing`

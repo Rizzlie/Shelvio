@@ -1,6 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 import { OrganisationStore } from '@shelvio/web/catalog/data-access';
-import { injectOpenedCollection } from '../opened-collection';
+import { injectOpenedCollection } from '../collection-frame';
 import { OrganisationSection } from './organisation-section';
 
 /**

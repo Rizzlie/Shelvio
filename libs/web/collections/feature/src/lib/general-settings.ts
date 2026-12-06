@@ -12,7 +12,7 @@ import { CollectionsStore } from '@shelvio/web/collections/data-access';
 import { firstValueFrom } from 'rxjs';
 import { nameErrorKey, validCollectionName } from './collection-name';
 import { type DeleteCollectionData, DeleteCollectionDialog } from './delete-collection-dialog';
-import { injectOpenedCollection } from './opened-collection';
+import { injectOpenedCollection } from './collection-frame';
 
 /** Snackbar messages, in the `collections` scope. */
 const SAVED = marker('settings.general.saved', undefined, 'collections');

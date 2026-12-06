@@ -1,5 +1,5 @@
-@if (collection(); as collection) {
-<router-outlet [appOpenedCollection]="collection" />
+@if (found()) {
+<router-outlet />
 } @else if (opened().state === 'loading') {
 <mat-progress-bar mode="indeterminate" />
 }

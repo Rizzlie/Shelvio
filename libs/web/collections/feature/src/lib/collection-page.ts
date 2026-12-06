@@ -6,7 +6,7 @@ import { TranslocoDirective } from '@jsverse/transloco';
 import type { ItemType } from '@shelvio/shared/contracts';
 import { ADD_ITEM_PATH, collectionItems, itemLink } from '@shelvio/web/catalog/data-access';
 import { collectionSettingsLink } from '@shelvio/web/collections/data-access';
-import { injectOpenedCollection } from './opened-collection';
+import { injectOpenedCollection } from './collection-frame';
 import { ROLE_KEYS } from './role-keys';
 
 /** The Material Symbols icon beside each item in the list. */

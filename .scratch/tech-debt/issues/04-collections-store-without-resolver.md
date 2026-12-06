@@ -17,5 +17,5 @@
 
 - An open item page keeps showing its collection's old name after a rename until the item is opened again. This was accepted in the review, since a rename happens on another page.
 - 04 landed first, so `notFoundOnPageLoad` stays for `itemResolver`; 05 removes it.
-- `byId(id)` answers a `CollectionById` (`loading` / `found` / `missing`). `CollectionFrame`, the `collections/:collectionId` route's component, shows the progress bar, sends a missing collection to "Nie znaleziono", and hands the found one to the pages below through a directive on its outlet (`injectOpenedCollection()`), so they never see a collection that isn't there.
+- `byId(id)` answers a `CollectionById` (`loading` / `found` / `missing`). `CollectionFrame`, the `collections/:collectionId` route's component, shows the progress bar, sends a missing collection to "Nie znaleziono", and renders its outlet only once the collection is found; the pages below read it from the frame with `injectOpenedCollection()`.
 - The redirect waits while a navigation is on its way, so deleting a collection lands on `/` and not on "Nie znaleziono" when the reloaded list arrives first.
