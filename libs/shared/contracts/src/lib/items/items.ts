@@ -5,12 +5,13 @@ import { Credit, CreditsInput } from './credits';
 import { Genre, GenreIdsInput } from './genres';
 import { IsoDate, ITEM_LIMITS, ItemType, Money, OwnershipStatus, Priority } from './item-fields';
 import { optional, optionalText } from './optional';
+import { Shelf, ShelfIdInput, Tag, TagIdsInput } from './organisation';
 import { VinylDetails, VinylDetailsInput } from './vinyl';
 
 /*
  * Items (ADR-0002): fields every item has, plus a nested `book` or `vinyl` object chosen by
- * `itemType`, the credits and the genres. Shelf, tags, cover and photo join the contracts with
- * their own tickets. A new item type adds its file beside `book.ts` and a variant to `CreateItem` and `Item`.
+ * `itemType`, the credits, the genres, the shelf and the tags. Cover and photo join the contracts
+ * with their own tickets. A new item type adds its file beside `book.ts` and a variant to `CreateItem` and `Item`.
  */
 
 /** The item's title: trimmed, then 1–500 characters. */
@@ -33,6 +34,10 @@ const ItemFieldsInput = z.object({
   credits: CreditsInput,
   /** Genres of the item's type, any number or none (`item.genreWrongType` for another type's). */
   genreIds: GenreIdsInput,
+  /** A shelf of the item's collection, or none (`organisation.otherCollection` for another's). */
+  shelfId: ShelfIdInput,
+  /** Tags of the item's collection, any number or none (`organisation.otherCollection`). */
+  tagIds: TagIdsInput,
 });
 
 /**
@@ -103,6 +108,9 @@ const ItemFields = z.object({
   credits: z.array(Credit),
   /** In their list's order, retired ones included. */
   genres: z.array(Genre),
+  shelf: Shelf.nullable(),
+  /** In Polish alphabetical order. */
+  tags: z.array(Tag),
   /** The item's collection, with the actor's role in it for the role chip. */
   collection: Collection,
   externalIds: ExternalIds,

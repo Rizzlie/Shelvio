@@ -12,7 +12,7 @@ import {
   UpdateItem,
   type UpdateItemRequest,
 } from '@shelvio/shared/contracts';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type * as z from 'zod';
 import { Catalog } from './catalog';
 
@@ -105,6 +105,8 @@ describe('Catalog: items', () => {
         notes: 'Pierwszy tom.',
         credits: [],
         genres: [],
+        shelf: null,
+        tags: [],
         collection: { id: collection.id, name: 'Dom', role: 'owner' },
         externalIds: {},
         createdAt: expect.any(String),
@@ -861,16 +863,84 @@ describe('Catalog: items', () => {
       });
     });
 
+    it('puts an item on a shelf with tags, replaces them on edit and clears them with none', async () => {
+      const { actor, collection } = await owner();
+      const salon = await catalog.createShelf(actor, collection.id, { name: 'Salon' });
+      const bedroom = await catalog.createShelf(actor, collection.id, { name: 'Sypialnia' });
+      const gift = await catalog.createTag(actor, collection.id, { name: 'prezent' });
+      const favourite = await catalog.createTag(actor, collection.id, { name: 'ulubione' });
+      const forSale = await catalog.createTag(actor, collection.id, { name: 'do-sprzedania' });
+
+      const item = await create(actor, collection.id, {
+        ...minimalBook,
+        shelfId: salon.id,
+        tagIds: [favourite.id, gift.id, favourite.id],
+      });
+      expect(item).toMatchObject({ shelf: salon, tags: [gift, favourite] });
+      expect(await catalog.getItem(actor, item.id)).toEqual(item);
+
+      const moved = await update(actor, item.id, {
+        ...minimalBook,
+        shelfId: bedroom.id,
+        tagIds: [forSale.id],
+      });
+      expect(moved).toMatchObject({ shelf: bedroom, tags: [forSale] });
+
+      const cleared = await update(actor, item.id, minimalBook);
+      expect(cleared).toMatchObject({ shelf: null, tags: [] });
+      expect(await catalog.listShelves(actor, collection.id)).toEqual([
+        { ...salon, itemCount: 0 },
+        { ...bedroom, itemCount: 0 },
+      ]);
+    });
+
+    it("refuses another collection's shelf or tag, on create and on edit, and saves nothing", async () => {
+      const { actor, collection } = await owner();
+      const other = await collections.createCollection(actor, { name: 'Działka' });
+      const ownShelf = await catalog.createShelf(actor, collection.id, { name: 'Salon' });
+      const foreignShelf = await catalog.createShelf(actor, other.id, { name: 'Szopa' });
+      const foreignTag = await catalog.createTag(actor, other.id, { name: 'prezent' });
+      const item = await create(actor, collection.id, { ...minimalBook, shelfId: ownShelf.id });
+
+      await expect(
+        create(actor, collection.id, { ...minimalBook, shelfId: foreignShelf.id }),
+      ).rejects.toEqual(
+        new ValidationFailed('organisation.otherCollection', {
+          field: 'shelfId',
+          shelfId: foreignShelf.id,
+        }),
+      );
+      await expect(
+        update(actor, item.id, { ...minimalBook, tagIds: [foreignTag.id] }),
+      ).rejects.toEqual(
+        new ValidationFailed('organisation.otherCollection', {
+          field: 'tagIds',
+          tagId: foreignTag.id,
+        }),
+      );
+      expect((await catalog.listCollectionItems(actor, collection.id)).items).toHaveLength(1);
+      expect(await catalog.getItem(actor, item.id)).toMatchObject({ shelf: ownShelf, tags: [] });
+    });
+
+    it('refuses an unknown shelf or tag id', async () => {
+      const { actor, collection } = await owner();
+      const unknown = '0193a0a0-0000-7000-8000-000000000000';
+
+      await expect(
+        create(actor, collection.id, { ...minimalBook, shelfId: unknown }),
+      ).rejects.toEqual(new ValidationFailed('common.invalid', { field: 'shelfId' }));
+      await expect(
+        create(actor, collection.id, { ...minimalBook, tagIds: [unknown] }),
+      ).rejects.toEqual(new ValidationFailed('common.invalid', { field: 'tagIds' }));
+    });
+
     it("counts a shelf's live items and leaves them without a shelf, unbumped, when it is deleted", async () => {
       const { actor, collection } = await owner();
       const salon = await catalog.createShelf(actor, collection.id, { name: 'Salon' });
-      const kept = await create(actor, collection.id, minimalBook);
-      const deleted = await create(actor, collection.id, minimalBook);
+      const onSalon = { ...minimalBook, shelfId: salon.id };
+      const kept = await create(actor, collection.id, onSalon);
+      const deleted = await create(actor, collection.id, onSalon);
       await create(actor, collection.id, minimalBook);
-      await database.db
-        .update(items)
-        .set({ shelfId: salon.id })
-        .where(inArray(items.id, [kept.id, deleted.id]));
       await catalog.deleteItem(actor, deleted.id);
 
       expect(await catalog.listShelves(actor, collection.id)).toEqual([{ ...salon, itemCount: 1 }]);
@@ -886,13 +956,11 @@ describe('Catalog: items', () => {
       const { actor, collection } = await owner();
       const gift = await catalog.createTag(actor, collection.id, { name: 'prezent' });
       const favourite = await catalog.createTag(actor, collection.id, { name: 'ulubione' });
-      const kept = await create(actor, collection.id, minimalBook);
-      const deleted = await create(actor, collection.id, minimalBook);
-      await database.db.insert(itemTags).values([
-        { itemId: kept.id, tagId: gift.id },
-        { itemId: kept.id, tagId: favourite.id },
-        { itemId: deleted.id, tagId: gift.id },
-      ]);
+      const kept = await create(actor, collection.id, {
+        ...minimalBook,
+        tagIds: [gift.id, favourite.id],
+      });
+      const deleted = await create(actor, collection.id, { ...minimalBook, tagIds: [gift.id] });
       await catalog.deleteItem(actor, deleted.id);
 
       expect(await catalog.listTags(actor, collection.id)).toEqual([

@@ -1,5 +1,5 @@
 import { useTestDatabase } from '@shelvio/api/db/testing';
-import { Collection, OrganisationList, Shelf } from '@shelvio/shared/contracts';
+import { Collection, Item, OrganisationList, Shelf } from '@shelvio/shared/contracts';
 import { signedIn } from '../../testing/signed-in';
 import { TestApp, startTestApp, testConfig } from '../../testing/test-app';
 
@@ -119,6 +119,38 @@ describe('shelves and tags over HTTP', () => {
       );
 
       expect(response.status).toBe(401);
+    });
+  });
+  it("puts an item on a shelf with tags, and refuses another collection's with 400 organisation.otherCollection", async () => {
+    const { cookie } = await signedIn(database.db, 'item-organisation');
+    const dom = await collectionOf(cookie);
+    const other = await collectionOf(cookie);
+    const post = async (path: string, body: unknown) =>
+      Shelf.parse(await (await call(cookie, 'POST', path, body)).json());
+    const salon = await post(`/collections/${dom.id}/shelves`, { name: 'Salon' });
+    const gift = await post(`/collections/${dom.id}/tags`, { name: 'prezent' });
+    const foreign = await post(`/collections/${other.id}/tags`, { name: 'prezent' });
+    const book = { itemType: 'book', title: 'Solaris', ownershipStatus: 'owned', book: {} };
+
+    const created = await call(cookie, 'POST', `/collections/${dom.id}/items`, {
+      ...book,
+      shelfId: salon.id,
+      tagIds: [gift.id],
+    });
+    expect(created.status).toBe(201);
+    expect(Item.parse(await created.json())).toMatchObject({ shelf: salon, tags: [gift] });
+    expect(await (await call(cookie, 'GET', `/collections/${dom.id}/shelves`)).json()).toEqual([
+      { ...salon, itemCount: 1 },
+    ]);
+
+    const refused = await call(cookie, 'POST', `/collections/${dom.id}/items`, {
+      ...book,
+      tagIds: [foreign.id],
+    });
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({
+      code: 'organisation.otherCollection',
+      params: { field: 'tagIds', tagId: foreign.id },
     });
   });
 });

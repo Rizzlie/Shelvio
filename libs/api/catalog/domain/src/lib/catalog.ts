@@ -32,7 +32,15 @@ import { BOOK_DETAILS } from './details/book-details';
 import type { ItemDetails, PreparedDetails } from './details/item-type-details';
 import { VINYL_DETAILS } from './details/vinyl-details';
 import { checkGenres, listGenres, loadGenres, writeGenres } from './genres';
-import { Organisation, SHELF, TAG } from './organisation';
+import {
+  checkOrganisation,
+  loadShelf,
+  loadTags,
+  Organisation,
+  SHELF,
+  TAG,
+  writeTags,
+} from './organisation';
 import { searchText } from './search-text';
 
 export interface CatalogDependencies {
@@ -106,6 +114,7 @@ const itemColumns = (
   purchaseCurrency: input.purchasePrice?.currency ?? null,
   purchaseDate: input.purchaseDate,
   notes: input.notes,
+  shelfId: input.shelfId,
   searchText: searchText([
     input.title,
     ...details.searchable,
@@ -154,10 +163,11 @@ export class Catalog {
   }
 
   /**
-   * Adds an item to a collection (`item:edit`): the `items` row, its details row, its credits
-   * and its genres in one transaction. The ISBN is stored as ISBN-13 (`item.invalidIsbn` when it
-   * isn't an ISBN). Credits link existing creators or create new ones; see `checkCredits` for
-   * what is refused, and `checkGenres` for genres.
+   * Adds an item to a collection (`item:edit`): the `items` row, its details row, its credits,
+   * its genres, its shelf and its tags in one transaction. The ISBN is stored as ISBN-13
+   * (`item.invalidIsbn` when it isn't an ISBN). Credits link existing creators or create new
+   * ones; see `checkCredits` for what is refused, `checkGenres` for genres and
+   * `checkOrganisation` for the shelf and tags.
    */
   async createItem(actor: Actor, collectionId: string, input: CreateItem): Promise<Item> {
     await this.deps.collections.assertCan(actor, collectionId, 'item:edit');
@@ -166,6 +176,7 @@ export class Catalog {
 
     const id = await this.deps.db.transaction(async (tx) => {
       await checkGenres(tx, input.itemType, input.genreIds);
+      await checkOrganisation(tx, collectionId, input);
       const credits = await resolveCredits(tx, input.credits);
       const [item] = await tx
         .insert(items)
@@ -180,6 +191,7 @@ export class Catalog {
       await details.insert(tx, item.id);
       await writeCredits(tx, item.id, credits);
       await writeGenres(tx, item.id, input.genreIds);
+      await writeTags(tx, item.id, input.tagIds);
       return item.id;
     });
     return this.getItem(actor, id);
@@ -194,18 +206,28 @@ export class Catalog {
     const { collections } = this.deps;
     const collection = await collections.getCollection(actor, item.collectionId);
     const seesPurchaseDetails = await collections.canSeePurchaseDetails(actor, collection.id);
-    const [details, credits, genres] = await Promise.all([
-      loadDetails(this.deps.db, item),
-      loadCredits(this.deps.db, item.id),
-      loadGenres(this.deps.db, item.id),
+    const { db } = this.deps;
+    const [details, credits, genres, shelf, tags] = await Promise.all([
+      loadDetails(db, item),
+      loadCredits(db, item.id),
+      loadGenres(db, item.id),
+      loadShelf(db, item.shelfId),
+      loadTags(db, item.id),
     ]);
     if (!details) throw new Error(`Item ${id} has no details row for its type ${item.itemType}`);
-    return { ...commonFields(item, collection, seesPurchaseDetails), credits, genres, ...details };
+    return {
+      ...commonFields(item, collection, seesPurchaseDetails),
+      credits,
+      genres,
+      shelf,
+      tags,
+      ...details,
+    };
   }
 
   /**
-   * Replaces every editable field of an item (`item:edit`), its details row, its credits and its
-   * genres included, in one transaction. The item type and collection stay: `input.itemType` must be the item's own
+   * Replaces every editable field of an item (`item:edit`), its details row, its credits, its
+   * genres, its shelf and its tags included, in one transaction. The item type and collection stay: `input.itemType` must be the item's own
    * (`common.invalid` for `itemType` otherwise). External IDs stay; `updated_at`,
    * `updated_by_user_id` and `search_text` follow the change.
    */
@@ -220,6 +242,7 @@ export class Catalog {
 
     await this.deps.db.transaction(async (tx) => {
       await checkGenres(tx, input.itemType, input.genreIds);
+      await checkOrganisation(tx, item.collectionId, input);
       const credits = await resolveCredits(tx, input.credits);
       await tx
         .update(items)
@@ -228,6 +251,7 @@ export class Catalog {
       await details.update(tx, id);
       await writeCredits(tx, id, credits);
       await writeGenres(tx, id, input.genreIds);
+      await writeTags(tx, id, input.tagIds);
     });
     return this.getItem(actor, id);
   }
