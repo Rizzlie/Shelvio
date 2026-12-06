@@ -1,0 +1,53 @@
+h2 {
+  margin: 0 0 8px;
+  font: var(--mat-sys-title-medium);
+  color: var(--mat-sys-on-surface);
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  min-height: 48px;
+}
+
+li + li {
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+li > app-organisation-name-form {
+  flex: 1;
+}
+
+.name {
+  flex: 1 1 8rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: var(--mat-sys-body-large);
+  color: var(--mat-sys-on-surface);
+}
+
+.count,
+.empty {
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.actions {
+  display: flex;
+}
+
+.danger {
+  --mat-button-text-label-text-color: var(--mat-sys-error);
+}
+
+.add {
+  margin-top: 8px;
+}

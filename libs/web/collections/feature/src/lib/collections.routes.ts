@@ -28,6 +28,11 @@ export const collectionRoutes: Routes = [
             path: 'general',
             loadComponent: () => import('./general-settings').then((m) => m.GeneralSettings),
           },
+          {
+            path: 'organisation',
+            loadComponent: () =>
+              import('./organisation/organisation-settings').then((m) => m.OrganisationSettings),
+          },
         ],
       },
     ],

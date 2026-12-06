@@ -1,0 +1,17 @@
+<ng-container *transloco="let t">
+  <form (submit)="send($event)" (keydown.escape)="closed.emit()">
+    <mat-form-field subscriptSizing="dynamic">
+      <mat-label>{{ t(label()) }}</mat-label>
+      <input #field matInput autocomplete="off" [formField]="nameForm.name" />
+      @if (errorKey(); as key) {
+      <mat-error>{{ t(key) }}</mat-error>
+      }
+    </mat-form-field>
+    <button mat-flat-button type="submit" [disabled]="nameForm().submitting()">
+      {{ t('shared.actions.save') }}
+    </button>
+    <button mat-button type="button" (click)="closed.emit()">
+      {{ t('shared.actions.cancel') }}
+    </button>
+  </form>
+</ng-container>

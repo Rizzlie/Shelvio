@@ -25,7 +25,8 @@
   "settings": {
     "subtitle": "Ustawienia kolekcji",
     "tabs": {
-      "general": "Ogólne"
+      "general": "Ogólne",
+      "organisation": "Półki i tagi"
     },
     "general": {
       "name": "Nazwa kolekcji",
@@ -34,6 +35,28 @@
       "deleteWarning": "Kolekcja i wszystkie jej pozycje znikną dla wszystkich osób z dostępem.",
       "delete": "Usuń kolekcję",
       "deleted": "Usunięto kolekcję „{{ name }}”"
+    },
+    "organisation": {
+      "itemCount": "{count, plural, one {# pozycja} few {# pozycje} other {# pozycji}}",
+      "rename": "Zmień nazwę",
+      "delete": "Usuń",
+      "tooLong": "Nazwa może mieć najwyżej 50 znaków",
+      "shelves": {
+        "heading": "Półki",
+        "add": "Nowa półka",
+        "name": "Nazwa półki",
+        "empty": "Brak półek",
+        "deleteTitle": "Usunąć półkę „{{ name }}”?",
+        "deleteMessage": "Pozycje z tej półki zostaną bez półki."
+      },
+      "tags": {
+        "heading": "Tagi",
+        "add": "Nowy tag",
+        "name": "Nazwa tagu",
+        "empty": "Brak tagów",
+        "deleteTitle": "Usunąć tag „{{ name }}”?",
+        "deleteMessage": "Tag zostanie usunięty z {count, plural, other {# pozycji}}."
+      }
     }
   },
   "deleteDialog": {

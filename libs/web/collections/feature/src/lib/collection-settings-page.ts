@@ -7,11 +7,12 @@ import type { Collection } from '@shelvio/shared/contracts';
 import { CollectionsStore } from '@shelvio/web/collections/data-access';
 
 /**
- * The settings tabs, each a child route; only the active tab's content is shown. Ticket 06 adds
- * "Półki i tagi"; `mvp-sharing` adds "Osoby" and "Zaproszenia" and picks the tabs by role.
+ * The settings tabs, each a child route; only the active tab's content is shown. `mvp-sharing`
+ * adds "Osoby" and "Zaproszenia" and picks the tabs by role.
  */
 const TABS = [
   { path: 'general', label: marker('settings.tabs.general', undefined, 'collections') },
+  { path: 'organisation', label: marker('settings.tabs.organisation', undefined, 'collections') },
 ] as const;
 
 /** "Ustawienia kolekcji": the collection's name as the title, and its settings in tabs. */
