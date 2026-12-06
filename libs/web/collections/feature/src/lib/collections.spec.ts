@@ -9,7 +9,12 @@ import { TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatDialogHarness } from '@angular/material/dialog/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
-import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
+import {
+  provideRouter,
+  Router,
+  withComponentInputBinding,
+  withRouterConfig,
+} from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import type { Collection, CollectionItemsPage } from '@shelvio/shared/contracts';
 import { provideI18n } from '@shelvio/web/shared/i18n';
@@ -50,6 +55,7 @@ describe('collections', () => {
             { path: '**', component: NotFound },
           ],
           withComponentInputBinding(),
+          withRouterConfig({ paramsInheritanceStrategy: 'always' }),
         ),
       ],
     });

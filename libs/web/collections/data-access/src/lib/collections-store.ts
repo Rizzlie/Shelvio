@@ -63,16 +63,26 @@ export const CollectionsStore = signalStore(
       return collection;
     };
 
+    /** The collection with `id` on the list, `undefined` until it has loaded or when it isn't on it. */
+    const find = (id: string): Collection | undefined =>
+      _known()?.find((candidate) => candidate.id === id);
+
     return {
-      /**
-       * The collection with `id` as the list now has it (after a rename, say). Reads the list, so
-       * a `computed` using it follows changes.
-       */
+      /** Where the collection with `id` stands: loading, found on the list, or missing from it. */
       byId(id: string): CollectionById {
-        const current = _known();
-        if (!current) return LOADING;
-        const collection = current.find((candidate) => candidate.id === id);
-        return collection ? { state: 'found', collection } : MISSING;
+        if (!_known()) return LOADING;
+        const found = find(id);
+        return found ? { state: 'found', collection: found } : MISSING;
+      },
+      /**
+       * The collection with `id` as the list now has it (after a rename, say), for a page shown
+       * only once `byId` has found it; anywhere else it throws. Reads the list, so a `computed`
+       * using it follows changes.
+       */
+      collection(id: string): Collection {
+        const found = find(id);
+        if (!found) throw new Error(`Collection ${id} is not on the list: read it only once found`);
+        return found;
       },
       /** Creates a collection with the signed-in person as its Owner. */
       create(name: string): Promise<Collection> {

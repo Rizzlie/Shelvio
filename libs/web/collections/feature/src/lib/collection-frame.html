@@ -1,5 +1,5 @@
-@if (found()) {
-<router-outlet />
-} @else if (opened().state === 'loading') {
+@switch (opened().state) { @case ('loading') {
 <mat-progress-bar mode="indeterminate" />
-}
+} @case ('found') {
+<router-outlet />
+} }

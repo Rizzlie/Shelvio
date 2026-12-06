@@ -1,12 +1,11 @@
-import { Component, computed } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
 import type { ItemType } from '@shelvio/shared/contracts';
 import { ADD_ITEM_PATH, collectionItems, itemLink } from '@shelvio/web/catalog/data-access';
-import { collectionSettingsLink } from '@shelvio/web/collections/data-access';
-import { injectOpenedCollection } from './collection-frame';
+import { collectionSettingsLink, CollectionsStore } from '@shelvio/web/collections/data-access';
 import { ROLE_KEYS } from './role-keys';
 
 /** The Material Symbols icon beside each item in the list. */
@@ -28,19 +27,26 @@ const TYPE_ICONS = { book: 'menu_book', vinyl: 'album' } as const satisfies Reco
   styleUrl: './collection-page.scss',
 })
 export class CollectionPage {
-  /** As the sidebar now knows it, so a rename shows here without a reload. */
-  protected readonly collection = injectOpenedCollection();
-  protected readonly roleKey = computed(() => ROLE_KEYS[this.collection().role]);
-  protected readonly settingsLink = computed(() => collectionSettingsLink(this.collection().id));
+  /** From the route's `:collectionId`. */
+  readonly collectionId = input.required<string>();
 
-  private readonly collectionId = computed(() => this.collection().id);
+  private readonly collections = inject(CollectionsStore);
+
+  /**
+   * As the sidebar now knows it, so a rename shows here without a reload. `CollectionFrame`
+   * renders this page only once the collection is on the list, so it is always there.
+   */
+  protected readonly collection = computed(() => this.collections.collection(this.collectionId()));
+  protected readonly roleKey = computed(() => ROLE_KEYS[this.collection().role]);
+  protected readonly settingsLink = computed(() => collectionSettingsLink(this.collectionId()));
+
   protected readonly items = collectionItems(this.collectionId);
   protected readonly empty = computed(
     () => this.items.loaded() && !this.items.loading() && this.items.items().length === 0,
   );
 
   protected readonly addPath = ADD_ITEM_PATH;
-  protected readonly addContext = computed(() => ({ collection: this.collection().id }));
+  protected readonly addContext = computed(() => ({ collection: this.collectionId() }));
   protected readonly itemLink = itemLink;
   protected readonly typeIcons = TYPE_ICONS;
 }

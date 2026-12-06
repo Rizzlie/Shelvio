@@ -1,4 +1,4 @@
-import { Component, computed, inject, linkedSignal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal } from '@angular/core';
 import { form, FormField, submit } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -12,7 +12,6 @@ import { CollectionsStore } from '@shelvio/web/collections/data-access';
 import { firstValueFrom } from 'rxjs';
 import { nameErrorKey, validCollectionName } from './collection-name';
 import { type DeleteCollectionData, DeleteCollectionDialog } from './delete-collection-dialog';
-import { injectOpenedCollection } from './collection-frame';
 
 /** Snackbar messages, in the `collections` scope. */
 const SAVED = marker('settings.general.saved', undefined, 'collections');
@@ -30,8 +29,12 @@ const DELETED = marker('settings.general.deleted', undefined, 'collections');
   styleUrl: './general-settings.scss',
 })
 export class GeneralSettings {
-  private readonly collection = injectOpenedCollection();
+  /** From the collection route's `:collectionId`, inherited by this tab's route. */
+  readonly collectionId = input.required<string>();
+
   private readonly collections = inject(CollectionsStore);
+  /** `CollectionFrame` renders this tab only once the collection is on the list. */
+  private readonly collection = computed(() => this.collections.collection(this.collectionId()));
   private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);

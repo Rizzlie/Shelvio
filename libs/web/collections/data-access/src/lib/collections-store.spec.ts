@@ -61,6 +61,15 @@ describe('CollectionsStore', () => {
 
       expect(store.byId(dom.id)).toEqual({ state: 'missing' });
     });
+
+    it('gives the collection itself once found, and refuses before or without it', async () => {
+      expect(() => store.collection(dom.id)).toThrow(/not on the list/);
+
+      await answerList([winyle]);
+
+      expect(store.collection(winyle.id)).toEqual(winyle);
+      expect(() => store.collection(dom.id)).toThrow(/not on the list/);
+    });
   });
 
   it('writes a created collection into the list, then asks for the list again', async () => {

@@ -3,9 +3,10 @@ import { collectionsScope } from './collections-scope';
 
 /**
  * Mount at `collections/:collectionId` inside the signed-in shell, with
- * `withComponentInputBinding()`. `CollectionFrame` reads the collection from `CollectionsStore`
- * and hands it to every page below (`injectOpenedCollection()`); a collection not on the person's
- * list shows "Nie znaleziono".
+ * `withComponentInputBinding()` and `paramsInheritanceStrategy: 'always'`: every page below gets
+ * `collectionId` as an input and reads the collection from `CollectionsStore`. `CollectionFrame`
+ * renders them only once the collection is on the person's list, and shows "Nie znaleziono" when
+ * it isn't.
  */
 export const collectionRoutes: Routes = [
   {
