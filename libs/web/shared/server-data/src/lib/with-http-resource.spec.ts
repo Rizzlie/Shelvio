@@ -72,8 +72,8 @@ describe('withHttpResource', () => {
 
   afterEach(() => api.verify());
 
-  /** Lets the resource send its request. */
-  const sent = (url: string) => {
+  /** Lets the resource send its request, and expects exactly that one. */
+  const expectRequest = (url: string) => {
     TestBed.tick();
     return api.expectOne({ method: 'GET', url });
   };
@@ -87,7 +87,7 @@ describe('withHttpResource', () => {
     expect(store.thingStatus()).toBe('idle');
 
     store.open('lamp');
-    const request = sent(thingUrl('lamp'));
+    const request = expectRequest(thingUrl('lamp'));
     expect(store.thingLoading()).toBe(true);
     request.flush({ ...lamp, extra: 'dropped by the schema' });
     await settled();
@@ -101,11 +101,11 @@ describe('withHttpResource', () => {
   it('follows the request when the store’s state changes', async () => {
     const store = TestBed.inject(ThingStore);
     store.open('lamp');
-    sent(thingUrl('lamp')).flush(lamp);
+    expectRequest(thingUrl('lamp')).flush(lamp);
     await settled();
 
     store.open('desk');
-    sent(thingUrl('desk')).flush({ id: 'desk', name: 'Biurko' });
+    expectRequest(thingUrl('desk')).flush({ id: 'desk', name: 'Biurko' });
     await settled();
 
     expect(store.thing()).toEqual({ id: 'desk', name: 'Biurko' });
@@ -114,7 +114,7 @@ describe('withHttpResource', () => {
   it('reads as an error, with no value, when the API fails or the answer doesn’t parse', async () => {
     const store = TestBed.inject(ThingStore);
     store.open('lamp');
-    sent(thingUrl('lamp')).flush(null, { status: 500, statusText: 'Server Error' });
+    expectRequest(thingUrl('lamp')).flush(null, { status: 500, statusText: 'Server Error' });
     await settled();
 
     expect(store.thing()).toBeUndefined();
@@ -122,7 +122,7 @@ describe('withHttpResource', () => {
     expect(store.thingError()).toMatchObject({ status: 500 });
 
     store.open('desk');
-    sent(thingUrl('desk')).flush({ id: 'desk' });
+    expectRequest(thingUrl('desk')).flush({ id: 'desk' });
     await settled();
 
     expect(store.thing()).toBeUndefined();
@@ -132,7 +132,7 @@ describe('withHttpResource', () => {
   it('takes an API answer written in without asking again', async () => {
     const store = TestBed.inject(ThingStore);
     store.open('lamp');
-    sent(thingUrl('lamp')).flush(lamp);
+    expectRequest(thingUrl('lamp')).flush(lamp);
     await settled();
 
     store.setThing({ ...lamp, name: 'Lampa biurowa' });
@@ -146,11 +146,11 @@ describe('withHttpResource', () => {
   it('asks again on reload, keeping the value until the answer', async () => {
     const store = TestBed.inject(ThingStore);
     store.open('lamp');
-    sent(thingUrl('lamp')).flush(lamp);
+    expectRequest(thingUrl('lamp')).flush(lamp);
     await settled();
 
     store.reloadThing();
-    const request = sent(thingUrl('lamp'));
+    const request = expectRequest(thingUrl('lamp'));
     expect(store.thing()).toEqual(lamp);
     expect(store.thingStatus()).toBe('reloading');
     request.flush({ ...lamp, name: 'Lampa stojąca' });
@@ -161,7 +161,7 @@ describe('withHttpResource', () => {
 
   it('gives the default value while loading and when the request fails', async () => {
     const store = TestBed.inject(SuggestionsStore);
-    const request = sent('/api/suggestions');
+    const request = expectRequest('/api/suggestions');
     expect(store.suggestions()).toEqual([]);
 
     request.flush(null, { status: 503, statusText: 'Unavailable' });
@@ -176,7 +176,7 @@ describe('withHttpResource', () => {
     await router.navigateByUrl('/things/lamp');
     TestBed.inject(ThingPageStore);
 
-    sent(thingUrl('lamp')).flush(null, { status: 404, statusText: 'Not Found' });
+    expectRequest(thingUrl('lamp')).flush(null, { status: 404, statusText: 'Not Found' });
     await settled();
 
     expect(router.url).toBe('/404');
@@ -189,7 +189,7 @@ describe('withHttpResource', () => {
     const store = TestBed.inject(ThingStore);
     store.open('lamp');
 
-    sent(thingUrl('lamp')).flush(null, { status: 404, statusText: 'Not Found' });
+    expectRequest(thingUrl('lamp')).flush(null, { status: 404, statusText: 'Not Found' });
     await settled();
 
     expect(router.url).toBe('/things/lamp');

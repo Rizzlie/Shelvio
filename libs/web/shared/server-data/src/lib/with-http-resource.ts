@@ -70,8 +70,8 @@ export type ServerDataResult<Name extends string, T, Value> = {
   methods: ServerDataMethods<Name, T>;
 };
 
-/** The keys of each member, from the name the store chose. */
-const memberKeys = (name: string) => {
+/** The name of each member, from the name the store chose. */
+const memberNames = (name: string) => {
   const capitalised = `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
   return {
     value: name,
@@ -89,6 +89,20 @@ const asHttpRequest = (request: ServerDataRequest): HttpResourceRequest | undefi
 
 const isNotFound = (error: Error | undefined) =>
   error instanceof HttpErrorResponse && error.status === 404;
+
+/** What a store does when its request answers 404, by `options.onNotFound`. */
+const notFoundHandlers = {
+  // `/404` stands for any address the routes don't match; `browserUrl` keeps the one opened.
+  show404: (error: Signal<Error | undefined>) => {
+    const router = inject(Router);
+    effect(() => {
+      if (isNotFound(error())) void router.navigateByUrl('/404', { browserUrl: router.url });
+    });
+  },
+} satisfies Record<
+  NonNullable<ServerDataOptions<unknown>['onNotFound']>,
+  (error: Signal<Error | undefined>) => void
+>;
 
 /**
  * Server data in a signal store, over Angular's `httpResource` (ADR 0006). `request` reads the
@@ -138,7 +152,7 @@ export function withHttpResource<
   request: (store: StoreMembers<Input>) => ServerDataRequest,
   { parse, defaultValue, onNotFound }: ServerDataOptions<T>,
 ): SignalStoreFeature<Input, ServerDataResult<Name, T, T | undefined>> {
-  const keys = memberKeys(name);
+  const names = memberNames(name);
   const resourceKey = Symbol(name);
 
   const feature = signalStoreFeature(
@@ -151,29 +165,21 @@ export function withHttpResource<
       return {
         [resourceKey]: resource,
         // An errored resource throws on `value()`; it reads as `defaultValue` instead.
-        [keys.value]: computed(() => (resource.hasValue() ? resource.value() : defaultValue)),
-        [keys.status]: resource.status,
-        [keys.loading]: resource.isLoading,
-        [keys.error]: resource.error,
+        [names.value]: computed(() => (resource.hasValue() ? resource.value() : defaultValue)),
+        [names.status]: resource.status,
+        [names.loading]: resource.isLoading,
+        [names.error]: resource.error,
       };
     }),
     withMethods((store) => {
       const resource = store[resourceKey];
       return {
-        [keys.set]: (value: T) => resource.set(value),
-        [keys.reload]: () => void resource.reload(),
+        [names.set]: (value: T) => resource.set(value),
+        [names.reload]: () => void resource.reload(),
       };
     }),
     withHooks((store) => ({
-      onInit() {
-        if (onNotFound !== 'show404') return;
-        const router = inject(Router);
-        const error = store[resourceKey].error;
-        // `/404` stands for any address the routes don't match; `browserUrl` keeps the one opened.
-        effect(() => {
-          if (isNotFound(error())) void router.navigateByUrl('/404', { browserUrl: router.url });
-        });
-      },
+      onInit: onNotFound && (() => notFoundHandlers[onNotFound](store[resourceKey].error)),
     })),
   );
 

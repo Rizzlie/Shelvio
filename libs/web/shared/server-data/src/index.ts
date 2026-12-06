@@ -1,9 +1,7 @@
 export {
   withHttpResource,
+  // Named so that the type of a store built on the feature can be written out.
   type ServerDataMethods,
-  type ServerDataOptions,
   type ServerDataProps,
-  type ServerDataRequest,
   type ServerDataResult,
-  type StoreMembers,
 } from './lib/with-http-resource';
