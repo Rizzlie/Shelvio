@@ -116,12 +116,24 @@
             <a [routerLink]="collectionLink()">{{ item().collection.name }}</a>
             <span class="chip role">{{ t(roleKey()) }}</span>
           </dd>
-          @if (item().genres.length) {
+          @if (item().shelf; as shelf) {
+          <dt>{{ t('item.shelf') }}</dt>
+          <dd>{{ shelf.name }}</dd>
+          } @if (item().genres.length) {
           <dt>{{ t('item.genres') }}</dt>
           <dd>
             <ul class="genres">
               @for (genre of item().genres; track genre.id) {
               <li class="chip">{{ genre.name }}</li>
+              }
+            </ul>
+          </dd>
+          } @if (item().tags.length) {
+          <dt>{{ t('item.tags') }}</dt>
+          <dd>
+            <ul class="tags">
+              @for (tag of item().tags; track tag.id) {
+              <li class="chip">{{ tag.name }}</li>
               }
             </ul>
           </dd>
