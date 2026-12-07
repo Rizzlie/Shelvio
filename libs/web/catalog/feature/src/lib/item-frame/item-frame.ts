@@ -11,15 +11,14 @@ import {
 import { MatProgressBar } from '@angular/material/progress-bar';
 import { RouterOutlet } from '@angular/router';
 import type { Item } from '@shelvio/shared/contracts';
-import { ItemStore, showItemCollection } from '@shelvio/web/catalog/data-access';
+import { ItemStore } from '@shelvio/web/catalog/data-access';
 
 /**
  * The `items/:itemId` route's frame around the item's page and "Edytuj pozycję" (ADR 0006): it
  * opens the item in the route's `ItemStore` each time the item is opened, shows a loading
  * indicator until the store's answer for it is in, then the page, which reads it with
  * `injectOpenedItem()`. An unknown, deleted or someone else's item becomes "Nie znaleziono" in
- * the store; any other failure leaves the frame empty and reaches the app's error handler. While
- * the frame is on screen, "Dodaj" starts from the item's collection.
+ * the store; any other failure leaves the frame empty and reaches the app's error handler.
  */
 @Component({
   imports: [MatProgressBar, RouterOutlet],
@@ -43,8 +42,6 @@ export class ItemFrame {
 
   constructor() {
     this.store.forItem(this.itemId);
-    // "Dodaj" starts from the item's collection while it is on screen.
-    showItemCollection(computed(() => this.store.item()?.collection.id));
 
     // A 404 is the store's to show; anything else is reported like any failure no one handled.
     const errorHandler = inject(ErrorHandler);
