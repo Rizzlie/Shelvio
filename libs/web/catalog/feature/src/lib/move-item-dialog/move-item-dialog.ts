@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { form, FormField, required, submit } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
 import {
@@ -13,25 +13,25 @@ import {
 import { MatError, MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatOption, MatSelect } from '@angular/material/select';
 import { TranslocoDirective } from '@jsverse/transloco';
-import type { Item, MoveItem } from '@shelvio/shared/contracts';
-import { CollectionsStore } from '@shelvio/web/collections/data-access';
+import type { Collection, Item, MoveItem } from '@shelvio/shared/contracts';
 import { firstValueFrom } from 'rxjs';
 import { catalogScope } from '../catalog-scope';
 
 /** What the "Przenieś" dialog is opened with. */
 export interface MoveItemDialogData {
-  /** The item to move, for its title and the collection it is in. */
+  /** The item to move, for its title. */
   readonly item: Item;
+  /** The collections it may go to, in the order to offer them; never empty. */
+  readonly targets: readonly Collection[];
   /** Moves the item to the chosen collection; a failure keeps the dialog open. */
   readonly save: (request: MoveItem) => Promise<Item>;
 }
 
 /**
- * "Przenieś" (UI brief 3.7): the collections the person may add items to, but the item's own, the
- * note "Półka zostanie wyczyszczona, tagi zostaną dopasowane po nazwie.", "Anuluj" / "Przenieś".
- * With no other such collection it says so and offers only "Anuluj". Saves through `data.save`,
- * like the "Mam to!" dialog, and closes with the moved item, or with nothing when given up. Open
- * it with `injectMoveItem()`.
+ * "Przenieś" (UI brief 3.7): the target collections it is given, the note "Półka zostanie
+ * wyczyszczona, tagi zostaną dopasowane po nazwie.", "Anuluj" / "Przenieś". It knows no store: the
+ * opener hands it the targets and `save`, like the "Mam to!" dialog. Closes with the moved item,
+ * or with nothing when given up. Open it with `injectMoveItem()`.
  */
 @Component({
   imports: [
@@ -56,16 +56,6 @@ export interface MoveItemDialogData {
 export class MoveItemDialog {
   protected readonly data = inject<MoveItemDialogData>(MAT_DIALOG_DATA);
   private readonly dialog = inject<MatDialogRef<MoveItemDialog, Item>>(MatDialogRef);
-  private readonly collections = inject(CollectionsStore);
-
-  /** Where the item may go: the add targets, in the sidebar's order, without its own collection. */
-  protected readonly targets = computed(() =>
-    this.collections.addTargets().filter(({ id }) => id !== this.data.item.collection.id),
-  );
-  /** Only once the list has loaded is an empty one really empty. */
-  protected readonly noTargets = computed(
-    () => this.collections.loaded() && this.targets().length === 0,
-  );
 
   protected readonly targetForm = form(signal(''), (path) => required(path));
 

@@ -170,6 +170,11 @@ describe('catalog', () => {
   });
 
   afterEach(() => {
+    // The item page asks for the person's collections (where "Przenieś" may go); a test that
+    // doesn't open it through `openItemAt` leaves that answer to here.
+    for (const request of api.match({ method: 'GET', url: '/api/collections' })) {
+      request.flush([dom, plyty]);
+    }
     api.verify();
     vi.unstubAllGlobals();
   });
@@ -318,10 +323,25 @@ describe('catalog', () => {
     );
 
   /**
+   * Answers the person's collections, which the item page asks for once (the store is the app's)
+   * to know where "Przenieś" may go.
+   */
+  async function answerCollections(collections: Collection[]) {
+    const request = api.match({ method: 'GET', url: '/api/collections' });
+    request.forEach((call) => call.flush(collections));
+    await harness.fixture.whenStable();
+  }
+
+  /**
    * Opens the item page or "Edytuj pozycję" at `url` and answers the item it asks for, and the
    * shelves of its collection for the form.
    */
-  async function openItemAt(url: string, item: Item, shelves?: OrganisationList) {
+  async function openItemAt(
+    url: string,
+    item: Item,
+    shelves?: OrganisationList,
+    collections: Collection[] = [dom, plyty],
+  ) {
     const navigation = harness.navigateByUrl(url);
     await vi.waitFor(() => api.expectOne(`/api/items/${item.id}`).flush(item), lazyPage);
     await navigation;
@@ -335,6 +355,7 @@ describe('catalog', () => {
       () => expect(root().querySelector('h1')?.textContent?.trim()).toBeTruthy(),
       lazyPage,
     );
+    if (!url.endsWith('/edit')) await answerCollections(collections);
   }
 
   /**
@@ -1321,13 +1342,6 @@ describe('catalog', () => {
       const opensDialog = () => vi.waitFor(() => expect(dialogTitle()).toBe('Przenieś „Solaris”'));
       const dialogText = () =>
         document.querySelector('mat-dialog-content')?.textContent?.replace(/\s+/g, ' ') ?? '';
-      /** Answers the dialog's request for the person's collections. */
-      const answerCollections = async (collections: Collection[]) => {
-        await vi.waitFor(() =>
-          api.expectOne({ method: 'GET', url: '/api/collections' }).flush(collections),
-        );
-        await harness.fixture.whenStable();
-      };
       /** The dialog's own "Przenieś": the page has a button of that name too. */
       const confirmMove = () =>
         document.querySelector<HTMLElement>('mat-dialog-container button[type=submit]')?.click();
@@ -1339,7 +1353,6 @@ describe('catalog', () => {
 
         press('Przenieś');
         await opensDialog();
-        await answerCollections([dom, plyty]);
         expect(dialogText()).toContain(
           'Półka zostanie wyczyszczona, tagi zostaną dopasowane po nazwie.',
         );
@@ -1357,7 +1370,6 @@ describe('catalog', () => {
 
         press('Przenieś');
         await opensDialog();
-        await answerCollections([dom, plyty]);
         document
           .querySelector<HTMLElement>('mat-dialog-container .mat-mdc-select-trigger')
           ?.click();
@@ -1381,7 +1393,6 @@ describe('catalog', () => {
 
         press('Przenieś');
         await opensDialog();
-        await answerCollections([dom, plyty]);
         confirmMove();
 
         await vi.waitFor(() =>
@@ -1394,21 +1405,10 @@ describe('catalog', () => {
         await noDialog();
       });
 
-      it('says when there is no other collection to move to', async () => {
-        await openItem(shelved);
+      it('is not offered when there is no other collection to move to', async () => {
+        await openItemAt(`/items/${shelved.id}`, shelved, undefined, [dom]);
 
-        press('Przenieś');
-        await opensDialog();
-        await answerCollections([dom]);
-
-        await vi.waitFor(() =>
-          expect(dialogText()).toContain(
-            'Nie masz innej kolekcji, do której możesz przenieść tę pozycję.',
-          ),
-        );
-        expect(document.querySelector('mat-dialog-container button[type=submit]')).toBeNull();
-        press('Anuluj');
-        await noDialog();
+        expect(text()).not.toContain('Przenieś');
       });
     });
   });
@@ -1495,6 +1495,7 @@ describe('catalog', () => {
       // Saved, so leaving asks nothing; the item's page shows the saved item without asking again.
       await landsOn(`/items/${saved.id}`);
       await vi.waitFor(() => expect(root().querySelector('h1')?.textContent).toBe(body?.title));
+      await answerCollections([dom, plyty]);
       expect(await overlay.getAllHarnesses(MatDialogHarness)).toEqual([]);
       api.expectNone({ method: 'GET', url: `/api/items/${saved.id}` });
     });

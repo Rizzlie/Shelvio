@@ -7,7 +7,11 @@ import { Router, RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
 import { editItemLink, ItemStore } from '@shelvio/web/catalog/data-access';
-import { canEditItems, collectionLink } from '@shelvio/web/collections/data-access';
+import {
+  canEditItems,
+  collectionLink,
+  CollectionsStore,
+} from '@shelvio/web/collections/data-access';
 import { DisplayDatePipe, MoneyPipe } from '@shelvio/web/shared/formatting';
 import { injectConfirm, ItemPicture, RatingStars } from '@shelvio/web/shared/ui';
 import {
@@ -42,7 +46,7 @@ const MOVED = marker('item.moved', undefined, 'catalog');
  * the genre chips and the tag chips) and notes. Empty fields are hidden; who added the item is never shown. Those who
  * may edit the collection's items get Edytuj, Przenieś and Usuń beside the breadcrumb, or in the
  * "⋮" menu on a phone, and for a wanted item "Mam to", which records the purchase in the "Mam to!"
- * dialog. Przenieś picks another collection in its dialog and the page then shows the item there;
+ * dialog. Przenieś, offered only when there is another collection to move to, picks it in its dialog and the page then shows the item there;
  * Usuń asks first and then goes back to the collection. The "Źródła" line joins with its ticket.
  */
 @Component({
@@ -75,10 +79,17 @@ export class ItemPage {
   private readonly askMarkOwned = injectMarkOwned();
   private readonly askMove = injectMoveItem();
   private readonly snackBar = inject(MatSnackBar);
+  private readonly collections = inject(CollectionsStore);
 
   protected readonly canEdit = computed(() => canEditItems(this.item().collection.role));
   protected readonly editLink = computed(() => editItemLink(this.item().id));
   /** "Mam to": for a wanted item, when the person may edit the collection's items. */
+  /** Where "Przenieś" may take the item: the add targets, in the sidebar's order, but its own. */
+  private readonly moveTargets = computed(() =>
+    this.collections.addTargets().filter(({ id }) => id !== this.item().collection.id),
+  );
+  /** "Przenieś": when the person may edit the collection's items and has another to move to. */
+  protected readonly canMove = computed(() => this.canEdit() && this.moveTargets().length > 0);
   protected readonly canMarkOwned = computed(
     () => this.canEdit() && this.item().ownershipStatus === 'wanted',
   );
@@ -123,6 +134,7 @@ export class ItemPage {
   protected async move(): Promise<void> {
     const moved = await this.askMove({
       item: this.item(),
+      targets: this.moveTargets(),
       save: (request) => this.store.move(request),
     });
     if (moved) this.notify(MOVED, { collection: moved.collection.name });

@@ -1,13 +1,10 @@
 <form *transloco="let t" (submit)="save($event)">
   <h2 mat-dialog-title>{{ t('catalog.item.moveDialog.title', { title: data.item.title }) }}</h2>
   <mat-dialog-content>
-    @if (noTargets()) {
-    <p>{{ t('catalog.item.moveDialog.noTargets') }}</p>
-    } @else {
     <mat-form-field>
       <mat-label>{{ t('catalog.item.moveDialog.collection') }}</mat-label>
       <mat-select [formField]="targetForm">
-        @for (target of targets(); track target.id) {
+        @for (target of data.targets; track target.id) {
         <mat-option [value]="target.id">{{ target.name }}</mat-option>
         }
       </mat-select>
@@ -16,14 +13,11 @@
       }
     </mat-form-field>
     <p class="note">{{ t('catalog.item.moveDialog.note') }}</p>
-    }
   </mat-dialog-content>
   <mat-dialog-actions>
     <button mat-button type="button" mat-dialog-close>{{ t('shared.actions.cancel') }}</button>
-    @if (!noTargets()) {
     <button mat-flat-button type="submit" [disabled]="targetForm().submitting()">
       {{ t('catalog.item.moveDialog.confirm') }}
     </button>
-    }
   </mat-dialog-actions>
 </form>
