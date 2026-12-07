@@ -1,0 +1,2 @@
+# The same commitlint rules CI's "Commit and PR conventions" check runs on every commit.
+npm exec --no -- commitlint --edit "$1" --strict

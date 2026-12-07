@@ -1,0 +1,17 @@
+# Branch names are `<type>/<slug>` with a conventional-commit type, e.g. `feat/18b-delete-account-cli`
+# or `chore/mark-09-done`: lower case, digits and hyphens. Git passes one line per pushed ref.
+pattern='^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)/[a-z0-9]+(-[a-z0-9]+)*$'
+zero=0000000000000000000000000000000000000000
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$remote_ref" in refs/heads/*) ;; *) continue ;; esac
+  # A deleted branch keeps whatever name it had.
+  [ "$local_sha" = "$zero" ] && continue
+  branch=${remote_ref#refs/heads/}
+  [ "$branch" = main ] && continue
+  if ! printf '%s\n' "$branch" | grep -Eq "$pattern"; then
+    echo "pre-push: branch '$branch' is not <type>/<slug>, e.g. feat/18b-delete-account-cli." >&2
+    echo "Rename it first: git branch -m <type>/<slug>" >&2
+    exit 1
+  fi
+done

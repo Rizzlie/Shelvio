@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "nx serve web",
     "format": "nx format:write",
-    "format:check": "nx format:check"
+    "format:check": "nx format:check",
+    "prepare": "husky"
   },
   "devDependencies": {
     "@analogjs/vite-plugin-angular": "~2.7.3",
@@ -48,6 +49,7 @@
     "drizzle-kit": "0.31.11",
     "eslint": "^9.8.0",
     "eslint-config-prettier": "^10.0.0",
+    "husky": "9.1.7",
     "jsdom": "^27.1.0",
     "nx": "24.0.6",
     "prettier": "3.10.1",
