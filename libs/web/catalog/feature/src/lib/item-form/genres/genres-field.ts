@@ -1,4 +1,4 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import type { FieldTree } from '@angular/forms/signals';
 import {
   MatAutocomplete,
@@ -11,7 +11,7 @@ import { MatFormField } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
 import { TranslocoDirective } from '@jsverse/transloco';
 import type { Genre, ItemType } from '@shelvio/shared/contracts';
-import { genreList } from '@shelvio/web/catalog/data-access';
+import { GenreListStore } from '@shelvio/web/catalog/data-access';
 import { matchingOptions } from '../../code-options';
 
 /**
@@ -36,6 +36,7 @@ import { matchingOptions } from '../../code-options';
   selector: 'app-genres-field',
   templateUrl: './genres-field.html',
   styleUrls: ['../item-form-controls.scss', './genres-field.scss'],
+  providers: [GenreListStore],
 })
 export class GenresField {
   readonly genres = input.required<FieldTree<Genre[]>>();
@@ -48,15 +49,19 @@ export class GenresField {
 
   /** The item type, once the field has had focus: until then the list isn't asked for. */
   private readonly listType = computed(() => (this.opened() ? this.itemType() : undefined));
-  private readonly list = genreList(this.listType);
+  private readonly list = inject(GenreListStore);
   protected readonly chosen = computed(() => this.genres()().value());
   protected readonly options = computed(() => {
     const chosen = new Set(this.chosen().map(({ id }) => id));
     return matchingOptions(
-      this.list().filter(({ id }) => !chosen.has(id)),
+      this.list.genres().filter(({ id }) => !chosen.has(id)),
       this.query(),
     );
   });
+
+  constructor() {
+    this.list.forItemType(this.listType);
+  }
 
   /** Adds the picked genre and empties the search, which the autocomplete filled with it. */
   protected add({ option }: MatAutocompleteSelectedEvent, search: HTMLInputElement): void {
