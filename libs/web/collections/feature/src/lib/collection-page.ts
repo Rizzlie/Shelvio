@@ -4,7 +4,7 @@ import { MatIcon } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
 import type { ItemType } from '@shelvio/shared/contracts';
-import { ADD_ITEM_PATH, collectionItems, itemLink } from '@shelvio/web/catalog/data-access';
+import { ADD_ITEM_PATH, CollectionItemsStore, itemLink } from '@shelvio/web/catalog/data-access';
 import { collectionSettingsLink, CollectionsStore } from '@shelvio/web/collections/data-access';
 import { ROLE_KEYS } from './role-keys';
 
@@ -25,6 +25,7 @@ const TYPE_ICONS = { book: 'menu_book', vinyl: 'album' } as const satisfies Reco
   selector: 'app-collection-page',
   templateUrl: './collection-page.html',
   styleUrl: './collection-page.scss',
+  providers: [CollectionItemsStore],
 })
 export class CollectionPage {
   /** From the route's `:collectionId`. */
@@ -40,7 +41,7 @@ export class CollectionPage {
   protected readonly roleKey = computed(() => ROLE_KEYS[this.collection().role]);
   protected readonly settingsLink = computed(() => collectionSettingsLink(this.collectionId()));
 
-  protected readonly items = collectionItems(this.collectionId);
+  protected readonly items = inject(CollectionItemsStore);
   protected readonly empty = computed(
     () => this.items.loaded() && !this.items.loading() && this.items.items().length === 0,
   );
@@ -49,4 +50,8 @@ export class CollectionPage {
   protected readonly addContext = computed(() => ({ collection: this.collectionId() }));
   protected readonly itemLink = itemLink;
   protected readonly typeIcons = TYPE_ICONS;
+
+  constructor() {
+    this.items.forCollection(this.collectionId);
+  }
 }
