@@ -1,9 +1,1 @@
-<ng-container *transloco="let t; prefix: 'catalog'">
-  <form (submit)="save($event)">
-    <header>
-      <h1>{{ t('edit.title') }}</h1>
-    </header>
-    <app-item-form-fields [form]="itemForm" />
-    <app-save-bar [form]="itemForm" (cancelled)="cancel()" />
-  </form>
-</ng-container>
+<app-edit-item-form [item]="item()" (saved)="showItem($event)" (cancelled)="showItem()" />

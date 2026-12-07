@@ -18,10 +18,11 @@ const DISCARD = {
 
 /**
  * Lets the person leave a page with unsaved changes only after "Odrzucić zmiany?" → "Odrzuć";
- * "Zostań" keeps them on it. A page without changes is left straight away.
+ * "Zostań" keeps them on it. A page without changes is left straight away, and so is a route
+ * whose page never showed (its item still loading, or missing).
  */
-export const confirmDiscard: CanDeactivateFn<HasUnsavedChanges> = (page) => {
-  if (!page.unsavedChanges()) return true;
+export const confirmDiscard: CanDeactivateFn<HasUnsavedChanges | null> = (page) => {
+  if (!page?.unsavedChanges()) return true;
   const transloco = inject(TranslocoService);
   const t = (key: string) => transloco.translate(`catalog.${key}`);
   return injectConfirm()({

@@ -1,12 +1,11 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { Router, RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
-import type { Item } from '@shelvio/shared/contracts';
-import { editItemLink, ItemsClient } from '@shelvio/web/catalog/data-access';
+import { editItemLink, ItemStore } from '@shelvio/web/catalog/data-access';
 import { canEditItems, collectionLink } from '@shelvio/web/collections/data-access';
 import { DisplayDatePipe, MoneyPipe } from '@shelvio/web/shared/formatting';
 import { injectConfirm, ItemPicture, RatingStars } from '@shelvio/web/shared/ui';
@@ -17,6 +16,7 @@ import {
   PRIORITY_KEYS,
   ROLE_KEYS,
 } from '../labels';
+import { injectOpenedItem } from '../item-frame/item-frame';
 import { editionRows } from './edition-rows';
 
 /** "Usunąć „<tytuł>”? Tej operacji nie można cofnąć." with "Anuluj" / "Usuń" (UI brief 3.7). */
@@ -55,10 +55,10 @@ const DELETE = {
   styleUrl: './item-page.scss',
 })
 export class ItemPage {
-  /** From the route's resolver; an inaccessible item never gets here (404 instead). */
-  readonly item = input.required<Item>();
+  /** From the route's `ItemStore`, once `ItemFrame` has loaded it. */
+  protected readonly item = injectOpenedItem();
 
-  private readonly items = inject(ItemsClient);
+  private readonly store = inject(ItemStore);
   private readonly router = inject(Router);
   private readonly transloco = inject(TranslocoService);
   private readonly confirm = injectConfirm();
@@ -89,7 +89,7 @@ export class ItemPage {
 
   /** Deletes the item once confirmed, then shows its collection, where it is gone. */
   protected async delete(): Promise<void> {
-    const { id, title, collection } = this.item();
+    const { title, collection } = this.item();
     const t = (key: string, params?: Record<string, unknown>) =>
       this.transloco.translate(`catalog.${key}`, params);
     const confirmed = await this.confirm({
@@ -100,7 +100,7 @@ export class ItemPage {
       destructive: true,
     });
     if (!confirmed) return;
-    await this.items.remove(id);
+    await this.store.remove();
     await this.router.navigate(collectionLink(collection.id));
   }
 }

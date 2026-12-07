@@ -10,7 +10,7 @@ import { Router } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
 import { type Item, ItemType, OwnershipStatus } from '@shelvio/shared/contracts';
-import { itemLink, ItemsClient, OrganisationStore } from '@shelvio/web/catalog/data-access';
+import { itemLink, ItemStore, OrganisationStore } from '@shelvio/web/catalog/data-access';
 import { CollectionsStore } from '@shelvio/web/collections/data-access';
 import { ItemFormFields } from '../item-form/item-form-fields';
 import { emptyItemForm, itemFormSchema, toCreateItem } from '../item-form/item-form-model';
@@ -64,7 +64,7 @@ export class AddItemPage implements HasUnsavedChanges {
   readonly shelf = input<string>();
 
   private readonly collections = inject(CollectionsStore);
-  private readonly items = inject(ItemsClient);
+  private readonly items = inject(ItemStore);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
   private readonly snackBar = inject(MatSnackBar);

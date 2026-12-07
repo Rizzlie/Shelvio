@@ -2,6 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import type { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { Location } from '@angular/common';
+import { Component, ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatButtonToggleHarness } from '@angular/material/button-toggle/testing';
 import { MatDialogHarness } from '@angular/material/dialog/testing';
@@ -112,6 +114,10 @@ const domTags: OrganisationList = [
   { ...favourite, itemCount: 0 },
 ];
 
+/** What the app's `'**'` route shows: "Nie znaleziono". */
+@Component({ selector: 'app-not-found', template: '' })
+class NotFound {}
+
 /** How long to wait for a lazily loaded page and its translations. */
 const lazyPage = { timeout: 3000 };
 
@@ -151,6 +157,7 @@ describe('catalog', () => {
             { path: 'add', children: addItemRoutes },
             { path: 'items/:itemId', children: itemRoutes },
             { path: 'collections/:collectionId', children: [] },
+            { path: '404', component: NotFound },
           ],
           withComponentInputBinding(),
         ),
@@ -323,9 +330,8 @@ describe('catalog', () => {
     await vi.waitFor(() => expect(root().querySelector('h1')).not.toBeNull(), lazyPage);
   }
 
-  /** Waits for the router to land on `url`, answering the item if the page asks for it. */
-  async function landsOn(url: string, item?: Item) {
-    if (item) await vi.waitFor(() => api.expectOne(`/api/items/${item.id}`).flush(item));
+  /** Waits for the router to land on `url`. */
+  async function landsOn(url: string) {
     await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe(url));
   }
 
@@ -872,6 +878,83 @@ describe('catalog', () => {
       ]);
 
     const openItem = (item: Item) => openItemAt(`/items/${item.id}`, item);
+    const progressBar = () => root().querySelector('mat-progress-bar');
+
+    it('shows a loading indicator until the item has loaded', async () => {
+      const item: Item = { ...common, itemType: 'book', title: 'Solaris', book: emptyBook };
+      await harness.navigateByUrl(`/items/${item.id}`);
+      await vi.waitFor(() => expect(progressBar()).not.toBeNull(), lazyPage);
+      expect(root().querySelector('h1')).toBeNull();
+
+      api.expectOne(`/api/items/${item.id}`).flush(item);
+      await vi.waitFor(
+        () => expect(root().querySelector('h1')?.textContent).toBe('Solaris'),
+        lazyPage,
+      );
+      expect(progressBar()).toBeNull();
+    });
+
+    it('shows "Nie znaleziono" at its address when the item is missing', async () => {
+      const url = `/items/${common.id}`;
+      await harness.navigateByUrl(url);
+      await vi.waitFor(
+        () =>
+          api
+            .expectOne(`/api/items/${common.id}`)
+            .flush(null, { status: 404, statusText: 'Not Found' }),
+        lazyPage,
+      );
+
+      await vi.waitFor(() => expect(root().querySelector('app-not-found')).not.toBeNull());
+      expect(TestBed.inject(Location).path()).toBe(url);
+    });
+
+    it('shows "Nie znaleziono" at its address when the item to edit is missing', async () => {
+      const url = `/items/${common.id}/edit`;
+      await harness.navigateByUrl(url);
+      await vi.waitFor(
+        () =>
+          api
+            .expectOne(`/api/items/${common.id}`)
+            .flush(null, { status: 404, statusText: 'Not Found' }),
+        lazyPage,
+      );
+
+      await vi.waitFor(() => expect(root().querySelector('app-not-found')).not.toBeNull());
+      expect(TestBed.inject(Location).path()).toBe(url);
+    });
+
+    it('reports any other failure, without a loading indicator left behind', async () => {
+      const handleError = vi.spyOn(TestBed.inject(ErrorHandler), 'handleError');
+      await harness.navigateByUrl(`/items/${common.id}`);
+      await vi.waitFor(
+        () =>
+          api
+            .expectOne(`/api/items/${common.id}`)
+            .flush(null, { status: 500, statusText: 'Server Error' }),
+        lazyPage,
+      );
+
+      await vi.waitFor(() => expect(handleError).toHaveBeenCalledOnce());
+      expect(handleError.mock.calls[0][0]).toMatchObject({ status: 500 });
+      expect(progressBar()).toBeNull();
+      expect(root().querySelector('h1')).toBeNull();
+    });
+
+    it('asks for the item again when it is opened again, showing it only once answered', async () => {
+      const item: Item = { ...common, itemType: 'book', title: 'Solaris', book: emptyBook };
+      await openItem(item);
+      await harness.navigateByUrl(`/collections/${dom.id}`);
+
+      await harness.navigateByUrl(`/items/${item.id}`);
+      await vi.waitFor(() => expect(progressBar()).not.toBeNull(), lazyPage);
+      expect(root().querySelector('h1')).toBeNull();
+      api.expectOne(`/api/items/${item.id}`).flush({ ...item, title: 'Solaris (wydanie II)' });
+
+      await vi.waitFor(() =>
+        expect(root().querySelector('h1')?.textContent).toBe('Solaris (wydanie II)'),
+      );
+    });
 
     it('shows a book with only its filled fields, and the purchase card to its Owner', async () => {
       await openItem({
@@ -1140,9 +1223,11 @@ describe('catalog', () => {
           isbn: '9788370541538',
         },
       });
-      // Saved, so leaving asks nothing; the item's page shows it afresh.
-      await landsOn(`/items/${saved.id}`, { ...saved, title: 'Solaris (wydanie II)' });
+      // Saved, so leaving asks nothing; the item's page shows the saved item without asking again.
+      await landsOn(`/items/${saved.id}`);
+      await vi.waitFor(() => expect(root().querySelector('h1')?.textContent).toBe(body?.title));
       expect(await overlay.getAllHarnesses(MatDialogHarness)).toEqual([]);
+      api.expectNone({ method: 'GET', url: `/api/items/${saved.id}` });
     });
 
     it('brings back a wanted item’s kept price and date when it is switched to Mam', async () => {
@@ -1177,7 +1262,7 @@ describe('catalog', () => {
         expect((request.request.body as UpdateItemRequest).credits).toEqual([]);
         request.flush({ ...saved, credits: [] });
       });
-      await landsOn(`/items/${saved.id}`, { ...saved, credits: [] });
+      await landsOn(`/items/${saved.id}`);
     });
 
     it('keeps a retired genre the list no longer offers, and removing one is a change', async () => {
@@ -1204,7 +1289,7 @@ describe('catalog', () => {
         expect((request.request.body as UpdateItemRequest).genreIds).toEqual([retired.id]);
         request.flush({ ...saved, genres: [retired] });
       });
-      await landsOn(`/items/${saved.id}`, { ...saved, genres: [retired] });
+      await landsOn(`/items/${saved.id}`);
     });
 
     it('goes back with Anuluj, asking first when something changed', async () => {
@@ -1220,7 +1305,7 @@ describe('catalog', () => {
       press('Anuluj');
       await asksToDiscard();
       press('Odrzuć');
-      await landsOn(`/items/${saved.id}`, saved);
+      await landsOn(`/items/${saved.id}`);
       api.expectNone({ method: 'PUT' });
     });
   });
