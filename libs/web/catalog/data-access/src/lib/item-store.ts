@@ -12,8 +12,9 @@ const asItem = map((answer: unknown) => Item.parse(answer));
  * One item and every change to it (ADR 0006), for the pages under one route: provide it in the
  * route's `providers` (an item's page and "Edytuj pozycję" share it; "Dodaj pozycję" only adds
  * through it). `item()` is `undefined` until the API has answered; an unknown, deleted or someone
- * else's item shows "Nie znaleziono" at the address the person opened. Nothing is asked until
- * `forItem` names an item.
+ * else's item is a 404 in `itemError()`, which the route's frame shows as "Nie znaleziono" (the
+ * store outlives the page, so it doesn't navigate itself). Nothing is asked until `forItem` names
+ * an item.
  */
 export const ItemStore = signalStore(
   withState({ itemId: undefined as string | undefined }),
@@ -23,7 +24,7 @@ export const ItemStore = signalStore(
       const id = itemId();
       return id ? itemUrl(id) : undefined;
     },
-    { parse: Item.parse, onNotFound: 'show404' },
+    { parse: Item.parse },
   ),
   withMethods((store, http = inject(HttpClient)) => {
     /** The held item's id, for a change to it; refused before `forItem` has named one. */

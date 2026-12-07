@@ -940,6 +940,45 @@ describe('catalog', () => {
       expect(TestBed.inject(Location).path()).toBe(url);
     });
 
+    it('stays on the page the person went to when a missing item answers after they left', async () => {
+      await harness.navigateByUrl(`/items/${common.id}`);
+      await vi.waitFor(() => expect(progressBar()).not.toBeNull(), lazyPage);
+      const elsewhere = `/collections/${dom.id}`;
+      await harness.navigateByUrl(elsewhere);
+
+      api
+        .expectOne(`/api/items/${common.id}`)
+        .flush(null, { status: 404, statusText: 'Not Found' });
+      await harness.fixture.whenStable();
+
+      expect(root().querySelector('app-not-found')).toBeNull();
+      expect(TestBed.inject(Location).path()).toBe(elsewhere);
+    });
+
+    it('shows a once-missing item when it is opened again and is there now', async () => {
+      const item: Item = { ...common, itemType: 'book', title: 'Solaris', book: emptyBook };
+      await harness.navigateByUrl(`/items/${item.id}`);
+      await vi.waitFor(
+        () =>
+          api
+            .expectOne(`/api/items/${item.id}`)
+            .flush(null, { status: 404, statusText: 'Not Found' }),
+        lazyPage,
+      );
+      await vi.waitFor(() => expect(root().querySelector('app-not-found')).not.toBeNull());
+      await harness.navigateByUrl(`/collections/${dom.id}`);
+
+      await harness.navigateByUrl(`/items/${item.id}`);
+      await vi.waitFor(() => api.expectOne(`/api/items/${item.id}`).flush(item), lazyPage);
+
+      await vi.waitFor(
+        () => expect(root().querySelector('h1')?.textContent).toBe('Solaris'),
+        lazyPage,
+      );
+      expect(root().querySelector('app-not-found')).toBeNull();
+      expect(TestBed.inject(Location).path()).toBe(`/items/${item.id}`);
+    });
+
     it('reports any other failure, without a loading indicator left behind', async () => {
       const handleError = vi.spyOn(TestBed.inject(ErrorHandler), 'handleError');
       await harness.navigateByUrl(`/items/${common.id}`);

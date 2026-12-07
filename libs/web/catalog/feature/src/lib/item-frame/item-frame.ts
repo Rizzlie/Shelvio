@@ -9,16 +9,19 @@ import {
   type Signal,
 } from '@angular/core';
 import { MatProgressBar } from '@angular/material/progress-bar';
-import { RouterOutlet } from '@angular/router';
+import { Router, RouterOutlet } from '@angular/router';
 import type { Item } from '@shelvio/shared/contracts';
 import { ItemStore } from '@shelvio/web/catalog/data-access';
+import { show404 } from '@shelvio/web/shared/server-data';
 
 /**
  * The `items/:itemId` route's frame around the item's page and "Edytuj pozycję" (ADR 0006): it
  * opens the item in the route's `ItemStore` each time the item is opened, shows a loading
  * indicator until the store's answer for it is in, then the page, which reads it with
- * `injectOpenedItem()`. An unknown, deleted or someone else's item becomes "Nie znaleziono" in
- * the store; any other failure leaves the frame empty and reaches the app's error handler.
+ * `injectOpenedItem()`. An unknown, deleted or someone else's item shows "Nie znaleziono" at the
+ * address opened; any other failure leaves the frame empty and reaches the app's error handler.
+ * Both happen only while the frame is shown: the route keeps the store after the item is left, so
+ * an answer that arrives later must not take over the page the person went to.
  */
 @Component({
   imports: [MatProgressBar, RouterOutlet],
@@ -38,17 +41,31 @@ export class ItemFrame {
   protected readonly loaded = computed(
     () => this.store.item()?.id === this.itemId() && !this.store.itemLoading(),
   );
-  protected readonly failed = computed(() => this.store.itemError() !== undefined);
+  /** Whether the last answer failed; not while the item is asked for again. */
+  protected readonly failed = computed(
+    () => this.store.itemError() !== undefined && !this.store.itemLoading(),
+  );
 
   constructor() {
     this.store.forItem(this.itemId);
 
-    // A 404 is the store's to show; anything else is reported like any failure no one handled.
+    // A 404 is "Nie znaleziono" (unless a navigation away is on its way, which decides); anything
+    // else is reported like any failure no one handled. Only this opening's answer counts: the
+    // store keeps the last opening's error until it has been asked again and while it is (a
+    // once-missing item that is there now, say), so wait for a request of this opening to end.
     const errorHandler = inject(ErrorHandler);
+    const router = inject(Router);
+    let asked = false;
     effect(() => {
       const error = this.store.itemError();
+      if (this.store.itemLoading()) {
+        asked = true;
+        return;
+      }
+      if (!asked || !error) return;
       const notFound = error instanceof HttpErrorResponse && error.status === 404;
-      if (error && !notFound) errorHandler.handleError(error);
+      if (!notFound) errorHandler.handleError(error);
+      else if (!router.currentNavigation()) void show404(router);
     });
   }
 }

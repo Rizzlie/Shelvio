@@ -130,16 +130,17 @@ describe('ItemStore', () => {
       navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     });
 
-    it('shows "Nie znaleziono" at the address the person opened', async () => {
+    it('holds the 404 as its error and leaves the page to the route frame', async () => {
       open(edenId);
       await answerNotFound(edenId);
       await settle();
 
-      expect(navigate).toHaveBeenCalledExactlyOnceWith('/404', { browserUrl: '/' });
+      expect(store.itemError()).toMatchObject({ status: 404 });
       expect(store.item()).toBeUndefined();
+      expect(navigate).not.toHaveBeenCalled();
     });
 
-    it('shows "Nie znaleziono" again when it is opened again after going back', async () => {
+    it('asks again when it is opened again after going back', async () => {
       open(edenId).close();
       await answerNotFound(edenId);
       await settle();
@@ -148,7 +149,7 @@ describe('ItemStore', () => {
       await answerNotFound(edenId);
       await settle();
 
-      expect(navigate).toHaveBeenCalledTimes(2);
+      expect(store.itemError()).toMatchObject({ status: 404 });
     });
   });
 
