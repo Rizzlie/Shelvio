@@ -25,39 +25,44 @@ export const ItemStore = signalStore(
     },
     { parse: Item.parse, onNotFound: 'show404' },
   ),
-  withMethods((store, http = inject(HttpClient)) => ({
-    /**
-     * The item to hold. Connect it once each time the item is opened (the route's frame does):
-     * the route keeps the store after the item is left, so naming the item it already holds asks
-     * for it again, and a reopened item shows other people's changes, or "Nie znaleziono" again.
-     */
-    forItem: signalMethod((itemId: string) => {
-      if (itemId === store.itemId()) store.reloadItem();
-      else patchState(store, { itemId });
-    }),
-    /**
-     * Replaces every editable field of the held item (its type stays) and writes the API's answer
-     * into the store, so its page shows the edit without asking again.
-     */
-    async update(body: UpdateItemRequest): Promise<Item> {
+  withMethods((store, http = inject(HttpClient)) => {
+    /** The held item's id, for a change to it; refused before `forItem` has named one. */
+    const heldId = (change: string): string => {
       const id = store.itemId();
-      if (!id) throw new Error('No item to update: connect one with forItem first');
-      const item = await firstValueFrom(http.put(itemUrl(id), body).pipe(asItem));
-      store.setItem(item);
-      return item;
-    },
-    /** Deletes the held item; from then on it is "Nie znaleziono" everywhere. */
-    async remove(): Promise<void> {
-      const id = store.itemId();
-      if (!id) throw new Error('No item to remove: connect one with forItem first');
-      await firstValueFrom(http.delete<void>(itemUrl(id)));
-    },
-    /**
-     * Adds an item to a collection and answers with it as the API stored it. The store keeps
-     * what it holds: "Dodaj pozycję" starts its form over for the next item.
-     */
-    create(collectionId: string, body: CreateItemRequest): Promise<Item> {
-      return firstValueFrom(http.post(collectionItemsUrl(collectionId), body).pipe(asItem));
-    },
-  })),
+      if (!id) throw new Error(`No item to ${change}: connect one with forItem first`);
+      return id;
+    };
+
+    return {
+      /**
+       * The item to hold. Connect it once each time the item is opened (the route's frame does):
+       * the route keeps the store after the item is left, so naming the item it already holds asks
+       * for it again, and a reopened item shows other people's changes, or "Nie znaleziono" again.
+       */
+      forItem: signalMethod((itemId: string) => {
+        if (itemId === store.itemId()) store.reloadItem();
+        else patchState(store, { itemId });
+      }),
+      /**
+       * Replaces every editable field of the held item (its type stays) and writes the API's answer
+       * into the store, so its page shows the edit without asking again.
+       */
+      async update(body: UpdateItemRequest): Promise<Item> {
+        const item = await firstValueFrom(http.put(itemUrl(heldId('update')), body).pipe(asItem));
+        store.setItem(item);
+        return item;
+      },
+      /** Deletes the held item; from then on it is "Nie znaleziono" everywhere. */
+      async remove(): Promise<void> {
+        await firstValueFrom(http.delete<void>(itemUrl(heldId('remove'))));
+      },
+      /**
+       * Adds an item to a collection and answers with it as the API stored it. The store keeps
+       * what it holds: "Dodaj pozycję" starts its form over for the next item.
+       */
+      create(collectionId: string, body: CreateItemRequest): Promise<Item> {
+        return firstValueFrom(http.post(collectionItemsUrl(collectionId), body).pipe(asItem));
+      },
+    };
+  }),
 );
