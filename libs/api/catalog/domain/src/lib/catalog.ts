@@ -13,6 +13,7 @@ import {
   type Item,
   type ItemType,
   type MarkOwned,
+  type MoveItem,
   type OrganisationList,
   type SaveOrganisationEntry,
   type Shelf,
@@ -37,6 +38,7 @@ import {
   checkOrganisation,
   loadShelf,
   loadTags,
+  matchTags,
   Organisation,
   SHELF,
   TAG,
@@ -290,6 +292,36 @@ export class Catalog {
       .where(and(eq(items.id, id), live, eq(items.ownershipStatus, 'wanted')))
       .returning({ id: items.id });
     if (!marked.length) throw new Conflict('item.notWanted');
+    return this.getItem(actor, id);
+  }
+
+  /**
+   * "Przenieś" (`item:edit` in both collections): the item moves to another collection. Its shelf
+   * is cleared and its tags are matched by name in the target, missing ones created there;
+   * everything else stays. `item.moveToSameCollection` for its own collection, `NotFound` for one
+   * the actor can't see. Bumps `updated_*`.
+   */
+  async moveItem(actor: Actor, id: string, { collectionId }: MoveItem): Promise<Item> {
+    const item = await this.liveItem(id);
+    const { collections, db } = this.deps;
+    await collections.assertCan(actor, item.collectionId, 'item:edit');
+    if (collectionId === item.collectionId) {
+      throw new ValidationFailed('item.moveToSameCollection', { field: 'collectionId' });
+    }
+    await collections.assertCan(actor, collectionId, 'item:edit');
+
+    await db.transaction(async (tx) => {
+      const tagIds = await matchTags(tx, id, collectionId);
+      // Only a row still live in its collection moves, so a move racing a delete or another
+      // move doesn't win silently; the created tags then roll back with it.
+      const moved = await tx
+        .update(items)
+        .set({ collectionId, shelfId: null, updatedByUserId: actor.userId })
+        .where(and(eq(items.id, id), live, eq(items.collectionId, item.collectionId)))
+        .returning({ id: items.id });
+      if (!moved.length) throw notFound();
+      await writeTags(tx, id, tagIds);
+    });
     return this.getItem(actor, id);
   }
 

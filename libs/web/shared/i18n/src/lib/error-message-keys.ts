@@ -24,6 +24,7 @@ export const errorMessageKeys = {
   'item.creatorCreditedTwice': marker('shared.errors.item.creatorCreditedTwice'),
   'item.genreWrongType': marker('shared.errors.item.genreWrongType'),
   'item.notWanted': marker('shared.errors.item.notWanted'),
+  'item.moveToSameCollection': marker('shared.errors.item.moveToSameCollection'),
   'organisation.otherCollection': marker('shared.errors.organisation.otherCollection'),
   'shelf.nameTaken': marker('shared.errors.shelf.nameTaken'),
   'tag.nameTaken': marker('shared.errors.tag.nameTaken'),

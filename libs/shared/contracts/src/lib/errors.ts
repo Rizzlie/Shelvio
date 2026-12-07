@@ -39,6 +39,8 @@ export const ErrorCode = z.enum([
   'item.genreWrongType',
   /** "Mam to" on an item that is already owned. */
   'item.notWanted',
+  /** "Przenieś" to the collection the item is already in. */
+  'item.moveToSameCollection',
   /** A shelf or a tag from another collection than the item's. */
   'organisation.otherCollection',
   /** Another shelf in the collection has this name, whatever its case. */
