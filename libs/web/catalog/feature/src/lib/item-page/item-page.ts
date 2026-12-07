@@ -113,10 +113,7 @@ export class ItemPage {
       item: this.item(),
       save: (request) => this.store.markOwned(request),
     });
-    if (!owned) return;
-    this.snackBar.open(this.transloco.translate(`catalog.${MARKED_OWNED}`), undefined, {
-      duration: 4000,
-    });
+    if (owned) this.notify(MARKED_OWNED);
   }
 
   /**
@@ -128,12 +125,14 @@ export class ItemPage {
       item: this.item(),
       save: (request) => this.store.move(request),
     });
-    if (!moved) return;
-    this.snackBar.open(
-      this.transloco.translate(`catalog.${MOVED}`, { collection: moved.collection.name }),
-      undefined,
-      { duration: 4000 },
-    );
+    if (moved) this.notify(MOVED, { collection: moved.collection.name });
+  }
+
+  /** A short confirmation in the snackbar, without "Cofnij" (UI brief rule). */
+  private notify(key: string, params?: Record<string, unknown>): void {
+    this.snackBar.open(this.transloco.translate(`catalog.${key}`, params), undefined, {
+      duration: 4000,
+    });
   }
 
   /** Deletes the item once confirmed, then shows its collection, where it is gone. */
