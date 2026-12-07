@@ -11,6 +11,8 @@ Requirements: the Node version in `.node-version` and Docker.
 3. Copy `.env.example` to `.env` and fill it in (below). The API names every missing or invalid variable at startup.
 4. `npm run dev` serves the API and the web app. Open `http://localhost:4200`; the dev server forwards `/api` to the API, so the app and the API share that origin. The API applies the database migrations at startup.
 
+`npm ci` also installs the Git hooks in `.husky/`: `commit-msg` runs the commitlint rules CI checks (conventional commits, a header of at most 100 characters), and `pre-push` refuses a branch not named `<type>/<slug>`, e.g. `feat/18b-delete-account-cli`. CI still checks the PR title, which no hook sees.
+
 ### Signing in with Google
 
 Local development signs in with real Google, through a separate OAuth client for development. The API has no test sign-in route, switch or bypass.
