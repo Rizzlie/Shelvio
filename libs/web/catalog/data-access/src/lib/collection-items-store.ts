@@ -69,7 +69,7 @@ export const CollectionItemsStore = signalStore(
     /** Asks for the next 50, if there are more. */
     loadMore(): void {
       const next = store.page()?.nextCursor;
-      if (!next || store.pageLoading()) return;
+      if (!store.hasMore() || !next) return;
       patchState(store, { earlier: store.items(), cursor: next });
     },
   })),

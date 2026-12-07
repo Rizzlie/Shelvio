@@ -54,6 +54,15 @@ describe('CollectionItemsStore', () => {
     TestBed.tick();
   }
 
+  it('asks nothing until a collection is connected', () => {
+    const items = TestBed.inject(CollectionItemsStore);
+    TestBed.tick();
+
+    api.expectNone(() => true);
+    expect(items.loaded()).toBe(false);
+    expect(items.items()).toEqual([]);
+  });
+
   it('is not loaded until the first page arrives, then knows an empty collection', async () => {
     const items = start(signal(dom));
     expect(items.loaded()).toBe(false);
