@@ -62,6 +62,17 @@ export const UpdateItem = CreateItem;
 export type UpdateItemRequest = z.input<typeof UpdateItem>;
 export type UpdateItem = z.output<typeof UpdateItem>;
 
+/**
+ * `POST /api/items/{id}/mark-owned` ("Mam to"): a wanted item becomes owned with these purchase
+ * details, written as sent; a field left out becomes empty.
+ */
+export const MarkOwned = z.object({
+  purchasePrice: optional(Money),
+  purchaseDate: optional(IsoDate),
+});
+export type MarkOwnedRequest = z.input<typeof MarkOwned>;
+export type MarkOwned = z.output<typeof MarkOwned>;
+
 /** The `{id}` of the `/api/items/{id}` routes. */
 export const ItemParams = z.object({ id: z.uuid() });
 export type ItemParams = z.infer<typeof ItemParams>;

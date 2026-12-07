@@ -9,6 +9,8 @@ import {
   type CreateItemRequest,
   CreditInput,
   Item,
+  MarkOwned,
+  type MarkOwnedRequest,
   UpdateItem,
   type UpdateItemRequest,
 } from '@shelvio/shared/contracts';
@@ -55,6 +57,10 @@ describe('Catalog: items', () => {
   /** Edits an item with a request body, parsed by the contract as the API would. */
   const update = (actor: Actor, id: string, body: UpdateItemRequest) =>
     catalog.updateItem(actor, id, UpdateItem.parse(body));
+
+  /** "Mam to" with a request body, parsed by the contract as the API would. */
+  const markOwned = (actor: Actor, id: string, body: MarkOwnedRequest = {}) =>
+    catalog.markOwned(actor, id, MarkOwned.parse(body));
 
   /** The item's row as stored, with what no response shows. */
   const storedRow = async (id: string) =>
@@ -427,6 +433,112 @@ describe('Catalog: items', () => {
       await expect(catalog.deleteItem(await person(), item.id)).rejects.toEqual(
         new NotFound('common.notFound'),
       );
+      expect(await catalog.getItem(actor, item.id)).toEqual(item);
+    });
+  });
+
+  describe('markOwned', () => {
+    const wantedBook: CreateItemRequest = {
+      ...minimalBook,
+      ownershipStatus: 'wanted',
+      priority: 'high',
+    };
+
+    it('makes a wanted item owned with the given price and date, keeping the priority', async () => {
+      const { actor, collection } = await owner();
+      const wanted = await create(actor, collection.id, wantedBook);
+
+      const owned = await markOwned(actor, wanted.id, {
+        purchasePrice: { amountMinor: 4590, currency: 'PLN' },
+        purchaseDate: '2026-12-06',
+      });
+
+      expect(owned).toMatchObject({
+        ownershipStatus: 'owned',
+        priority: 'high',
+        purchase: { price: { amountMinor: 4590, currency: 'PLN' }, date: '2026-12-06' },
+      });
+      expect(await catalog.getItem(actor, wanted.id)).toEqual(owned);
+    });
+
+    it('makes it owned without purchase details, clearing the kept ones', async () => {
+      const { actor, collection } = await owner();
+      const wanted = await create(actor, collection.id, {
+        ...wantedBook,
+        purchasePrice: { amountMinor: 1200, currency: 'PLN' },
+        purchaseDate: '2025-01-01',
+      });
+
+      const owned = await markOwned(actor, wanted.id);
+
+      expect(owned).toMatchObject({
+        ownershipStatus: 'owned',
+        priority: 'high',
+        purchase: { price: null, date: null },
+      });
+    });
+
+    it('bumps updated_at and updated_by_user_id and changes nothing else', async () => {
+      const { actor, collection } = await owner();
+      const wanted = await create(actor, collection.id, {
+        ...wantedBook,
+        notes: 'Prezent?',
+        book: { publisher: 'Iskry' },
+      });
+
+      const owned = await markOwned(actor, wanted.id);
+
+      expect(Date.parse(owned.updatedAt)).toBeGreaterThan(Date.parse(wanted.updatedAt));
+      expect((await storedRow(wanted.id)).updatedByUserId).toBe(actor.userId);
+      expect(owned).toEqual({
+        ...wanted,
+        ownershipStatus: 'owned',
+        purchase: { price: null, date: null },
+        updatedAt: owned.updatedAt,
+      });
+    });
+
+    it('refuses an owned item with item.notWanted and changes nothing', async () => {
+      const { actor, collection } = await owner();
+      const item = await create(actor, collection.id, {
+        ...minimalBook,
+        purchasePrice: { amountMinor: 3990, currency: 'PLN' },
+      });
+
+      await expect(markOwned(actor, item.id, { purchaseDate: '2026-12-06' })).rejects.toEqual(
+        new Conflict('item.notWanted'),
+      );
+      expect(await catalog.getItem(actor, item.id)).toEqual(item);
+    });
+
+    it('lets only one of two people pressing "Mam to" at once win', async () => {
+      const { actor, collection } = await owner();
+      const wanted = await create(actor, collection.id, wantedBook);
+
+      const results = await Promise.allSettled([
+        markOwned(actor, wanted.id, { purchasePrice: { amountMinor: 100, currency: 'PLN' } }),
+        markOwned(actor, wanted.id, { purchasePrice: { amountMinor: 200, currency: 'PLN' } }),
+      ]);
+
+      expect(results.filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
+      expect(results.find(({ status }) => status === 'rejected')).toEqual({
+        status: 'rejected',
+        reason: new Conflict('item.notWanted'),
+      });
+    });
+
+    it("is NotFound for someone else's item, a deleted one and an unknown id", async () => {
+      const { actor, collection } = await owner();
+      const item = await create(actor, collection.id, wantedBook);
+      const deleted = await create(actor, collection.id, wantedBook);
+      await catalog.deleteItem(actor, deleted.id);
+
+      await expect(markOwned(await person(), item.id)).rejects.toEqual(
+        new NotFound('common.notFound'),
+      );
+      for (const id of [deleted.id, '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4e5f', 'nie-uuid']) {
+        await expect(markOwned(actor, id)).rejects.toEqual(new NotFound('common.notFound'));
+      }
       expect(await catalog.getItem(actor, item.id)).toEqual(item);
     });
   });
