@@ -1314,6 +1314,103 @@ describe('catalog', () => {
         expect(text()).toContain('Chcę mieć · wysoki');
       });
     });
+    describe('"Przenieś"', () => {
+      const shelved: Item = { ...solaris, shelf: salon, tags: [gift] };
+      const moveUrl = `/api/items/${solaris.id}/move`;
+
+      const opensDialog = () => vi.waitFor(() => expect(dialogTitle()).toBe('Przenieś „Solaris”'));
+      const dialogText = () =>
+        document.querySelector('mat-dialog-content')?.textContent?.replace(/\s+/g, ' ') ?? '';
+      /** Answers the dialog's request for the person's collections. */
+      const answerCollections = async (collections: Collection[]) => {
+        await vi.waitFor(() =>
+          api.expectOne({ method: 'GET', url: '/api/collections' }).flush(collections),
+        );
+        await harness.fixture.whenStable();
+      };
+      /** The dialog's own "Przenieś": the page has a button of that name too. */
+      const confirmMove = () =>
+        document.querySelector<HTMLElement>('mat-dialog-container button[type=submit]')?.click();
+      const noDialog = () =>
+        vi.waitFor(async () => expect(await overlay.getAllHarnesses(MatDialogHarness)).toEqual([]));
+
+      it('offers the other collections, with the note', async () => {
+        await openItem(shelved);
+
+        press('Przenieś');
+        await opensDialog();
+        await answerCollections([dom, plyty]);
+        expect(dialogText()).toContain(
+          'Półka zostanie wyczyszczona, tagi zostaną dopasowane po nazwie.',
+        );
+        document
+          .querySelector<HTMLElement>('mat-dialog-container .mat-mdc-select-trigger')
+          ?.click();
+        await vi.waitFor(() => expect(options().map(({ text }) => text)).toEqual(['Płyty']));
+        press('Anuluj');
+        await noDialog();
+        api.expectNone({ method: 'POST' });
+      });
+
+      it('moves the item, then shows it in the new collection and says so', async () => {
+        await openItem(shelved);
+
+        press('Przenieś');
+        await opensDialog();
+        await answerCollections([dom, plyty]);
+        document
+          .querySelector<HTMLElement>('mat-dialog-container .mat-mdc-select-trigger')
+          ?.click();
+        await pick('Płyty');
+        confirmMove();
+
+        const request = await vi.waitFor(() => api.expectOne({ method: 'POST', url: moveUrl }));
+        expect(request.request.body).toEqual({ collectionId: plyty.id });
+        request.flush({ ...shelved, collection: plyty, shelf: null } satisfies Item);
+
+        const snackBar = await vi.waitFor(() => overlay.getHarness(MatSnackBarHarness));
+        expect(await snackBar.getMessage()).toBe('Przeniesiono do kolekcji „Płyty”');
+        await noDialog();
+        expect(root().querySelector('.breadcrumb')?.textContent).toContain('Płyty');
+        expect(section('Organizacja i klasyfikacja')?.textContent).not.toContain('Salon');
+        api.expectNone({ method: 'GET' });
+      });
+
+      it('asks for a collection before sending anything', async () => {
+        await openItem(shelved);
+
+        press('Przenieś');
+        await opensDialog();
+        await answerCollections([dom, plyty]);
+        confirmMove();
+
+        await vi.waitFor(() =>
+          expect(document.querySelector('mat-dialog-container mat-error')?.textContent).toContain(
+            'Wybierz kolekcję',
+          ),
+        );
+        api.expectNone({ method: 'POST' });
+        press('Anuluj');
+        await noDialog();
+      });
+
+      it('says when there is no other collection to move to', async () => {
+        await openItem(shelved);
+
+        press('Przenieś');
+        await opensDialog();
+        await answerCollections([dom]);
+
+        await vi.waitFor(() =>
+          expect(dialogText()).toContain(
+            'Nie masz innej kolekcji, do której możesz przenieść tę pozycję.',
+          ),
+        );
+        expect(document.querySelector('mat-dialog-container button[type=submit]')).toBeNull();
+        press('Anuluj');
+        await noDialog();
+      });
+    });
   });
 
   describe('"Edytuj pozycję"', () => {

@@ -5,11 +5,12 @@ import {
   type CreateItemRequest,
   Item,
   type MarkOwnedRequest,
+  type MoveItem,
   type UpdateItemRequest,
 } from '@shelvio/shared/contracts';
 import { withHttpResource } from '@shelvio/web/shared/server-data';
 import { firstValueFrom, map } from 'rxjs';
-import { collectionItemsUrl, itemUrl, markOwnedUrl } from './catalog-api';
+import { collectionItemsUrl, itemUrl, markOwnedUrl, moveItemUrl } from './catalog-api';
 
 const asItem = map((answer: unknown) => Item.parse(answer));
 
@@ -65,6 +66,17 @@ export const ItemStore = signalStore(
       async markOwned(body: MarkOwnedRequest): Promise<Item> {
         const item = await firstValueFrom(
           http.post(markOwnedUrl(heldId('mark owned')), body).pipe(asItem),
+        );
+        store.setItem(item);
+        return item;
+      },
+      /**
+       * "Przenieś": the held item moves to another collection, and the API's answer goes into the
+       * store, so its page shows the new collection, shelf and tags without asking again.
+       */
+      async move(body: MoveItem): Promise<Item> {
+        const item = await firstValueFrom(
+          http.post(moveItemUrl(heldId('move')), body).pipe(asItem),
         );
         store.setItem(item);
         return item;

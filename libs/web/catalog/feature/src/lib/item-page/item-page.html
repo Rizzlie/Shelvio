@@ -17,6 +17,10 @@
         <mat-icon fontIcon="edit" />
         {{ t('item.actions.edit') }}
       </a>
+      <button mat-stroked-button type="button" (click)="move()">
+        <mat-icon fontIcon="drive_file_move" />
+        {{ t('item.actions.move') }}
+      </button>
       <button mat-stroked-button type="button" class="destructive" (click)="delete()">
         <mat-icon fontIcon="delete" />
         {{ t('item.actions.delete') }}
@@ -50,6 +54,10 @@
         <mat-icon fontIcon="edit" />
         {{ t('item.actions.edit') }}
       </a>
+      <button mat-menu-item type="button" (click)="move()">
+        <mat-icon fontIcon="drive_file_move" />
+        {{ t('item.actions.move') }}
+      </button>
       <button mat-menu-item type="button" class="destructive" (click)="delete()">
         <mat-icon fontIcon="delete" />
         {{ t('item.actions.delete') }}
