@@ -325,13 +325,30 @@ describe('catalog', () => {
     const navigation = harness.navigateByUrl(url);
     await vi.waitFor(() => api.expectOne(`/api/items/${item.id}`).flush(item), lazyPage);
     await navigation;
-    if (url.endsWith('/edit')) await answerShelves(item.collection, shelves);
+    if (url.endsWith('/edit')) {
+      await answerShelves(item.collection, shelves);
+      await formFilledIn();
+    }
     // The page shows once the catalog scope's translations are in, and its heading is filled in a
     // change detection after that: on a slow machine the `h1` is there before its text.
     await vi.waitFor(
       () => expect(root().querySelector('h1')?.textContent?.trim()).toBeTruthy(),
       lazyPage,
     );
+  }
+
+  /**
+   * Waits for the whole item form: each part has its own translations and fills its labels in its
+   * own change detection, and the type's own fields come last, through their outlet.
+   */
+  async function formFilledIn() {
+    await vi.waitFor(() => {
+      expect(root().querySelector('#section-details input')).not.toBeNull();
+      const labels = [...root().querySelectorAll('label')].map((label) =>
+        label.textContent?.trim(),
+      );
+      expect(labels).not.toContain('');
+    }, lazyPage);
   }
 
   /** Waits for the router to land on `url`. */
@@ -349,12 +366,7 @@ describe('catalog', () => {
       );
       await navigation;
       await answerShelves(url.includes(plyty.id) ? plyty : dom, shelves);
-      // The type's own fields come last, through their outlet, each with its translations: once
-      // they are there, so is the whole form.
-      await vi.waitFor(
-        () => expect(root().querySelector('#section-details input')).not.toBeNull(),
-        lazyPage,
-      );
+      await formFilledIn();
     }
 
     /** Answers the POST that adds an item to `collection` and hands back what it sent. */
