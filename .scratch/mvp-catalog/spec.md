@@ -247,7 +247,7 @@ All tables in the single `db` library and migration stream; UUIDv7 primary keys;
 - **`shelves`** and **`tags`**: `id`, `collection_id`, `name` (trimmed, 1–50 chars), timestamps; unique per collection on `lower(name)`. **`item_tags`** `(item_id, tag_id)`, cascading from both sides. Shelves and tags are hard-deleted (ADR-0003).
 - **`images`**: `id`, `kind` (`cover` | `photo`), the object keys of the `thumb` and `large` variants, their width and height, `created_by_user_id`, `created_at`.
 - **Foreign keys from `items`, `shelves` and `tags` to `collections` cascade on delete.** Normal deletion never hard-deletes (ADR-0003); the cascade serves account deletion (ADR-0003 amendment) and a future purge.
-- `items.search_text` is a lowercased, unaccented concatenation of title, subtitle, series, publisher, label, catalogue number, ISBN-13, barcode and every credited creator's name and sort name. Catalog maintains it on create, edit, move and credit changes, and on `creator:rename` / `creator:merge` (soft-deleted items included). Nothing queries it until `mvp-browse` adds search and its trigram index.
+- `items.search_text` is a lowercased, unaccented concatenation of title, subtitle, series, publisher, label, catalogue number, ISBN-13, barcode and every credited creator's name and sort name. Catalog maintains it on create, edit and credit changes (a move changes none of its values, so it stays), and on `creator:rename` / `creator:merge` (soft-deleted items included). Nothing queries it until `mvp-browse` adds search and its trigram index.
 
 ### Contracts and visibility
 

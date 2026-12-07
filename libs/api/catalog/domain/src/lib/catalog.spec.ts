@@ -11,6 +11,7 @@ import {
   Item,
   MarkOwned,
   type MarkOwnedRequest,
+  MoveItem,
   UpdateItem,
   type UpdateItemRequest,
 } from '@shelvio/shared/contracts';
@@ -61,6 +62,10 @@ describe('Catalog: items', () => {
   /** "Mam to" with a request body, parsed by the contract as the API would. */
   const markOwned = (actor: Actor, id: string, body: MarkOwnedRequest = {}) =>
     catalog.markOwned(actor, id, MarkOwned.parse(body));
+
+  /** "Przenieś" to a collection, parsed by the contract as the API would. */
+  const move = (actor: Actor, id: string, collectionId: string) =>
+    catalog.moveItem(actor, id, MoveItem.parse({ collectionId }));
 
   /** The item's row as stored, with what no response shows. */
   const storedRow = async (id: string) =>
@@ -538,6 +543,128 @@ describe('Catalog: items', () => {
       );
       for (const id of [deleted.id, '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4e5f', 'nie-uuid']) {
         await expect(markOwned(actor, id)).rejects.toEqual(new NotFound('common.notFound'));
+      }
+      expect(await catalog.getItem(actor, item.id)).toEqual(item);
+    });
+  });
+
+  describe('moveItem', () => {
+    /** An owner with two collections, "Dom" and "Działka". */
+    async function ownerOfTwo() {
+      const { actor, collection: home } = await owner('Dom');
+      const garden = await collections.createCollection(actor, { name: 'Działka' });
+      return { actor, home, garden };
+    }
+
+    it('clears the shelf, matches the tags by name whatever the case and creates missing ones', async () => {
+      const { actor, home, garden } = await ownerOfTwo();
+      const salon = await catalog.createShelf(actor, home.id, { name: 'Salon' });
+      const gift = await catalog.createTag(actor, home.id, { name: 'prezent' });
+      const favourite = await catalog.createTag(actor, home.id, { name: 'ulubione' });
+      const giftThere = await catalog.createTag(actor, garden.id, { name: 'Prezent' });
+      const item = await create(actor, home.id, {
+        ...minimalBook,
+        shelfId: salon.id,
+        tagIds: [gift.id, favourite.id],
+      });
+
+      const moved = await move(actor, item.id, garden.id);
+
+      expect(moved.collection).toEqual({ id: garden.id, name: 'Działka', role: 'owner' });
+      expect(moved.shelf).toBeNull();
+      const favouriteThere = (await catalog.listTags(actor, garden.id)).find(
+        ({ name }) => name === 'ulubione',
+      );
+      expect(moved.tags).toEqual([
+        { id: giftThere.id, name: 'Prezent' },
+        { id: favouriteThere?.id, name: 'ulubione' },
+      ]);
+      expect(await catalog.getItem(actor, item.id)).toEqual(moved);
+    });
+
+    it('keeps every other field and bumps updated_at and updated_by_user_id', async () => {
+      const { actor, home, garden } = await ownerOfTwo();
+      const item = await create(actor, home.id, {
+        ...minimalBook,
+        ownershipStatus: 'wanted',
+        priority: 'high',
+        rating: 4,
+        consumed: true,
+        purchasePrice: { amountMinor: 3990, currency: 'PLN' },
+        purchaseDate: '2026-01-02',
+        notes: 'Od babci.',
+        credits: [{ role: 'author', newCreator: { name: 'Stanisław Lem', sortName: 'Lem, S.' } }],
+        genreIds: [(await catalog.listGenres('book'))[0].id],
+        book: { publisher: 'Iskry', isbn: '9788370541538' },
+      });
+      const before = await storedRow(item.id);
+
+      const moved = await move(actor, item.id, garden.id);
+
+      expect(moved).toEqual({
+        ...item,
+        collection: { id: garden.id, name: 'Działka', role: 'owner' },
+        updatedAt: moved.updatedAt,
+      });
+      expect(Date.parse(moved.updatedAt)).toBeGreaterThan(Date.parse(item.updatedAt));
+      const after = await storedRow(item.id);
+      expect(after).toEqual({
+        ...before,
+        collectionId: garden.id,
+        updatedAt: after.updatedAt,
+        updatedByUserId: actor.userId,
+      });
+    });
+
+    it('leaves the tags behind in the old collection', async () => {
+      const { actor, home, garden } = await ownerOfTwo();
+      const gift = await catalog.createTag(actor, home.id, { name: 'prezent' });
+      const item = await create(actor, home.id, { ...minimalBook, tagIds: [gift.id] });
+
+      await move(actor, item.id, garden.id);
+
+      expect(await catalog.listTags(actor, home.id)).toEqual([
+        { id: gift.id, name: 'prezent', itemCount: 0 },
+      ]);
+      expect(await catalog.listTags(actor, garden.id)).toEqual([
+        { id: expect.any(String), name: 'prezent', itemCount: 1 },
+      ]);
+    });
+
+    it('refuses the collection the item is already in and changes nothing', async () => {
+      const { actor, home } = await ownerOfTwo();
+      const item = await create(actor, home.id, minimalBook);
+
+      await expect(move(actor, item.id, home.id)).rejects.toEqual(
+        new ValidationFailed('item.moveToSameCollection', { field: 'collectionId' }),
+      );
+      expect(await catalog.getItem(actor, item.id)).toEqual(item);
+    });
+
+    it("is NotFound for another person's collection and changes nothing", async () => {
+      const { actor, home } = await ownerOfTwo();
+      const { collection: theirs } = await owner('Cudza');
+      const gift = await catalog.createTag(actor, home.id, { name: 'prezent' });
+      const item = await create(actor, home.id, { ...minimalBook, tagIds: [gift.id] });
+
+      await expect(move(actor, item.id, theirs.id)).rejects.toEqual(
+        new NotFound('common.notFound'),
+      );
+      expect(await catalog.getItem(actor, item.id)).toEqual(item);
+    });
+
+    it("is NotFound for someone else's item, a deleted one and an unknown id", async () => {
+      const { actor, home, garden } = await ownerOfTwo();
+      const item = await create(actor, home.id, minimalBook);
+      const deleted = await create(actor, home.id, minimalBook);
+      await catalog.deleteItem(actor, deleted.id);
+      const stranger = await owner('Obca');
+
+      await expect(move(stranger.actor, item.id, stranger.collection.id)).rejects.toEqual(
+        new NotFound('common.notFound'),
+      );
+      for (const id of [deleted.id, '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4e5f', 'nie-uuid']) {
+        await expect(move(actor, id, garden.id)).rejects.toEqual(new NotFound('common.notFound'));
       }
       expect(await catalog.getItem(actor, item.id)).toEqual(item);
     });

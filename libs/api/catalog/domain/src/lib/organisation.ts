@@ -10,7 +10,7 @@ import {
   type Shelf,
   type Tag,
 } from '@shelvio/shared/contracts';
-import { and, count, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm';
+import { and, count, eq, inArray, isNull, type SQL, sql, type SQLWrapper } from 'drizzle-orm';
 import { validate as isUuid } from 'uuid';
 
 /**
@@ -219,6 +219,40 @@ export async function writeTags(
   if (!tagIds.length) return;
   await tx.insert(itemTags).values(tagIds.map((tagId) => ({ itemId, tagId })));
 }
+
+/**
+ * The item's tags as tags of `collectionId`, matched by name whatever its case; a name the
+ * collection lacks becomes a new tag there. For moving the item, so its tags follow it.
+ */
+export async function matchTags(
+  tx: Transaction,
+  itemId: string,
+  collectionId: string,
+): Promise<string[]> {
+  const names = (await loadTags(tx, itemId)).map(({ name }) => name);
+  if (!names.length) return [];
+  // A name taken whatever its case hits the unique index on `(collection_id, lower(name))`.
+  await tx
+    .insert(tags)
+    .values(names.map((name) => ({ collectionId, name })))
+    .onConflictDoNothing();
+  const matched = await tx
+    .select({ id: tags.id })
+    .from(tags)
+    .where(
+      and(
+        eq(tags.collectionId, collectionId),
+        inArray(
+          lower(tags.name),
+          names.map((name) => lower(sql`${name}`)),
+        ),
+      ),
+    );
+  return matched.map(({ id }) => id);
+}
+
+/** Postgres' `lower()`, as the unique indexes on names fold case. */
+const lower = (text: SQLWrapper) => sql`lower(${text})`;
 
 /** The shelf an item stands on, if any. */
 export async function loadShelf(

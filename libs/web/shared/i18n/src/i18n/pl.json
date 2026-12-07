@@ -24,7 +24,8 @@
         "roleNotAllowed": "Ta rola nie pasuje do typu pozycji.",
         "creatorCreditedTwice": "Ten twórca jest już na liście twórców tej pozycji.",
         "genreWrongType": "Ten gatunek nie pasuje do typu pozycji.",
-        "notWanted": "Ta pozycja jest już w posiadanych."
+        "notWanted": "Ta pozycja jest już w posiadanych.",
+        "moveToSameCollection": "Ta pozycja jest już w tej kolekcji."
       },
       "organisation": {
         "otherCollection": "Ta półka lub ten tag należy do innej kolekcji."

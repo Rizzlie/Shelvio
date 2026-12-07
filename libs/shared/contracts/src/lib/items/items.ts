@@ -73,6 +73,13 @@ export const MarkOwned = z.object({
 export type MarkOwnedRequest = z.input<typeof MarkOwned>;
 export type MarkOwned = z.output<typeof MarkOwned>;
 
+/**
+ * `POST /api/items/{id}/move` ("Przenieś"): the collection the item moves to, another of those
+ * where the person may edit items.
+ */
+export const MoveItem = z.object({ collectionId: z.uuid() });
+export type MoveItem = z.infer<typeof MoveItem>;
+
 /** The `{id}` of the `/api/items/{id}` routes. */
 export const ItemParams = z.object({ id: z.uuid() });
 export type ItemParams = z.infer<typeof ItemParams>;

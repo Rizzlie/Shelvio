@@ -151,6 +151,26 @@ describe('items over HTTP', () => {
     expect(await again.json()).toMatchObject({ code: 'item.notWanted' });
   });
 
+  it('moves an item with POST move, then refuses its own collection with 400 item.moveToSameCollection', async () => {
+    const { cookie } = await signedIn(database.db, 'marta');
+    const dom = await collectionOf(cookie);
+    const garden = await collectionOf(cookie, 'Działka');
+    const item = Item.parse(
+      await (await call(cookie, 'POST', `/collections/${dom.id}/items`, book)).json(),
+    );
+    const move = () => call(cookie, 'POST', `/items/${item.id}/move`, { collectionId: garden.id });
+
+    const moved = await move();
+    expect(moved.status).toBe(200);
+    expect(Item.parse(await moved.json())).toMatchObject({
+      collection: { id: garden.id, name: 'Działka' },
+    });
+
+    const again = await move();
+    expect(again.status).toBe(400);
+    expect(await again.json()).toMatchObject({ code: 'item.moveToSameCollection' });
+  });
+
   it('never sends who added the item', async () => {
     const { cookie, userId } = await signedIn(database.db, 'bea');
     const dom = await collectionOf(cookie);
