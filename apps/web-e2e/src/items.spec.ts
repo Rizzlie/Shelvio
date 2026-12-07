@@ -6,7 +6,7 @@ import { expect, test } from './fixtures';
  * Runs one of the item page's actions: a button beside the breadcrumb on a desktop, an entry of
  * the "⋮" menu on a phone, which this opens first.
  */
-async function itemAction(page: Page, name: 'Edytuj' | 'Usuń') {
+async function itemAction(page: Page, name: 'Edytuj' | 'Usuń' | 'Mam to') {
   const more = page.getByRole('button', { name: 'Więcej działań' });
   // `isVisible()` doesn't wait, so wait for the page's title before asking about the menu.
   await page.getByRole('heading', { level: 1 }).waitFor();
@@ -118,4 +118,35 @@ test('the owner edits an item, is asked before losing changes, and deletes it', 
   await confirm.getByRole('button', { name: 'Usuń' }).click();
   await expect(owner).toHaveURL(collectionUrl);
   await expect(owner.getByRole('link', { name: 'Dodaj pierwszą pozycję' })).toBeVisible();
+});
+
+test('the owner marks a wanted book owned with a price and sees it on its page', async ({
+  actors,
+}) => {
+  const owner = await actors.login('owner');
+  const collection = uniqueName('Półka');
+  await createCollection(owner, collection);
+  await owner.getByRole('link', { name: 'Dodaj pierwszą pozycję' }).click();
+  await owner.getByLabel('Tytuł', { exact: true }).fill('Bieguni');
+  await owner.getByRole('radio', { name: 'Chcę mieć' }).click();
+  await saveAndView(owner, collection);
+  await expect(owner.locator('.chips')).toContainText('Chcę mieć');
+
+  await itemAction(owner, 'Mam to');
+  const dialog = owner.getByRole('dialog', { name: 'Mam to!' });
+  await expect(dialog).toContainText('Bieguni');
+  await expect(dialog).toContainText(collection);
+  await dialog.getByLabel('Cena zakupu').fill('54,90');
+  await dialog.getByRole('button', { name: 'Zapisz' }).click();
+
+  await expect(owner.getByText('Przeniesiono do posiadanych')).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await expect(owner.locator('.chips')).toContainText('Mam');
+  await expect(owner.locator('.chips')).not.toContainText('Chcę mieć');
+  await expect(owner.locator('section.card')).toContainText('54,90 zł');
+
+  // The purchase is stored: it is still there after opening the page again.
+  await owner.reload();
+  await expect(owner.locator('section.card')).toContainText('54,90 zł');
+  await expect(owner.getByRole('button', { name: 'Mam to' })).toHaveCount(0);
 });

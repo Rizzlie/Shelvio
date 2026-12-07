@@ -1,0 +1,29 @@
+mat-form-field {
+  width: 100%;
+}
+
+.item {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin-bottom: 16px;
+
+  app-item-picture {
+    flex: none;
+    width: 64px;
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.title {
+  overflow-wrap: anywhere;
+  font: var(--mat-sys-headline-small);
+}
+
+.collection {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-medium);
+}

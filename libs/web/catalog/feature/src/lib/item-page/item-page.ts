@@ -2,6 +2,7 @@ import { Component, computed, inject } from '@angular/core';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router, RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
@@ -17,6 +18,7 @@ import {
   ROLE_KEYS,
 } from '../labels';
 import { injectOpenedItem } from '../item-frame/item-frame';
+import { injectMarkOwned } from '../mark-owned-dialog/mark-owned-dialog';
 import { editionRows } from './edition-rows';
 
 /** "Usunąć „<tytuł>”? Tej operacji nie można cofnąć." with "Anuluj" / "Usuń" (UI brief 3.7). */
@@ -26,14 +28,18 @@ const DELETE = {
   confirm: marker('item.actions.delete', undefined, 'catalog'),
 } as const;
 
+/** The snackbar once "Mam to!" is saved (UI brief 3.2). */
+const MARKED_OWNED = marker('item.markedOwned', undefined, 'catalog');
+
 /**
  * An item's own page (UI brief 3.3): the breadcrumb (one back arrow on a phone), the picture and
  * the purchase card on the left, and on the right the status, title, rating, the creators
  * ("Name · rola" in the printed order), edition details, organisation (the collection, the shelf,
  * the genre chips and the tag chips) and notes. Empty fields are hidden; who added the item is never shown. Those who
  * may edit the collection's items get Edytuj and Usuń beside the breadcrumb, or in the "⋮" menu
- * on a phone; Usuń asks first and then goes back to the collection. Przenieś and "Mam to" join
- * with tickets 07 and 08; the "Źródła" line with its own.
+ * on a phone, and for a wanted item "Mam to", which records the purchase in the "Mam to!" dialog;
+ * Usuń asks first and then goes back to the collection. Przenieś joins with ticket 08; the
+ * "Źródła" line with its own.
  */
 @Component({
   imports: [
@@ -62,9 +68,15 @@ export class ItemPage {
   private readonly router = inject(Router);
   private readonly transloco = inject(TranslocoService);
   private readonly confirm = injectConfirm();
+  private readonly askMarkOwned = injectMarkOwned();
+  private readonly snackBar = inject(MatSnackBar);
 
   protected readonly canEdit = computed(() => canEditItems(this.item().collection.role));
   protected readonly editLink = computed(() => editItemLink(this.item().id));
+  /** "Mam to": for a wanted item, when the person may edit the collection's items. */
+  protected readonly canMarkOwned = computed(
+    () => this.canEdit() && this.item().ownershipStatus === 'wanted',
+  );
 
   protected readonly collectionLink = computed(() => collectionLink(this.item().collection.id));
   protected readonly statusKey = computed(() => OWNERSHIP_STATUS_KEYS[this.item().ownershipStatus]);
@@ -86,6 +98,21 @@ export class ItemPage {
     const { ownershipStatus, purchase } = this.item();
     return ownershipStatus === 'owned' && (purchase?.price || purchase?.date) ? purchase : null;
   });
+
+  /**
+   * "Mam to!": once saved, the store holds the owned item, so the page shows Mam and the purchase
+   * card, and the snackbar confirms it.
+   */
+  protected async markOwned(): Promise<void> {
+    const owned = await this.askMarkOwned({
+      item: this.item(),
+      save: (request) => this.store.markOwned(request),
+    });
+    if (!owned) return;
+    this.snackBar.open(this.transloco.translate(`catalog.${MARKED_OWNED}`), undefined, {
+      duration: 4000,
+    });
+  }
 
   /** Deletes the item once confirmed, then shows its collection, where it is gone. */
   protected async delete(): Promise<void> {

@@ -170,6 +170,7 @@
     "seriesVolume": "{{ series }}, t. {{ volume }}",
     "format": "Format",
     "actions": {
+      "markOwned": "Mam to",
       "edit": "Edytuj",
       "delete": "Usuń",
       "more": "Więcej działań"
@@ -177,6 +178,12 @@
     "deleteDialog": {
       "title": "Usunąć „{{ title }}”?",
       "message": "Tej operacji nie można cofnąć."
-    }
+    },
+    "markOwnedDialog": {
+      "title": "Mam to!",
+      "price": "Cena zakupu",
+      "date": "Data zakupu"
+    },
+    "markedOwned": "Przeniesiono do posiadanych"
   }
 }

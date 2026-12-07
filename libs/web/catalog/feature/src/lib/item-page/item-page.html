@@ -7,6 +7,12 @@
     </nav>
     @if (canEdit()) {
     <div class="actions">
+      @if (canMarkOwned()) {
+      <button mat-flat-button type="button" (click)="markOwned()">
+        <mat-icon fontIcon="check" />
+        {{ t('item.actions.markOwned') }}
+      </button>
+      }
       <a mat-stroked-button [routerLink]="editLink()">
         <mat-icon fontIcon="edit" />
         {{ t('item.actions.edit') }}
@@ -34,6 +40,12 @@
       <mat-icon fontIcon="more_vert" />
     </button>
     <mat-menu #actions="matMenu" [xPosition]="'before'">
+      @if (canMarkOwned()) {
+      <button mat-menu-item type="button" (click)="markOwned()">
+        <mat-icon fontIcon="check" />
+        {{ t('item.actions.markOwned') }}
+      </button>
+      }
       <a mat-menu-item [routerLink]="editLink()">
         <mat-icon fontIcon="edit" />
         {{ t('item.actions.edit') }}
