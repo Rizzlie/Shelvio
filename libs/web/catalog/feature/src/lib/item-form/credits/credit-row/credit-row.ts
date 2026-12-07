@@ -1,5 +1,5 @@
 import { CdkDragHandle } from '@angular/cdk/drag-drop';
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { type FieldTree, FormField } from '@angular/forms/signals';
 import { MatAutocomplete, MatAutocompleteTrigger } from '@angular/material/autocomplete';
 import { MatIconButton } from '@angular/material/button';
@@ -10,7 +10,7 @@ import { MatInput } from '@angular/material/input';
 import { MatSelect } from '@angular/material/select';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { type Creator, type CreditRole, normaliseCreatorName } from '@shelvio/shared/contracts';
-import { creatorSuggestions } from '@shelvio/web/catalog/data-access';
+import { CreatorSuggestionsStore } from '@shelvio/web/catalog/data-access';
 import { CREDIT_ROLE_KEYS, formErrorKey } from '../../../labels';
 import { type CreditFormModel, isChosen } from '../credit-form';
 import { suggestSortName } from '../sort-name';
@@ -45,6 +45,7 @@ let nextRowId = 0;
   selector: 'app-credit-row',
   templateUrl: './credit-row.html',
   styleUrls: ['../../item-form-controls.scss', './credit-row.scss'],
+  providers: [CreatorSuggestionsStore],
 })
 export class CreditRow {
   readonly credit = input.required<FieldTree<CreditFormModel>>();
@@ -70,10 +71,14 @@ export class CreditRow {
   protected readonly typed = computed(() =>
     isChosen(this.model()) ? '' : normaliseCreatorName(this.model().name),
   );
-  private readonly found = creatorSuggestions(this.typed);
+  private readonly creators = inject(CreatorSuggestionsStore);
   protected readonly suggestions = computed(() =>
-    this.found().filter(({ id }) => !this.taken().has(id)),
+    this.creators.suggestions().filter(({ id }) => !this.taken().has(id)),
   );
+
+  constructor() {
+    this.creators.forQuery(this.typed);
+  }
 
   /** Credits the existing creator picked from the suggestions. */
   protected choose(creator: Creator, event: MatOptionSelectionChange): void {
