@@ -1,9 +1,5 @@
 import { EnvironmentProviders } from '@angular/core';
-import {
-  provideRouter,
-  withComponentInputBinding,
-  withRouterConfig,
-} from '@angular/router';
+import { provideRouter, withComponentInputBinding, withRouterConfig } from '@angular/router';
 import { appRoutes } from './app.routes';
 
 /** The app's router, shared by the app config and the route tests. */

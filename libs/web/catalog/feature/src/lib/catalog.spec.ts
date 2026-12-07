@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import type { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Location } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatButtonToggleHarness } from '@angular/material/button-toggle/testing';
 import { MatDialogHarness } from '@angular/material/dialog/testing';
@@ -887,7 +887,10 @@ describe('catalog', () => {
       expect(root().querySelector('h1')).toBeNull();
 
       api.expectOne(`/api/items/${item.id}`).flush(item);
-      await vi.waitFor(() => expect(root().querySelector('h1')?.textContent).toBe('Solaris'), lazyPage);
+      await vi.waitFor(
+        () => expect(root().querySelector('h1')?.textContent).toBe('Solaris'),
+        lazyPage,
+      );
       expect(progressBar()).toBeNull();
     });
 
@@ -906,18 +909,52 @@ describe('catalog', () => {
       expect(TestBed.inject(Location).path()).toBe(url);
     });
 
-    it('asks for the item again when it is opened again', async () => {
+    it('shows "Nie znaleziono" at its address when the item to edit is missing', async () => {
+      const url = `/items/${common.id}/edit`;
+      await harness.navigateByUrl(url);
+      await vi.waitFor(
+        () =>
+          api
+            .expectOne(`/api/items/${common.id}`)
+            .flush(null, { status: 404, statusText: 'Not Found' }),
+        lazyPage,
+      );
+
+      await vi.waitFor(() => expect(root().querySelector('app-not-found')).not.toBeNull());
+      expect(TestBed.inject(Location).path()).toBe(url);
+    });
+
+    it('reports any other failure, without a loading indicator left behind', async () => {
+      const handleError = vi.spyOn(TestBed.inject(ErrorHandler), 'handleError');
+      await harness.navigateByUrl(`/items/${common.id}`);
+      await vi.waitFor(
+        () =>
+          api
+            .expectOne(`/api/items/${common.id}`)
+            .flush(null, { status: 500, statusText: 'Server Error' }),
+        lazyPage,
+      );
+
+      await vi.waitFor(() => expect(handleError).toHaveBeenCalledOnce());
+      expect(handleError.mock.calls[0][0]).toMatchObject({ status: 500 });
+      expect(progressBar()).toBeNull();
+      expect(root().querySelector('h1')).toBeNull();
+    });
+
+    it('asks for the item again when it is opened again, showing it only once answered', async () => {
       const item: Item = { ...common, itemType: 'book', title: 'Solaris', book: emptyBook };
       await openItem(item);
       await harness.navigateByUrl(`/collections/${dom.id}`);
 
-      await openItem({ ...item, title: 'Solaris (wydanie II)' });
+      await harness.navigateByUrl(`/items/${item.id}`);
+      await vi.waitFor(() => expect(progressBar()).not.toBeNull(), lazyPage);
+      expect(root().querySelector('h1')).toBeNull();
+      api.expectOne(`/api/items/${item.id}`).flush({ ...item, title: 'Solaris (wydanie II)' });
 
       await vi.waitFor(() =>
         expect(root().querySelector('h1')?.textContent).toBe('Solaris (wydanie II)'),
       );
     });
-
 
     it('shows a book with only its filled fields, and the purchase card to its Owner', async () => {
       await openItem({

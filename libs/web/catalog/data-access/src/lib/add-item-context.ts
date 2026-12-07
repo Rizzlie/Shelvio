@@ -14,7 +14,9 @@ import type { AddItemContext } from './catalog-paths';
 
 /** The `collectionId` of the innermost route that has one: the collection a page shows. */
 const collectionIdOf = (route: ActivatedRouteSnapshot): string | undefined =>
-  (route.firstChild && collectionIdOf(route.firstChild)) ?? route.paramMap.get('collectionId') ?? undefined;
+  (route.firstChild && collectionIdOf(route.firstChild)) ??
+  route.paramMap.get('collectionId') ??
+  undefined;
 
 /** The collection of the item on screen, which its page shows with `showItemCollection`. */
 @Injectable({ providedIn: 'root' })
