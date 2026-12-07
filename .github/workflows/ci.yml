@@ -1,8 +1,8 @@
 name: CI
 
 on:
+  # Every PR, a stacked one onto another PR's branch too: its checks compare against that branch.
   pull_request:
-    branches: [main]
     # `edited` re-runs the checks when the PR title changes.
     types: [opened, synchronize, reopened, edited, ready_for_review]
   push:
