@@ -6,23 +6,24 @@
 
 ## Routes (under `/api`, all behind `SessionGuard`)
 
-| Route                                 | What it does                                                                                            |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `POST /collections/{id}/items`        | Adds an item from `CreateItem` (a book or a vinyl record). Needs `item:edit`. 201 `Item`.               |
-| `GET /collections/{id}/items?cursor=` | The temporary collection list (`CollectionItemsPage`): newest first, 50 per page, until `mvp-browse`.   |
-| `GET /items/{id}`                     | One item (`Item`), with `purchase` only for someone who may see purchase details.                       |
-| `PUT /items/{id}`                     | Replaces every editable field from `UpdateItem`. Needs `item:edit`. 200 `Item`.                         |
-| `DELETE /items/{id}`                  | Soft-deletes the item. Needs `item:edit`. 204; from then on the item is 404.                            |
-| `GET /creators?query=`                | The creator autocomplete (`Creator[]`): at most 10, by name or sort name, those starting with it first. |
-| `GET /genres?itemType=`               | The genre picker's list (`Genre[]`) for `book` or `vinyl`: in order, without retired genres.            |
-| `GET /collections/{id}/shelves`       | The collection's shelves (`OrganisationList`): by name, each with its live items' count.                |
-| `POST /collections/{id}/shelves`      | Adds a shelf from `SaveOrganisationEntry`. Needs `organisation:manage`. 201 `Shelf`.                    |
-| `PATCH /shelves/{id}`                 | Renames a shelf. Needs `organisation:manage`. 200 `Shelf`.                                              |
-| `DELETE /shelves/{id}`                | Deletes a shelf; its items stay, without a shelf. Needs `organisation:manage`. 204.                     |
-| `GET /collections/{id}/tags`          | The collection's tags (`OrganisationList`), as for shelves.                                             |
-| `POST /collections/{id}/tags`         | Adds a tag. Needs `organisation:manage`. 201 `Tag`.                                                     |
-| `PATCH /tags/{id}`                    | Renames a tag. Needs `organisation:manage`. 200 `Tag`.                                                  |
-| `DELETE /tags/{id}`                   | Deletes a tag and takes it off its items. Needs `organisation:manage`. 204.                             |
+| Route                                 | What it does                                                                                                 |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `POST /collections/{id}/items`        | Adds an item from `CreateItem` (a book or a vinyl record). Needs `item:edit`. 201 `Item`.                    |
+| `GET /collections/{id}/items?cursor=` | The temporary collection list (`CollectionItemsPage`): newest first, 50 per page, until `mvp-browse`.        |
+| `GET /items/{id}`                     | One item (`Item`), with `purchase` only for someone who may see purchase details.                            |
+| `PUT /items/{id}`                     | Replaces every editable field from `UpdateItem`. Needs `item:edit`. 200 `Item`.                              |
+| `POST /items/{id}/mark-owned`         | "Mam to" from `MarkOwned`: a wanted item becomes owned. Needs `item:edit`. 200 `Item`; 409 `item.notWanted`. |
+| `DELETE /items/{id}`                  | Soft-deletes the item. Needs `item:edit`. 204; from then on the item is 404.                                 |
+| `GET /creators?query=`                | The creator autocomplete (`Creator[]`): at most 10, by name or sort name, those starting with it first.      |
+| `GET /genres?itemType=`               | The genre picker's list (`Genre[]`) for `book` or `vinyl`: in order, without retired genres.                 |
+| `GET /collections/{id}/shelves`       | The collection's shelves (`OrganisationList`): by name, each with its live items' count.                     |
+| `POST /collections/{id}/shelves`      | Adds a shelf from `SaveOrganisationEntry`. Needs `organisation:manage`. 201 `Shelf`.                         |
+| `PATCH /shelves/{id}`                 | Renames a shelf. Needs `organisation:manage`. 200 `Shelf`.                                                   |
+| `DELETE /shelves/{id}`                | Deletes a shelf; its items stay, without a shelf. Needs `organisation:manage`. 204.                          |
+| `GET /collections/{id}/tags`          | The collection's tags (`OrganisationList`), as for shelves.                                                  |
+| `POST /collections/{id}/tags`         | Adds a tag. Needs `organisation:manage`. 201 `Tag`.                                                          |
+| `PATCH /tags/{id}`                    | Renames a tag. Needs `organisation:manage`. 200 `Tag`.                                                       |
+| `DELETE /tags/{id}`                   | Deletes a tag and takes it off its items. Needs `organisation:manage`. 204.                                  |
 
 The contracts are in `@shelvio/shared/contracts`. A body that breaks `CreateItem` or `UpdateItem` (an empty title, a rating of 6, a barcode with letters) is 400 `request.invalid` with issues pointing into the body. An ISBN that is neither a valid ISBN-10 nor ISBN-13 is 400 `item.invalidIsbn`. A credit with a role the item type doesn't credit is 400 `item.roleNotAllowed`, the same creator twice 400 `item.creatorCreditedTwice`, and an unknown `creatorId` 400 `common.invalid` (`field: credits`). A genre from another item type's list is 400 `item.genreWrongType`, an unknown one 400 `common.invalid` (`field: genreIds`). An empty `query` for `/creators` and a missing or unknown `itemType` for `/genres` are 400 `request.invalid`. An `UpdateItem` with another `itemType` than the item's is 400 `common.invalid` (`field: itemType`). A shelf or tag of another collection on an item is 400 `organisation.otherCollection`, an unknown one 400 `common.invalid` (`field: shelfId` or `tagIds`). A shelf or tag name taken in the collection, whatever its case, is 409 `shelf.nameTaken` or `tag.nameTaken`; one empty or over 50 characters is 400 `request.invalid`. An unknown, deleted or someone else's collection, item, shelf or tag is 404 `common.notFound`.
 

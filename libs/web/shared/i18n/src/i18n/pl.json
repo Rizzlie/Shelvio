@@ -23,7 +23,8 @@
         "invalidIsbn": "Ten ISBN jest nieprawidłowy. Sprawdź cyfry.",
         "roleNotAllowed": "Ta rola nie pasuje do typu pozycji.",
         "creatorCreditedTwice": "Ten twórca jest już na liście twórców tej pozycji.",
-        "genreWrongType": "Ten gatunek nie pasuje do typu pozycji."
+        "genreWrongType": "Ten gatunek nie pasuje do typu pozycji.",
+        "notWanted": "Ta pozycja jest już w posiadanych."
       },
       "organisation": {
         "otherCollection": "Ta półka lub ten tag należy do innej kolekcji."

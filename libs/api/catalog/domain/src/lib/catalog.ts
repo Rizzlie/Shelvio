@@ -1,7 +1,7 @@
 import type { Clock } from '@shelvio/api/clock';
 import type { Collections } from '@shelvio/api/collections/domain';
 import { creators, type Database, itemCredits, items } from '@shelvio/api/db';
-import { NotFound, ValidationFailed } from '@shelvio/api/errors';
+import { Conflict, NotFound, ValidationFailed } from '@shelvio/api/errors';
 import type { Actor } from '@shelvio/api/identity/domain';
 import {
   type Collection,
@@ -12,6 +12,7 @@ import {
   type Genre,
   type Item,
   type ItemType,
+  type MarkOwned,
   type OrganisationList,
   type SaveOrganisationEntry,
   type Shelf,
@@ -96,6 +97,13 @@ const firstCreator = (db: Pick<Database, 'select'>) =>
     .orderBy(itemCredits.position)
     .limit(1)})`;
 
+/** The purchase columns of `items` for a price and a date, `null` when empty. */
+const purchaseColumns = ({ purchasePrice, purchaseDate }: MarkOwned) => ({
+  purchasePriceMinor: purchasePrice?.amountMinor ?? null,
+  purchaseCurrency: purchasePrice?.currency ?? null,
+  purchaseDate,
+});
+
 /**
  * The columns of `items` a create or an edit writes, from the parsed input, its details and its
  * credits.
@@ -110,9 +118,7 @@ const itemColumns = (
   priority: input.priority,
   rating: input.rating,
   consumed: input.consumed,
-  purchasePriceMinor: input.purchasePrice?.amountMinor ?? null,
-  purchaseCurrency: input.purchasePrice?.currency ?? null,
-  purchaseDate: input.purchaseDate,
+  ...purchaseColumns(input),
   notes: input.notes,
   shelfId: input.shelfId,
   searchText: searchText([
@@ -267,6 +273,24 @@ export class Catalog {
       .update(items)
       .set({ deletedAt: this.deps.clock.now(), deletedByUserId: actor.userId })
       .where(eq(items.id, id));
+  }
+
+  /**
+   * "Mam to" (`item:edit`): a wanted item becomes owned with the given purchase details, an empty
+   * one clearing what was kept; the priority stays stored. `item.notWanted` for an owned item,
+   * also when someone else marked it owned a moment earlier. Bumps `updated_*`.
+   */
+  async markOwned(actor: Actor, id: string, input: MarkOwned): Promise<Item> {
+    const item = await this.liveItem(id);
+    await this.deps.collections.assertCan(actor, item.collectionId, 'item:edit');
+    // Only a still-wanted row changes, so two people pressing "Mam to" at once can't both win.
+    const marked = await this.deps.db
+      .update(items)
+      .set({ ownershipStatus: 'owned', ...purchaseColumns(input), updatedByUserId: actor.userId })
+      .where(and(eq(items.id, id), live, eq(items.ownershipStatus, 'wanted')))
+      .returning({ id: items.id });
+    if (!marked.length) throw new Conflict('item.notWanted');
+    return this.getItem(actor, id);
   }
 
   /**

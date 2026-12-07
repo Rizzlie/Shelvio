@@ -121,6 +121,36 @@ describe('items over HTTP', () => {
     });
   });
 
+  it('marks a wanted item owned with POST mark-owned, then refuses with 409 item.notWanted', async () => {
+    const { cookie } = await signedIn(database.db, 'wanda');
+    const dom = await collectionOf(cookie);
+    const wanted = Item.parse(
+      await (
+        await call(cookie, 'POST', `/collections/${dom.id}/items`, {
+          ...book,
+          ownershipStatus: 'wanted',
+          purchasePrice: null,
+        })
+      ).json(),
+    );
+    const markOwned = () =>
+      call(cookie, 'POST', `/items/${wanted.id}/mark-owned`, {
+        purchasePrice: { amountMinor: 5490, currency: 'PLN' },
+        purchaseDate: '2026-12-06',
+      });
+
+    const marked = await markOwned();
+    expect(marked.status).toBe(200);
+    expect(Item.parse(await marked.json())).toMatchObject({
+      ownershipStatus: 'owned',
+      purchase: { price: { amountMinor: 5490, currency: 'PLN' }, date: '2026-12-06' },
+    });
+
+    const again = await markOwned();
+    expect(again.status).toBe(409);
+    expect(await again.json()).toMatchObject({ code: 'item.notWanted' });
+  });
+
   it('never sends who added the item', async () => {
     const { cookie, userId } = await signedIn(database.db, 'bea');
     const dom = await collectionOf(cookie);

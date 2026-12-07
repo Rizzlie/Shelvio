@@ -37,6 +37,8 @@ export const ErrorCode = z.enum([
   'item.creatorCreditedTwice',
   /** A genre from another item type's list (a vinyl genre on a book). */
   'item.genreWrongType',
+  /** "Mam to" on an item that is already owned. */
+  'item.notWanted',
   /** A shelf or a tag from another collection than the item's. */
   'organisation.otherCollection',
   /** Another shelf in the collection has this name, whatever its case. */

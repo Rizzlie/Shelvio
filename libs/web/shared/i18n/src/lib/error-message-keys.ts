@@ -23,6 +23,7 @@ export const errorMessageKeys = {
   'item.roleNotAllowed': marker('shared.errors.item.roleNotAllowed'),
   'item.creatorCreditedTwice': marker('shared.errors.item.creatorCreditedTwice'),
   'item.genreWrongType': marker('shared.errors.item.genreWrongType'),
+  'item.notWanted': marker('shared.errors.item.notWanted'),
   'organisation.otherCollection': marker('shared.errors.organisation.otherCollection'),
   'shelf.nameTaken': marker('shared.errors.shelf.nameTaken'),
   'tag.nameTaken': marker('shared.errors.tag.nameTaken'),

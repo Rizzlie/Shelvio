@@ -19,6 +19,7 @@ import {
   CreateItem,
   type Item,
   ItemParams,
+  MarkOwned,
   UpdateItem,
 } from '@shelvio/shared/contracts';
 import { createZodDto } from 'nestjs-zod';
@@ -34,6 +35,7 @@ class CreateItemDto extends createZodDto(CreateItem as z.ZodType<object>) {}
 /** As `CreateItemDto`, for the same union. */
 class UpdateItemDto extends createZodDto(UpdateItem as z.ZodType<object>) {}
 class ItemParamsDto extends createZodDto(ItemParams) {}
+class MarkOwnedDto extends createZodDto(MarkOwned) {}
 
 /**
  * Items inside one collection. Thin: each route is one operation, which checks access itself, so
@@ -83,6 +85,17 @@ export class ItemsController {
     @Body() body: UpdateItemDto,
   ): Promise<Item> {
     return this.catalog.updateItem(actor, id, body as UpdateItem);
+  }
+
+  /** "Mam to": a wanted item becomes owned; 409 `item.notWanted` for an owned one. */
+  @Post(':id/mark-owned')
+  @HttpCode(200)
+  markOwned(
+    @CurrentActor() actor: Actor,
+    @Param() { id }: ItemParamsDto,
+    @Body() body: MarkOwnedDto,
+  ): Promise<Item> {
+    return this.catalog.markOwned(actor, id, body);
   }
 
   /** Soft delete: from then on the item is 404 like an unknown one. */
