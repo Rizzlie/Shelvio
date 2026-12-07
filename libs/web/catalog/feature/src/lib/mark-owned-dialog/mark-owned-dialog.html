@@ -1,0 +1,32 @@
+<form *transloco="let t" (submit)="save($event)">
+  <h2 mat-dialog-title>{{ t('catalog.item.markOwnedDialog.title') }}</h2>
+  <mat-dialog-content>
+    <div class="item">
+      <app-item-picture [itemType]="data.item.itemType" [title]="data.item.title" />
+      <div>
+        <p class="title">{{ data.item.title }}</p>
+        <p class="collection">{{ data.item.collection.name }}</p>
+      </div>
+    </div>
+    <mat-form-field>
+      <mat-label>{{ t('catalog.item.markOwnedDialog.price') }}</mat-label>
+      <input matInput inputmode="decimal" [formField]="purchaseForm.price" />
+      <span matTextSuffix>{{ t('catalog.form.currency') }}</span>
+      @if (priceError(); as key) {
+      <mat-error>{{ t(key) }}</mat-error>
+      }
+    </mat-form-field>
+    <mat-form-field>
+      <mat-label>{{ t('catalog.item.markOwnedDialog.date') }}</mat-label>
+      <input matInput [matDatepicker]="datePicker" [formField]="purchaseForm.purchaseDate" />
+      <mat-datepicker-toggle matIconSuffix [for]="datePicker" />
+      <mat-datepicker #datePicker />
+    </mat-form-field>
+  </mat-dialog-content>
+  <mat-dialog-actions>
+    <button mat-button type="button" mat-dialog-close>{{ t('shared.actions.cancel') }}</button>
+    <button mat-flat-button type="submit" [disabled]="purchaseForm().submitting()">
+      {{ t('shared.actions.save') }}
+    </button>
+  </mat-dialog-actions>
+</form>

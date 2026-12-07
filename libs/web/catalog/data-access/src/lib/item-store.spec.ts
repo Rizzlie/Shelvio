@@ -169,6 +169,32 @@ describe('ItemStore', () => {
     api.expectNone({ method: 'GET' });
   });
 
+  it('marks the held item owned and writes the answer into the store', async () => {
+    const wanted: Item = { ...solaris, ownershipStatus: 'wanted', priority: 'high' };
+    open(solaris.id);
+    await answer(solaris.id, wanted);
+    await settle();
+
+    const purchase = {
+      purchasePrice: { amountMinor: 4590, currency: 'PLN' },
+      purchaseDate: '2026-12-07',
+    } as const;
+    const marking = store.markOwned(purchase);
+    const request = api.expectOne({ method: 'POST', url: `/api/items/${solaris.id}/mark-owned` });
+    expect(request.request.body).toEqual(purchase);
+    const owned: Item = {
+      ...wanted,
+      ownershipStatus: 'owned',
+      purchase: { price: purchase.purchasePrice, date: purchase.purchaseDate },
+    };
+    request.flush(owned);
+
+    expect(await marking).toEqual(owned);
+    await settle();
+    expect(store.item()).toEqual(owned);
+    api.expectNone({ method: 'GET' });
+  });
+
   it('deletes the item it holds', async () => {
     open(solaris.id);
     await answer(solaris.id, solaris);
@@ -184,6 +210,7 @@ describe('ItemStore', () => {
   it('refuses to change an item before one is named', async () => {
     await expect(store.update(body)).rejects.toThrow(/forItem/);
     await expect(store.remove()).rejects.toThrow(/forItem/);
+    await expect(store.markOwned({})).rejects.toThrow(/forItem/);
   });
 
   it('adds an item to a collection without holding it', async () => {

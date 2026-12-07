@@ -1,10 +1,15 @@
 import { HttpClient } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { patchState, signalMethod, signalStore, withMethods, withState } from '@ngrx/signals';
-import { type CreateItemRequest, Item, type UpdateItemRequest } from '@shelvio/shared/contracts';
+import {
+  type CreateItemRequest,
+  Item,
+  type MarkOwnedRequest,
+  type UpdateItemRequest,
+} from '@shelvio/shared/contracts';
 import { withHttpResource } from '@shelvio/web/shared/server-data';
 import { firstValueFrom, map } from 'rxjs';
-import { collectionItemsUrl, itemUrl } from './catalog-api';
+import { collectionItemsUrl, itemUrl, markOwnedUrl } from './catalog-api';
 
 const asItem = map((answer: unknown) => Item.parse(answer));
 
@@ -50,6 +55,17 @@ export const ItemStore = signalStore(
        */
       async update(body: UpdateItemRequest): Promise<Item> {
         const item = await firstValueFrom(http.put(itemUrl(heldId('update')), body).pipe(asItem));
+        store.setItem(item);
+        return item;
+      },
+      /**
+       * "Mam to": the held wanted item becomes owned with these purchase details, and the API's
+       * answer goes into the store, so its page shows Mam without asking again.
+       */
+      async markOwned(body: MarkOwnedRequest): Promise<Item> {
+        const item = await firstValueFrom(
+          http.post(markOwnedUrl(heldId('mark owned')), body).pipe(asItem),
+        );
         store.setItem(item);
         return item;
       },

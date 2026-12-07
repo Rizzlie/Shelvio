@@ -1,6 +1,9 @@
 /** One item on the API. */
 export const itemUrl = (id: string) => `/api/items/${encodeURIComponent(id)}`;
 
+/** Where "Mam to" makes a wanted item owned. */
+export const markOwnedUrl = (id: string) => `${itemUrl(id)}/mark-owned`;
+
 /** A collection's items on the API: the temporary list and where new items are added. */
 export const collectionItemsUrl = (collectionId: string) =>
   `/api/collections/${encodeURIComponent(collectionId)}/items`;

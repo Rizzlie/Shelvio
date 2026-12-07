@@ -20,7 +20,7 @@ import type {
   Tag,
   UpdateItemRequest,
 } from '@shelvio/shared/contracts';
-import { provideDateFormat } from '@shelvio/web/shared/formatting';
+import { provideDateFormat, toIsoDate } from '@shelvio/web/shared/formatting';
 import { provideI18n } from '@shelvio/web/shared/i18n';
 import { addItemRoutes, itemRoutes } from './catalog.routes';
 
@@ -1196,6 +1196,123 @@ describe('catalog', () => {
         api.expectOne({ method: 'DELETE', url: `/api/items/${solaris.id}` }).flush(null),
       );
       await landsOn(`/collections/${dom.id}`);
+    });
+
+    describe('"Mam to"', () => {
+      const wanted: Item = {
+        ...solaris,
+        id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4e7f',
+        ownershipStatus: 'wanted',
+        priority: 'high',
+      };
+
+      /** The dialog's input under the label `text`. */
+      const dialogField = (text: string) => {
+        const formField = [
+          ...document.querySelectorAll('mat-dialog-container mat-form-field'),
+        ].find((candidate) => candidate.querySelector('mat-label')?.textContent?.trim() === text);
+        const input = formField?.querySelector('input');
+        if (!input) throw new Error(`No dialog field labelled "${text}"`);
+        return input;
+      };
+
+      /** Types `value` into the dialog's field under `text`, as a person would. */
+      async function typeInDialog(text: string, value: string) {
+        const input = dialogField(text);
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+        input.dispatchEvent(new Event('blur'));
+        await harness.fixture.whenStable();
+      }
+
+      /** The snackbar, once the dialog has closed and the page has said so. */
+      const snackBar = () => vi.waitFor(() => overlay.getHarness(MatSnackBarHarness));
+
+      const opensDialog = () => vi.waitFor(() => expect(dialogTitle()).toBe('Mam to!'));
+      const markOwnedUrl = `/api/items/${wanted.id}/mark-owned`;
+
+      it('is offered only on a wanted item', async () => {
+        await openItem(solaris);
+        expect(text()).not.toContain('Mam to');
+
+        await openItem(wanted);
+        expect(text()).toContain('Mam to');
+      });
+
+      it('records the purchase, then shows Mam with the purchase card and says so', async () => {
+        await openItem(wanted);
+
+        press('Mam to');
+        await opensDialog();
+        const content = document.querySelector('mat-dialog-content')?.textContent ?? '';
+        expect(content).toContain('Solaris');
+        expect(content).toContain('Dom');
+        await typeInDialog('Cena zakupu', '45,9');
+        press('Zapisz');
+
+        const request = await vi.waitFor(() =>
+          api.expectOne({ method: 'POST', url: markOwnedUrl }),
+        );
+        const today = toIsoDate(new Date());
+        expect(request.request.body).toEqual({
+          purchasePrice: { amountMinor: 4590, currency: 'PLN' },
+          purchaseDate: today,
+        });
+        request.flush({
+          ...wanted,
+          ownershipStatus: 'owned',
+          purchase: { price: { amountMinor: 4590, currency: 'PLN' }, date: today },
+        } satisfies Item);
+
+        expect(await (await snackBar()).getMessage()).toBe('Przeniesiono do posiadanych');
+        expect(await overlay.getAllHarnesses(MatDialogHarness)).toEqual([]);
+        expect(text()).toContain('Mam');
+        expect(text()).not.toContain('Chcę mieć');
+        expect(text()).not.toContain('Mam to');
+        expect(section('Szczegóły zakupu')?.textContent).toContain('45,90');
+        api.expectNone({ method: 'GET' });
+      });
+
+      it('starts from the price and date the item kept, and an empty price sends none', async () => {
+        await openItem({
+          ...wanted,
+          purchase: { price: { amountMinor: 1200, currency: 'PLN' }, date: '2025-03-01' },
+        });
+
+        press('Mam to');
+        await opensDialog();
+        expect(dialogField('Cena zakupu').value).toBe('12,00');
+        expect(dialogField('Data zakupu').value).toBe('01.03.2025');
+        await typeInDialog('Cena zakupu', '');
+        press('Zapisz');
+
+        const request = await vi.waitFor(() =>
+          api.expectOne({ method: 'POST', url: markOwnedUrl }),
+        );
+        expect(request.request.body).toEqual({ purchasePrice: null, purchaseDate: '2025-03-01' });
+        request.flush({ ...wanted, ownershipStatus: 'owned' } satisfies Item);
+        await snackBar();
+      });
+
+      it('sends nothing for a price that is not an amount, nor on Anuluj', async () => {
+        await openItem(wanted);
+
+        press('Mam to');
+        await opensDialog();
+        await typeInDialog('Cena zakupu', 'dużo');
+        press('Zapisz');
+        await vi.waitFor(() =>
+          expect(document.querySelector('mat-dialog-container mat-error')?.textContent).toContain(
+            'Podaj kwotę',
+          ),
+        );
+        press('Anuluj');
+        await vi.waitFor(async () =>
+          expect(await overlay.getAllHarnesses(MatDialogHarness)).toEqual([]),
+        );
+        api.expectNone({ method: 'POST' });
+        expect(text()).toContain('Chcę mieć · wysoki');
+      });
     });
   });
 
