@@ -71,13 +71,13 @@ export class CreditRow {
   protected readonly typed = computed(() =>
     isChosen(this.model()) ? '' : normaliseCreatorName(this.model().name),
   );
-  private readonly found = inject(CreatorSuggestionsStore);
+  private readonly creators = inject(CreatorSuggestionsStore);
   protected readonly suggestions = computed(() =>
-    this.found.suggestions().filter(({ id }) => !this.taken().has(id)),
+    this.creators.suggestions().filter(({ id }) => !this.taken().has(id)),
   );
 
   constructor() {
-    this.found.forQuery(this.typed);
+    this.creators.forQuery(this.typed);
   }
 
   /** Credits the existing creator picked from the suggestions. */

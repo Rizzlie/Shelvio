@@ -49,18 +49,18 @@ export class GenresField {
 
   /** The item type, once the field has had focus: until then the list isn't asked for. */
   private readonly listType = computed(() => (this.opened() ? this.itemType() : undefined));
-  private readonly list = inject(GenreListStore);
+  private readonly genreList = inject(GenreListStore);
   protected readonly chosen = computed(() => this.genres()().value());
   protected readonly options = computed(() => {
     const chosen = new Set(this.chosen().map(({ id }) => id));
     return matchingOptions(
-      this.list.genres().filter(({ id }) => !chosen.has(id)),
+      this.genreList.genres().filter(({ id }) => !chosen.has(id)),
       this.query(),
     );
   });
 
   constructor() {
-    this.list.forItemType(this.listType);
+    this.genreList.forItemType(this.listType);
   }
 
   /** Adds the picked genre and empties the search, which the autocomplete filled with it. */
