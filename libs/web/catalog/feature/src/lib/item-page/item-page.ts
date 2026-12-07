@@ -7,7 +7,11 @@ import { Router, RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
 import { editItemLink, ItemStore } from '@shelvio/web/catalog/data-access';
-import { canEditItems, collectionLink } from '@shelvio/web/collections/data-access';
+import {
+  canEditItems,
+  collectionLink,
+  CollectionsStore,
+} from '@shelvio/web/collections/data-access';
 import { DisplayDatePipe, MoneyPipe } from '@shelvio/web/shared/formatting';
 import { injectConfirm, ItemPicture, RatingStars } from '@shelvio/web/shared/ui';
 import {
@@ -19,6 +23,7 @@ import {
 } from '../labels';
 import { injectOpenedItem } from '../item-frame/item-frame';
 import { injectMarkOwned } from '../mark-owned-dialog/mark-owned-dialog';
+import { injectMoveItem } from '../move-item-dialog/move-item-dialog';
 import { editionRows } from './edition-rows';
 
 /** "Usunąć „<tytuł>”? Tej operacji nie można cofnąć." with "Anuluj" / "Usuń" (UI brief 3.7). */
@@ -31,15 +36,18 @@ const DELETE = {
 /** The snackbar once "Mam to!" is saved (UI brief 3.2). */
 const MARKED_OWNED = marker('item.markedOwned', undefined, 'catalog');
 
+/** The snackbar once "Przenieś" is done (UI brief 3.7). */
+const MOVED = marker('item.moved', undefined, 'catalog');
+
 /**
  * An item's own page (UI brief 3.3): the breadcrumb (one back arrow on a phone), the picture and
  * the purchase card on the left, and on the right the status, title, rating, the creators
  * ("Name · rola" in the printed order), edition details, organisation (the collection, the shelf,
  * the genre chips and the tag chips) and notes. Empty fields are hidden; who added the item is never shown. Those who
- * may edit the collection's items get Edytuj and Usuń beside the breadcrumb, or in the "⋮" menu
- * on a phone, and for a wanted item "Mam to", which records the purchase in the "Mam to!" dialog;
- * Usuń asks first and then goes back to the collection. Przenieś joins with ticket 08; the
- * "Źródła" line with its own.
+ * may edit the collection's items get Edytuj, Przenieś and Usuń beside the breadcrumb, or in the
+ * "⋮" menu on a phone, and for a wanted item "Mam to", which records the purchase in the "Mam to!"
+ * dialog. Przenieś, offered only when there is another collection to move to, picks it in its dialog and the page then shows the item there;
+ * Usuń asks first and then goes back to the collection. The "Źródła" line joins with its ticket.
  */
 @Component({
   imports: [
@@ -69,11 +77,19 @@ export class ItemPage {
   private readonly transloco = inject(TranslocoService);
   private readonly confirm = injectConfirm();
   private readonly askMarkOwned = injectMarkOwned();
+  private readonly askMove = injectMoveItem();
   private readonly snackBar = inject(MatSnackBar);
+  private readonly collections = inject(CollectionsStore);
 
   protected readonly canEdit = computed(() => canEditItems(this.item().collection.role));
   protected readonly editLink = computed(() => editItemLink(this.item().id));
   /** "Mam to": for a wanted item, when the person may edit the collection's items. */
+  /** Where "Przenieś" may take the item: the add targets, in the sidebar's order, but its own. */
+  private readonly moveTargets = computed(() =>
+    this.collections.addTargets().filter(({ id }) => id !== this.item().collection.id),
+  );
+  /** "Przenieś": when the person may edit the collection's items and has another to move to. */
+  protected readonly canMove = computed(() => this.canEdit() && this.moveTargets().length > 0);
   protected readonly canMarkOwned = computed(
     () => this.canEdit() && this.item().ownershipStatus === 'wanted',
   );
@@ -108,8 +124,25 @@ export class ItemPage {
       item: this.item(),
       save: (request) => this.store.markOwned(request),
     });
-    if (!owned) return;
-    this.snackBar.open(this.transloco.translate(`catalog.${MARKED_OWNED}`), undefined, {
+    if (owned) this.notify(MARKED_OWNED);
+  }
+
+  /**
+   * "Przenieś": once moved, the store holds the item in its new collection, so the page shows it
+   * there (without a shelf, with the matched tags), and the snackbar names the collection.
+   */
+  protected async move(): Promise<void> {
+    const moved = await this.askMove({
+      item: this.item(),
+      targets: this.moveTargets(),
+      save: (request) => this.store.move(request),
+    });
+    if (moved) this.notify(MOVED, { collection: moved.collection.name });
+  }
+
+  /** A short confirmation in the snackbar, without "Cofnij" (UI brief rule). */
+  private notify(key: string, params?: Record<string, unknown>): void {
+    this.snackBar.open(this.transloco.translate(`catalog.${key}`, params), undefined, {
       duration: 4000,
     });
   }

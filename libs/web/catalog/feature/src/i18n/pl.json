@@ -172,6 +172,7 @@
     "actions": {
       "markOwned": "Mam to",
       "edit": "Edytuj",
+      "move": "Przenieś",
       "delete": "Usuń",
       "more": "Więcej działań"
     },
@@ -184,6 +185,14 @@
       "price": "Cena zakupu",
       "date": "Data zakupu"
     },
-    "markedOwned": "Przeniesiono do posiadanych"
+    "markedOwned": "Przeniesiono do posiadanych",
+    "moveDialog": {
+      "title": "Przenieś „{{ title }}”",
+      "collection": "Do kolekcji",
+      "required": "Wybierz kolekcję",
+      "note": "Półka zostanie wyczyszczona, tagi zostaną dopasowane po nazwie.",
+      "confirm": "Przenieś"
+    },
+    "moved": "Przeniesiono do kolekcji „{{ collection }}”"
   }
 }

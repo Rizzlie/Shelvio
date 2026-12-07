@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { createCollection, uniqueName } from './collections';
 import { expect, test } from './fixtures';
+import { itemAction } from './item-page';
 import { openSidebar } from './shell';
 
 /** One list of "Półki i tagi", by its heading. */
@@ -81,4 +82,56 @@ test('the owner organises an item on a new shelf with tags, then deletes the she
   await expect(owner.getByRole('heading', { name: 'Lalka', level: 1 })).toBeVisible();
   await expect(organisation).not.toContainText('Półka');
   await expect(organisation.locator('.tags li')).toHaveText(['klasyka', 'lektura']);
+});
+
+test('the owner moves a tagged item on a shelf to another collection', async ({ actors }) => {
+  const owner = await actors.login('owner');
+  const target = uniqueName('Działka');
+  const targetUrl = await createCollection(owner, target);
+  await owner.goto(`${targetUrl}/settings/organisation`);
+  await addEntry(owner, 'Tagi', 'Nowy tag', 'Lektura');
+
+  const source = uniqueName('Biblioteczka');
+  const sourceUrl = await createCollection(owner, source);
+  await owner.goto(`${sourceUrl}/settings/organisation`);
+  await addEntry(owner, 'Półki', 'Nowa półka', 'Regał');
+  await addEntry(owner, 'Tagi', 'Nowy tag', 'lektura');
+  await owner.goto(sourceUrl);
+  await owner.getByRole('link', { name: 'Dodaj pierwszą pozycję' }).click();
+  await owner.getByLabel('Tytuł', { exact: true }).fill('Faraon');
+  await owner.getByRole('combobox', { name: 'Półka' }).click();
+  await owner.getByRole('option', { name: 'Regał' }).click();
+  const tagSearch = owner.getByRole('combobox', { name: 'Szukaj tagu' });
+  await tagSearch.fill('lek');
+  await owner.getByRole('option', { name: 'lektura', exact: true }).click();
+  await tagSearch.fill('klasyka');
+  await owner.getByRole('option', { name: 'Utwórz tag „klasyka”' }).click();
+  await owner.getByRole('button', { name: 'Zapisz' }).click();
+  await owner.locator('mat-snack-bar-container').getByRole('button', { name: 'Zobacz' }).click();
+  await expect(owner.getByRole('heading', { name: 'Faraon', level: 1 })).toBeVisible();
+
+  await itemAction(owner, 'Przenieś');
+  const dialog = owner.getByRole('dialog', { name: 'Przenieś „Faraon”' });
+  await expect(dialog).toContainText(
+    'Półka zostanie wyczyszczona, tagi zostaną dopasowane po nazwie.',
+  );
+  await dialog.getByRole('combobox', { name: 'Do kolekcji' }).click();
+  await expect(owner.getByRole('option', { name: source })).toHaveCount(0);
+  await owner.getByRole('option', { name: target }).click();
+  await dialog.getByRole('button', { name: 'Przenieś' }).click();
+
+  await expect(owner.getByText(`Przeniesiono do kolekcji „${target}”`)).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  const organisation = owner.locator('section').filter({ hasText: 'Organizacja i klasyfikacja' });
+  await expect(organisation).toContainText(target);
+  await expect(organisation).not.toContainText('Regał');
+  await expect(organisation.locator('.tags li')).toHaveText(['klasyka', 'Lektura']);
+
+  // Stored: the target now counts the matched tag and the created one, the source keeps its tags.
+  await owner.goto(`${targetUrl}/settings/organisation`);
+  await expect(list(owner, 'Tagi').locator('.name')).toHaveText(['klasyka', 'Lektura']);
+  await expect(list(owner, 'Tagi').locator('.count')).toHaveText(['1 pozycja', '1 pozycja']);
+  await owner.goto(`${sourceUrl}/settings/organisation`);
+  await expect(list(owner, 'Półki').locator('.count')).toHaveText(['0 pozycji']);
+  await expect(list(owner, 'Tagi').locator('.count')).toHaveText(['0 pozycji', '0 pozycji']);
 });

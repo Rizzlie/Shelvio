@@ -195,6 +195,28 @@ describe('ItemStore', () => {
     api.expectNone({ method: 'GET' });
   });
 
+  it('moves the held item and writes the answer into the store', async () => {
+    open(solaris.id);
+    await answer(solaris.id, solaris);
+    await settle();
+
+    const collectionId = '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4e99';
+    const moving = store.move({ collectionId });
+    const request = api.expectOne({ method: 'POST', url: `/api/items/${solaris.id}/move` });
+    expect(request.request.body).toEqual({ collectionId });
+    const moved: Item = {
+      ...solaris,
+      collection: { id: collectionId, name: 'Działka', role: 'owner' },
+      shelf: null,
+    };
+    request.flush(moved);
+
+    expect(await moving).toEqual(moved);
+    await settle();
+    expect(store.item()).toEqual(moved);
+    api.expectNone({ method: 'GET' });
+  });
+
   it('deletes the item it holds', async () => {
     open(solaris.id);
     await answer(solaris.id, solaris);

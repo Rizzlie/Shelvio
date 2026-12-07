@@ -5,11 +5,12 @@ import {
   type CreateItemRequest,
   Item,
   type MarkOwnedRequest,
+  type MoveItem,
   type UpdateItemRequest,
 } from '@shelvio/shared/contracts';
 import { withHttpResource } from '@shelvio/web/shared/server-data';
-import { firstValueFrom, map } from 'rxjs';
-import { collectionItemsUrl, itemUrl, markOwnedUrl } from './catalog-api';
+import { firstValueFrom, map, type Observable } from 'rxjs';
+import { collectionItemsUrl, itemUrl, markOwnedUrl, moveItemUrl } from './catalog-api';
 
 const asItem = map((answer: unknown) => Item.parse(answer));
 
@@ -39,6 +40,13 @@ export const ItemStore = signalStore(
       return id;
     };
 
+    /** Writes the API's answer to a change into the store, so the item's page shows it at once. */
+    const hold = async (answer: Observable<unknown>): Promise<Item> => {
+      const item = await firstValueFrom(answer.pipe(asItem));
+      store.setItem(item);
+      return item;
+    };
+
     return {
       /**
        * The item to hold. Connect it once each time the item is opened (the route's frame does):
@@ -54,20 +62,21 @@ export const ItemStore = signalStore(
        * into the store, so its page shows the edit without asking again.
        */
       async update(body: UpdateItemRequest): Promise<Item> {
-        const item = await firstValueFrom(http.put(itemUrl(heldId('update')), body).pipe(asItem));
-        store.setItem(item);
-        return item;
+        return hold(http.put(itemUrl(heldId('update')), body));
       },
       /**
        * "Mam to": the held wanted item becomes owned with these purchase details, and the API's
        * answer goes into the store, so its page shows Mam without asking again.
        */
       async markOwned(body: MarkOwnedRequest): Promise<Item> {
-        const item = await firstValueFrom(
-          http.post(markOwnedUrl(heldId('mark owned')), body).pipe(asItem),
-        );
-        store.setItem(item);
-        return item;
+        return hold(http.post(markOwnedUrl(heldId('mark owned')), body));
+      },
+      /**
+       * "Przenieś": the held item moves to another collection, and the API's answer goes into the
+       * store, so its page shows the new collection, shelf and tags without asking again.
+       */
+      async move(body: MoveItem): Promise<Item> {
+        return hold(http.post(moveItemUrl(heldId('move')), body));
       },
       /** Deletes the held item; from then on it is "Nie znaleziono" everywhere. */
       async remove(): Promise<void> {
