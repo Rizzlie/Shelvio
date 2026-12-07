@@ -13,7 +13,7 @@
 - [x] `ItemsClient` and `itemResolver` are deleted and removed from the library's exports.
 - [x] Whichever of 04 and 05 lands second removes `notFoundOnPageLoad` and its registration in `app.config.ts`.
 - [x] Specs: a store spec with `HttpTestingController` (load, 404 redirect, update written back, create, remove); `catalog.spec.ts` updated only where behaviour changed (loading indicator, 404 after render).
-- [ ] `nx run-many -t lint test build` and the e2e suite pass. (lint, test and build pass; the e2e suite still to run, it needs Docker)
+- [x] `nx run-many -t lint test build` and the e2e suite pass.
 
 ## Notes
 
