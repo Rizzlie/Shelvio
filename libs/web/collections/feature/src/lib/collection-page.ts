@@ -41,9 +41,9 @@ export class CollectionPage {
   protected readonly roleKey = computed(() => ROLE_KEYS[this.collection().role]);
   protected readonly settingsLink = computed(() => collectionSettingsLink(this.collectionId()));
 
-  protected readonly items = inject(CollectionItemsStore);
+  protected readonly list = inject(CollectionItemsStore);
   protected readonly empty = computed(
-    () => this.items.loaded() && !this.items.loading() && this.items.items().length === 0,
+    () => this.list.loaded() && !this.list.loading() && this.list.items().length === 0,
   );
 
   protected readonly addPath = ADD_ITEM_PATH;
@@ -52,6 +52,6 @@ export class CollectionPage {
   protected readonly typeIcons = TYPE_ICONS;
 
   constructor() {
-    this.items.forCollection(this.collectionId);
+    this.list.forCollection(this.collectionId);
   }
 }
