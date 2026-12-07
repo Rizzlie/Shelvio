@@ -326,8 +326,12 @@ describe('catalog', () => {
     await vi.waitFor(() => api.expectOne(`/api/items/${item.id}`).flush(item), lazyPage);
     await navigation;
     if (url.endsWith('/edit')) await answerShelves(item.collection, shelves);
-    // The page shows once the catalog scope's translations are in.
-    await vi.waitFor(() => expect(root().querySelector('h1')).not.toBeNull(), lazyPage);
+    // The page shows once the catalog scope's translations are in, and its heading is filled in a
+    // change detection after that: on a slow machine the `h1` is there before its text.
+    await vi.waitFor(
+      () => expect(root().querySelector('h1')?.textContent?.trim()).toBeTruthy(),
+      lazyPage,
+    );
   }
 
   /** Waits for the router to land on `url`. */
