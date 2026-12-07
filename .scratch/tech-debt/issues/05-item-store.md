@@ -22,3 +22,7 @@
 - `update(body)` and `remove()` act on the held item, so they take no id.
 - `notFoundOnPageLoad` was registered in `app-router.ts`, not `app.config.ts`.
 - "Dodaj" lost its context on a collection's pages with 04 (it read the resolved `collection`). `AddItemButton` now reads the route's `:collectionId` itself. On an item's pages, which have no `:collectionId`, "Dodaj" no longer starts from the item's collection: "Dodaj pozycję" picks one, as it does anywhere else outside a collection.
+
+## Comments
+
+- 2026-12-07: the 404 redirect moved from `ItemStore` (`onNotFound`, since removed from `withHttpResource`) to `ItemFrame`. The route keeps the store after the item is left, so a 404 answering late showed "Nie znaleziono" on the page the person had gone to. See the amendment to ADR 0006.

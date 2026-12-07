@@ -1,6 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Location } from '@angular/common';
 import { provideLocationMocks } from '@angular/common/testing';
 import { ApplicationRef, Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -29,15 +28,6 @@ const ThingStore = signalStore(
   withMethods((store) => ({ open: (thingId: string) => patchState(store, { thingId }) })),
 );
 
-/** The same thing on a page that shows "Nie znaleziono" when it is gone. */
-const ThingPageStore = signalStore(
-  withState({ thingId: 'lamp' }),
-  withHttpResource('thing', ({ thingId }) => thingUrl(thingId()), {
-    parse: Thing.parse,
-    onNotFound: 'show404',
-  }),
-);
-
 /** Suggestions: a list that reads as empty rather than failing. */
 const SuggestionsStore = signalStore(
   withHttpResource('suggestions', () => '/api/suggestions', {
@@ -63,7 +53,6 @@ describe('withHttpResource', () => {
           { path: '**', component: Blank },
         ]),
         ThingStore,
-        ThingPageStore,
         SuggestionsStore,
       ],
     });
@@ -171,19 +160,7 @@ describe('withHttpResource', () => {
     expect(store.suggestionsStatus()).toBe('error');
   });
 
-  it('shows "Nie znaleziono" at the address the person opened on a 404', async () => {
-    const router = TestBed.inject(Router);
-    await router.navigateByUrl('/things/lamp');
-    TestBed.inject(ThingPageStore);
-
-    expectRequest(thingUrl('lamp')).flush(null, { status: 404, statusText: 'Not Found' });
-    await settled();
-
-    expect(router.url).toBe('/404');
-    expect(TestBed.inject(Location).path()).toBe('/things/lamp');
-  });
-
-  it('leaves a 404 as an error without the option', async () => {
+  it('leaves a 404 as an error, without leaving the page', async () => {
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/things/lamp');
     const store = TestBed.inject(ThingStore);

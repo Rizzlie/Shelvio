@@ -1,9 +1,8 @@
-import { HttpErrorResponse, httpResource, type HttpResourceRequest } from '@angular/common/http';
-import { computed, effect, inject, type ResourceStatus, type Signal } from '@angular/core';
+import { httpResource, type HttpResourceRequest } from '@angular/common/http';
+import { computed, type ResourceStatus, type Signal } from '@angular/core';
 import { Router } from '@angular/router';
 import {
   signalStoreFeature,
-  withHooks,
   withMethods,
   withProps,
   type EmptyFeatureResult,
@@ -29,11 +28,6 @@ export interface ServerDataOptions<T> {
    * empty answer (suggestions) instead of an error.
    */
   readonly defaultValue?: NoInfer<T>;
-  /**
-   * `'show404'`: when the request answers 404, show "Nie znaleziono" at the address the person
-   * opened. Without it a 404 is just an error. For a store that belongs to one page.
-   */
-  readonly onNotFound?: 'show404';
 }
 
 /** The members `withHttpResource(name, …)` adds under `name`, e.g. for `'item'`. */
@@ -89,26 +83,11 @@ const asHttpRequest = (request: ServerDataRequest): HttpResourceRequest | undefi
 
 /**
  * Shows "Nie znaleziono" at the address the person opened: `/404` stands for any address the
- * routes don't match, and `browserUrl` keeps the one opened.
+ * routes don't match, and `browserUrl` keeps the one opened. A store's 404 is only an error; the
+ * view showing the page decides (a route's frame), since a store can outlive its page.
  */
 export const show404 = (router: Router): Promise<boolean> =>
   router.navigateByUrl('/404', { browserUrl: router.url });
-
-const isNotFound = (error: Error | undefined) =>
-  error instanceof HttpErrorResponse && error.status === 404;
-
-/** What a store does when its request answers 404, by `options.onNotFound`. */
-const notFoundHandlers = {
-  show404: (error: Signal<Error | undefined>) => {
-    const router = inject(Router);
-    effect(() => {
-      if (isNotFound(error())) void show404(router);
-    });
-  },
-} satisfies Record<
-  NonNullable<ServerDataOptions<unknown>['onNotFound']>,
-  (error: Signal<Error | undefined>) => void
->;
 
 /**
  * Server data in a signal store, over Angular's `httpResource` (ADR 0006). `request` reads the
@@ -126,7 +105,7 @@ const notFoundHandlers = {
  *       const id = itemId();
  *       return id ? itemUrl(id) : undefined;
  *     },
- *     { parse: Item.parse, onNotFound: 'show404' },
+ *     { parse: Item.parse },
  *   ),
  * );
  * ```
@@ -156,7 +135,7 @@ export function withHttpResource<
 >(
   name: Name,
   request: (store: StoreMembers<Input>) => ServerDataRequest,
-  { parse, defaultValue, onNotFound }: ServerDataOptions<T>,
+  { parse, defaultValue }: ServerDataOptions<T>,
 ): SignalStoreFeature<Input, ServerDataResult<Name, T, T | undefined>> {
   const names = memberNames(name);
   const resourceKey = Symbol(name);
@@ -184,9 +163,6 @@ export function withHttpResource<
         [names.reload]: () => void resource.reload(),
       };
     }),
-    withHooks((store) => ({
-      onInit: onNotFound && (() => notFoundHandlers[onNotFound](store[resourceKey].error)),
-    })),
   );
 
   // The members are keyed by `name` at run time, which the inferred type can't follow.

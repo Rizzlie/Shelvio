@@ -22,7 +22,7 @@ export const ItemStore = signalStore(
       const id = itemId();
       return id ? itemUrl(id) : undefined;
     },
-    { parse: Item.parse, onNotFound: 'show404' },
+    { parse: Item.parse },
   ),
   withMethods((store) => ({
     forItem: signalMethod((itemId: string) => patchState(store, { itemId })),
@@ -33,10 +33,11 @@ export const ItemStore = signalStore(
 ### Options
 
 - `defaultValue`: the value while nothing has answered and when the request fails, so a failure reads as an empty answer (suggestions). With it, `item()` is never `undefined`.
-- `onNotFound: 'show404'`: a 404 answer shows "Nie znaleziono" at the address the person opened (`/404` with `browserUrl` kept). Without it a 404 is just an error. Only for a store that belongs to the page on screen, since it navigates whenever its request answers 404.
+
+A 404 is only an error (`itemError()`); the feature never navigates. A store in a route's `providers` outlives its page, so a late answer would take over the page the person went to: the view showing the page reacts instead (see `show404`).
 
 `@ngrx/signals/resource` is not used: it only extends a resource and is experimental.
 
 ## `show404(router)`
 
-Shows "Nie znaleziono" at the address the person opened, as `onNotFound: 'show404'` does. It is for a page that finds out its data is missing in some way other than a 404 answer, such as `CollectionFrame` when a collection is not on the person's list.
+Shows "Nie znaleziono" at the address the person opened (`/404` with `browserUrl` kept). A route's frame calls it while it is on screen and no navigation is on its way: `ItemFrame` on a 404 in `itemError()`, `CollectionFrame` when a collection is not on the person's list.
