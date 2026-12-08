@@ -39,9 +39,7 @@ describe('CreatorSuggestionsStore', () => {
   /** The search for `typed`, once the resource has sent it. */
   const searchFor = (typed: string) =>
     vi.waitFor(() =>
-      api.expectOne(
-        ({ url, params }) => url === '/api/creators' && params.get('query') === typed,
-      ),
+      api.expectOne(({ url, params }) => url === '/api/creators' && params.get('query') === typed),
     );
 
   it('asks nothing while nothing is typed', () => {

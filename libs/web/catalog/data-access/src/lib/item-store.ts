@@ -6,11 +6,18 @@ import {
   Item,
   type MarkOwnedRequest,
   type MoveItem,
+  type SetPhoto,
   type UpdateItemRequest,
 } from '@shelvio/shared/contracts';
 import { withHttpResource } from '@shelvio/web/shared/server-data';
 import { firstValueFrom, map, type Observable } from 'rxjs';
-import { collectionItemsUrl, itemUrl, markOwnedUrl, moveItemUrl } from './catalog-api';
+import {
+  collectionItemsUrl,
+  itemPhotoUrl,
+  itemUrl,
+  markOwnedUrl,
+  moveItemUrl,
+} from './catalog-api';
 
 const asItem = map((answer: unknown) => Item.parse(answer));
 
@@ -77,6 +84,17 @@ export const ItemStore = signalStore(
        */
       async move(body: MoveItem): Promise<Item> {
         return hold(http.post(moveItemUrl(heldId('move')), body));
+      },
+      /**
+       * The held item's photo becomes one uploaded with `PhotoUploadStore` (the one it replaces is
+       * only unlinked), and the API's answer goes into the store.
+       */
+      async setPhoto(body: SetPhoto): Promise<Item> {
+        return hold(http.put(itemPhotoUrl(heldId('set the photo of')), body));
+      },
+      /** The held item no longer has a photo; the API's answer goes into the store. */
+      async removePhoto(): Promise<Item> {
+        return hold(http.delete(itemPhotoUrl(heldId('remove the photo of'))));
       },
       /** Deletes the held item; from then on it is "Nie znaleziono" everywhere. */
       async remove(): Promise<void> {
