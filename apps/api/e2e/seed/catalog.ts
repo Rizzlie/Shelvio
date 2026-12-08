@@ -1,5 +1,5 @@
 import { systemClock } from '@shelvio/api/clock';
-import { Catalog } from '@shelvio/api/catalog/domain';
+import { Catalog, catalogImageReferences } from '@shelvio/api/catalog/domain';
 import { Collections } from '@shelvio/api/collections/domain';
 import { type Database, users } from '@shelvio/api/db';
 import { type FileStorage, Media } from '@shelvio/api/media/domain';
@@ -56,7 +56,13 @@ export async function seedCatalog(tx: Database): Promise<void> {
   const actor = { userId: owner.id };
   const collections = new Collections({ db: tx, clock: systemClock });
   // The seed's items have no images, so Media never stores or reads a file here.
-  const media = new Media({ db: tx, storage: NO_FILES, imageBaseUrl: 'https://seed.invalid' });
+  const media = new Media({
+    db: tx,
+    storage: NO_FILES,
+    clock: systemClock,
+    imageReferences: catalogImageReferences,
+    imageBaseUrl: 'https://seed.invalid',
+  });
   const catalog = new Catalog({ db: tx, collections, clock: systemClock, media });
 
   const dom = await collections.createCollection(actor, { name: 'Dom' });
