@@ -1,0 +1,60 @@
+.slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+figure {
+  margin: 0;
+}
+
+.control {
+  width: 160px;
+}
+
+.photo {
+  width: 200px;
+}
+
+.drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  box-sizing: border-box;
+  aspect-ratio: 2 / 3;
+  padding: 16px;
+  border: 1px dashed var(--mat-sys-outline);
+  border-radius: var(--mat-sys-corner-small);
+  text-align: center;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.drop.dragging {
+  border-style: solid;
+  border-color: var(--mat-sys-primary);
+  background: var(--mat-sys-surface-container-high);
+}
+
+.drop mat-icon {
+  width: 40px;
+  height: 40px;
+  font-size: 40px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hint {
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.error {
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-error);
+}

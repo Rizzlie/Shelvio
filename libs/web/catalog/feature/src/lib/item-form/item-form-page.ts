@@ -29,7 +29,7 @@ export function injectScrollToFirstError(): () => void {
   return () =>
     afterNextRender(
       () => {
-        const field = host.querySelector('.mat-form-field-invalid');
+        const field = host.querySelector('.mat-form-field-invalid, .field-invalid');
         field?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         field?.querySelector<HTMLElement>('input, textarea')?.focus({ preventScroll: true });
       },

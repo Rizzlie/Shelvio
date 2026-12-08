@@ -1,0 +1,53 @@
+<ng-container *transloco="let t; prefix: 'catalog'">
+  <div class="slots">
+    @if (cover(); as cover) {
+    <figure class="control">
+      <figcaption class="label">{{ t('form.photo.cover') }}</figcaption>
+      <app-item-picture [itemType]="itemType()" [title]="title()" [cover]="cover" />
+    </figure>
+    }
+
+    <div class="control photo" [class.field-invalid]="invalid()">
+      @if (shown(); as photo) {
+      <app-item-picture [itemType]="itemType()" [title]="title()" [photo]="photo" />
+      <div class="actions">
+        <button mat-stroked-button type="button" [disabled]="uploading()" (click)="picker.click()">
+          {{ t('form.photo.change') }}
+        </button>
+        <button mat-button type="button" [disabled]="uploading()" (click)="remove()">
+          {{ t('form.photo.remove') }}
+        </button>
+      </div>
+      } @else {
+      <div
+        class="drop"
+        [class.dragging]="dragging()"
+        (dragover)="dragOver($event)"
+        (dragleave)="dragging.set(false)"
+        (drop)="dropped($event)"
+      >
+        <mat-icon fontIcon="add_a_photo" aria-hidden="true" />
+        <button mat-stroked-button type="button" [disabled]="uploading()" (click)="picker.click()">
+          {{ handset() ? t('form.photo.pickOnPhone') : t('form.photo.pick') }}
+        </button>
+      </div>
+      } @if (uploading()) {
+      <mat-progress-bar mode="indeterminate" [attr.aria-label]="t('form.photo.uploading')" />
+      }
+      <span class="hint">{{ t('form.photo.hint') }}</span>
+      @if (invalid(); as key) {
+      <span class="error">{{ t(key) }}</span>
+      } @if (error(); as error) {
+      <span class="error" role="alert">{{ error.key | transloco: error.params }}</span>
+      }
+      <input
+        #picker
+        type="file"
+        hidden
+        [accept]="accept"
+        [attr.aria-label]="t('form.photo.pick')"
+        (change)="picked(picker)"
+      />
+    </div>
+  </div>
+</ng-container>

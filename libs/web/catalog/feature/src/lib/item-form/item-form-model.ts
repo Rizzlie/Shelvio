@@ -8,6 +8,7 @@ import {
   type OwnershipStatus,
   type Priority,
   type Tag,
+  type UpdateItemRequest,
 } from '@shelvio/shared/contracts';
 import { formatAmount, fromIsoDate, parseAmount, toIsoDate } from '@shelvio/web/shared/formatting';
 import {
@@ -18,6 +19,7 @@ import {
 } from './credits/credit-form';
 import { longerThan, refuseUnless } from './form-rules';
 import { choice, fromChoice, fromText, text } from './form-values';
+import { newPhotoId, type PhotoFormModel, photoFormOf } from './photo/photo-form';
 import {
   emptyTypeModels,
   ITEM_TYPE_FORMS,
@@ -45,13 +47,15 @@ export interface CommonFormModel {
   shelf: string;
   /** "Tagi": whole tags, so the chips show their names. */
   tags: Tag[];
+  /** "Zdjęcie": the person's photo of their copy. */
+  photo: PhotoFormModel;
 }
 
 /**
  * What the item form edits: the common fields, and each type's fields under the type's name
  * (`book`, `vinyl`). Text inputs hold strings (numbers too, so an empty field is `''` rather
- * than `0`), selects hold `''` for "none", and the rating holds `0` for no stars. `toCreateItem`
- * turns it into the API's `CreateItem`.
+ * than `0`), selects hold `''` for "none", and the rating holds `0` for no stars. `toUpdateItem`
+ * and `toCreateItem` turn it into the API's bodies.
  */
 export type ItemFormModel = CommonFormModel & ItemTypeModels;
 
@@ -77,6 +81,7 @@ export const emptyItemForm = (
   genres: [],
   shelf,
   tags: [],
+  photo: null,
   ...emptyTypeModels(),
 });
 
@@ -98,6 +103,7 @@ export const itemFormOf = (item: Item): ItemFormModel => ({
   genres: [...item.genres],
   shelf: item.shelf?.id ?? '',
   tags: [...item.tags],
+  photo: photoFormOf(item.photo),
   ...typeModelsOf(item),
 });
 
@@ -118,6 +124,10 @@ export function itemFormSchema(path: SchemaPathTree<ItemFormModel>): void {
   longerThan(path.title, ITEM_LIMITS.title);
   longerThan(path.notes, ITEM_LIMITS.notes);
   creditsSchema(path.credits);
+  // Saving before the photo has arrived would leave it out.
+  validate(path.photo, ({ value }) =>
+    value() === 'uploading' ? { kind: 'uploading' } : undefined,
+  );
   applyWhen(
     path,
     ({ valueOf }) => valueOf(path.ownershipStatus) === 'owned',
@@ -127,11 +137,12 @@ export function itemFormSchema(path: SchemaPathTree<ItemFormModel>): void {
 }
 
 /**
- * The API's `CreateItem` (and `UpdateItem`, which has its shape) for what the form holds: empty fields become `null`, numbers are parsed,
+ * The API's `UpdateItem` for what the form holds: empty fields become `null`, numbers are parsed,
  * the price becomes grosze and the date `yyyy-MM-dd`. Only the chosen type's fields go. Price
- * and date go whatever the ownership status: a wanted item keeps them, hidden.
+ * and date go whatever the ownership status: a wanted item keeps them, hidden. The photo has
+ * its own routes (`photoChange`).
  */
-export function toCreateItem(model: ItemFormModel): CreateItemRequest {
+export function toUpdateItem(model: ItemFormModel): UpdateItemRequest {
   const amountMinor = parseAmount(model.price);
   return {
     title: model.title.trim(),
@@ -149,3 +160,9 @@ export function toCreateItem(model: ItemFormModel): CreateItemRequest {
     ...typeRequest(model.itemType, model[model.itemType]),
   };
 }
+
+/** The API's `CreateItem`: `toUpdateItem`'s fields and the photo uploaded in the form. */
+export const toCreateItem = (model: ItemFormModel): CreateItemRequest => ({
+  ...toUpdateItem(model),
+  photoImageId: newPhotoId(model.photo),
+});
