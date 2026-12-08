@@ -36,6 +36,12 @@
       "tag": {
         "nameTaken": "Tag o tej nazwie już istnieje w tej kolekcji."
       },
+      "image": {
+        "tooLarge": "Ten plik jest za duży. Wybierz zdjęcie do 10 MB.",
+        "unsupportedType": "Ten plik nie jest zdjęciem w formacie JPEG, PNG ani WebP.",
+        "tooManyPixels": "To zdjęcie ma zbyt wysoką rozdzielczość. Wybierz mniejsze.",
+        "notLinkable": "Nie można dodać tego zdjęcia. Wybierz plik ponownie."
+      },
       "unknown": "Coś poszło nie tak. Spróbuj ponownie za chwilę."
     },
     "actions": {

@@ -28,6 +28,10 @@ export const errorMessageKeys = {
   'organisation.otherCollection': marker('shared.errors.organisation.otherCollection'),
   'shelf.nameTaken': marker('shared.errors.shelf.nameTaken'),
   'tag.nameTaken': marker('shared.errors.tag.nameTaken'),
+  'image.tooLarge': marker('shared.errors.image.tooLarge'),
+  'image.unsupportedType': marker('shared.errors.image.unsupportedType'),
+  'image.tooManyPixels': marker('shared.errors.image.tooManyPixels'),
+  'image.notLinkable': marker('shared.errors.image.notLinkable'),
 } as const satisfies { readonly [Code in ErrorCode]: `shared.errors.${Code}` };
 
 /** For an error without a code this app knows: an older API, a network failure, a bug. */

@@ -2,4 +2,5 @@
 export * from './job-runs';
 export * from './identity';
 export * from './collections';
+export * from './images';
 export * from './catalog';

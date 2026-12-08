@@ -50,6 +50,13 @@
       "when": 1796551373754,
       "tag": "0006_catalog_shelves_tags",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796742536974,
+      "tag": "0007_media_images",
+      "breakpoints": true
     }
   ]
 }
