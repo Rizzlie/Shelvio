@@ -99,6 +99,7 @@ export const FORM_ERROR_KEYS = {
   barcode: marker('form.errors.barcode', undefined, 'catalog'),
   price: marker('form.errors.price', undefined, 'catalog'),
   creator: marker('form.errors.creator', undefined, 'catalog'),
+  uploading: marker('form.errors.uploading', undefined, 'catalog'),
 } as const satisfies Record<ItemFormError, string>;
 
 /** The message key for a field's first error, if it has one. */

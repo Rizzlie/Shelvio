@@ -60,6 +60,7 @@
       "status": "Status i ocena",
       "purchase": "Zakup",
       "organisation": "Organizacja",
+      "photo": "Zdjęcie",
       "notes": "Notatki"
     },
     "itemType": "Typ",
@@ -144,7 +145,17 @@
       "isbn": "Ten ISBN jest nieprawidłowy",
       "barcode": "Kod kreskowy może zawierać tylko cyfry",
       "price": "Podaj kwotę, np. 39,90",
-      "creator": "Wybierz twórcę z listy albo utwórz nowego"
+      "creator": "Wybierz twórcę z listy albo utwórz nowego",
+      "uploading": "Poczekaj, aż zdjęcie się wyśle"
+    },
+    "photo": {
+      "cover": "Okładka",
+      "change": "Zmień",
+      "remove": "Usuń",
+      "pick": "Wybierz plik",
+      "pickOnPhone": "Zrób zdjęcie / wybierz z galerii",
+      "hint": "JPEG, PNG lub WebP, do 10 MB",
+      "uploading": "Wysyłanie zdjęcia"
     },
     "newShelf": {
       "title": "Nowa półka",

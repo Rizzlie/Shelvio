@@ -193,6 +193,19 @@
       </div>
     </section>
 
+    <section id="section-photo" aria-labelledby="section-photo-title">
+      <header>
+        <span class="number" aria-hidden="true">{{ numbers.photo }}</span>
+        <h2 id="section-photo-title">{{ t('form.sections.photo') }}</h2>
+      </header>
+      <app-photo-field
+        [photo]="form().photo"
+        [cover]="cover()"
+        [itemType]="model().itemType"
+        [title]="model().title"
+      />
+    </section>
+
     <section id="section-notes" aria-labelledby="section-notes-title">
       <header>
         <span class="number" aria-hidden="true">{{ numbers.notes }}</span>

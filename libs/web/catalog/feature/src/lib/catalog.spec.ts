@@ -10,15 +10,17 @@ import { MatDialogHarness } from '@angular/material/dialog/testing';
 import { MatSnackBarHarness } from '@angular/material/snack-bar/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import type {
-  Collection,
-  CreateItemRequest,
-  Creator,
-  Genre,
-  Item,
-  OrganisationList,
-  Tag,
-  UpdateItemRequest,
+import {
+  type Collection,
+  type CreateItemRequest,
+  type Creator,
+  type Genre,
+  type Item,
+  type OrganisationList,
+  type Tag,
+  type UploadedPhoto,
+  type UpdateItemRequest,
+  Picture,
 } from '@shelvio/shared/contracts';
 import { provideDateFormat, toIsoDate } from '@shelvio/web/shared/formatting';
 import { provideI18n } from '@shelvio/web/shared/i18n';
@@ -122,6 +124,26 @@ class NotFound {}
 
 /** How long to wait for a lazily loaded page and its translations. */
 const lazyPage = { timeout: 3000 };
+
+const photo: Picture = {
+  thumbUrl: 'https://images.test/photo-thumb.webp',
+  largeUrl: 'https://images.test/photo-large.webp',
+  width: 1200,
+  height: 900,
+};
+const cover: Picture = {
+  thumbUrl: 'https://images.test/cover-thumb.webp',
+  largeUrl: 'https://images.test/cover-large.webp',
+  width: 800,
+  height: 1200,
+};
+const newPhoto: UploadedPhoto = {
+  imageId: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4ea0',
+  thumbUrl: 'https://images.test/new-thumb.webp',
+  largeUrl: 'https://images.test/new-large.webp',
+  width: 1200,
+  height: 1600,
+};
 
 describe('catalog', () => {
   // Compiles the lazily loaded pages once, outside the tests' time limits.
@@ -317,6 +339,20 @@ describe('catalog', () => {
   /** Waits for "Odrzucić zmiany?". */
   const asksToDiscard = () => vi.waitFor(() => expect(dialogTitle()).toBe('Odrzucić zmiany?'));
 
+  const photoField = () => root().querySelector<HTMLElement>('app-photo-field');
+  const photoShown = () =>
+    photoField()?.querySelector<HTMLImageElement>('img[alt^="Zdjęcie"]')?.getAttribute('src');
+  /** Chooses `file` in Zdjęcie's file picker, as "Wybierz plik" would. */
+  function choosePhoto(file = new File(['jpeg'], 'solaris.jpg', { type: 'image/jpeg' })) {
+    const input = photoField()?.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!input) throw new Error('No file picker in Zdjęcie');
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    input.dispatchEvent(new Event('change'));
+  }
+  /** Answers the upload `choosePhoto` started with `answer`. */
+  const answerUpload = (answer: UploadedPhoto) =>
+    vi.waitFor(() => api.expectOne({ method: 'POST', url: '/api/images/photos' }).flush(answer));
+
   /** Answers the item form's request for its collection's shelves. */
   const answerShelves = (collection: Collection, shelves: OrganisationList = []) =>
     vi.waitFor(
@@ -444,6 +480,7 @@ describe('catalog', () => {
         genreIds: [],
         shelfId: null,
         tagIds: [],
+        photoImageId: null,
         book: {
           subtitle: null,
           publisher: 'Wydawnictwo Literackie',
@@ -522,7 +559,8 @@ describe('catalog', () => {
         ['4. Status i ocena', true],
         ['5. Zakup', false],
         ['6. Organizacja', false],
-        ['7. Notatki', false],
+        ['7. Zdjęcie', false],
+        ['8. Notatki', false],
       ]);
 
       await type('Tytuł', 'Solaris');
@@ -536,6 +574,7 @@ describe('catalog', () => {
           false,
           true,
           true,
+          false,
           false,
           false,
         ]),
@@ -578,6 +617,65 @@ describe('catalog', () => {
       expect(text()).toContain('Podaj tytuł');
       expect(text()).toContain('Podaj rok, np. 1993');
       expect(text()).toContain('Ten ISBN jest nieprawidłowy');
+    });
+
+    describe('Zdjęcie', () => {
+      it('uploads a chosen photo at once, holds saving until it is there, and sends its id', async () => {
+        await openAddItem(`/add?collection=${dom.id}`);
+        await type('Tytuł', 'Solaris');
+        expect(photoField()?.textContent).toContain('JPEG, PNG lub WebP, do 10 MB');
+        expect(photoField()?.textContent).not.toContain('Okładka');
+
+        choosePhoto();
+        await vi.waitFor(() =>
+          expect(photoField()?.querySelector('mat-progress-bar')).not.toBeNull(),
+        );
+        save();
+        await harness.fixture.whenStable();
+        api.expectNone({ method: 'POST', url: `/api/collections/${dom.id}/items` });
+        expect(text()).toContain('Poczekaj, aż zdjęcie się wyśle');
+
+        await answerUpload(newPhoto);
+        await vi.waitFor(() => expect(photoShown()).toBe(newPhoto.thumbUrl));
+        expect(photoField()?.querySelector('mat-progress-bar')).toBeNull();
+        expect(text()).not.toContain('Poczekaj, aż zdjęcie się wyśle');
+        save();
+        const body = await answerCreate(dom, {
+          ...common,
+          itemType: 'book',
+          title: 'Solaris',
+          photo: Picture.parse(newPhoto),
+          book: emptyBook,
+        });
+
+        expect(body.photoImageId).toBe(newPhoto.imageId);
+      });
+
+      it('says why a file was refused and keeps the slot as it was', async () => {
+        await openAddItem(`/add?collection=${dom.id}`);
+
+        choosePhoto(new File(['gif'], 'anim.gif', { type: 'image/gif' }));
+        await vi.waitFor(() =>
+          api.expectOne({ method: 'POST', url: '/api/images/photos' }).flush(
+            {
+              type: 'about:blank',
+              title: 'Bad Request',
+              status: 400,
+              code: 'image.unsupportedType',
+              params: {},
+            },
+            { status: 400, statusText: 'Bad Request' },
+          ),
+        );
+
+        await vi.waitFor(() =>
+          expect(photoField()?.querySelector('[role="alert"]')?.textContent).toBe(
+            'Ten plik nie jest zdjęciem w formacie JPEG, PNG ani WebP.',
+          ),
+        );
+        expect(photoShown()).toBeUndefined();
+        expect(photoField()?.querySelector('mat-progress-bar')).toBeNull();
+      });
     });
 
     describe('Twórcy', () => {
@@ -1561,6 +1659,48 @@ describe('catalog', () => {
         expect((request.request.body as UpdateItemRequest).genreIds).toEqual([retired.id]);
         request.flush({ ...saved, genres: [retired] });
       });
+      await landsOn(`/items/${saved.id}`);
+    });
+
+    it('shows the cover beside the photo, and links a new photo after saving the fields', async () => {
+      await openItemAt(editUrl, { ...saved, cover, photo });
+      expect(photoField()?.querySelector('img[alt="Okładka: Solaris"]')?.getAttribute('src')).toBe(
+        cover.thumbUrl,
+      );
+      expect(photoShown()).toBe(photo.thumbUrl);
+
+      choosePhoto();
+      await answerUpload(newPhoto);
+      await vi.waitFor(() => expect(photoShown()).toBe(newPhoto.thumbUrl));
+      expect(text()).toContain('Niezapisane zmiany');
+      save();
+      await vi.waitFor(() =>
+        api
+          .expectOne({ method: 'PUT', url: `/api/items/${saved.id}` })
+          .flush({ ...saved, cover, photo }),
+      );
+      await vi.waitFor(() => {
+        const request = api.expectOne({ method: 'PUT', url: `/api/items/${saved.id}/photo` });
+        expect(request.request.body).toEqual({ imageId: newPhoto.imageId });
+        request.flush({ ...saved, cover, photo: Picture.parse(newPhoto) });
+      });
+      await landsOn(`/items/${saved.id}`);
+    });
+
+    it('unlinks a removed photo after saving the fields', async () => {
+      await openItemAt(editUrl, { ...saved, photo });
+
+      press('Usuń');
+      await harness.fixture.whenStable();
+      expect(photoShown()).toBeUndefined();
+      expect(text()).toContain('Niezapisane zmiany');
+      save();
+      await vi.waitFor(() =>
+        api.expectOne({ method: 'PUT', url: `/api/items/${saved.id}` }).flush({ ...saved, photo }),
+      );
+      await vi.waitFor(() =>
+        api.expectOne({ method: 'DELETE', url: `/api/items/${saved.id}/photo` }).flush(saved),
+      );
       await landsOn(`/items/${saved.id}`);
     });
 

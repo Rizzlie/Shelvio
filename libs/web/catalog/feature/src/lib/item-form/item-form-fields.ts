@@ -26,7 +26,13 @@ import { MatSelect } from '@angular/material/select';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
-import { ITEM_LIMITS, ItemType, OwnershipStatus, Priority } from '@shelvio/shared/contracts';
+import {
+  ITEM_LIMITS,
+  ItemType,
+  OwnershipStatus,
+  type Picture,
+  Priority,
+} from '@shelvio/shared/contracts';
 import {
   CONSUMED_KEYS,
   formErrorKey,
@@ -41,6 +47,8 @@ import { GenresField } from './genres/genres-field';
 import type { ItemFormModel } from './item-form-model';
 import { ShelfField } from './organisation/shelf-field';
 import { TagsField } from './organisation/tags-field';
+import { PhotoField } from './photo/photo-field';
+import { shownPhoto } from './photo/photo-form';
 import { ITEM_TYPE_FORMS } from './item-type-forms';
 
 /** The form's sections, in order, as the sticky index lists them (UI brief 3.5). */
@@ -51,6 +59,7 @@ const SECTIONS = [
   { id: 'status', key: marker('form.sections.status', undefined, 'catalog') },
   { id: 'purchase', key: marker('form.sections.purchase', undefined, 'catalog') },
   { id: 'organisation', key: marker('form.sections.organisation', undefined, 'catalog') },
+  { id: 'photo', key: marker('form.sections.photo', undefined, 'catalog') },
   { id: 'notes', key: marker('form.sections.notes', undefined, 'catalog') },
 ] as const;
 
@@ -71,9 +80,10 @@ const STARS = [1, 2, 3, 4, 5] as const;
  * has any there) and Szczegóły. Typ shows only while the form's schema lets it change (it
  * doesn't in "Edytuj pozycję"); switching it resets credit roles the new type doesn't credit
  * and clears the genres, which were the old type's. Organizacja offers the shelves and tags of
- * the `OrganisationStore` the page provides. The page around it owns the form, the save bar,
- * what saving does and which collection's shelves and tags to offer. The photo joins with its
- * ticket.
+ * the `OrganisationStore` the page provides. Zdjęcie shows the item's cover, if it has one, and
+ * the person's photo, uploaded as soon as it is chosen. The page around it owns the form, the
+ * save bar, what saving does (linking the photo too) and which collection's shelves and tags to
+ * offer.
  */
 @Component({
   imports: [
@@ -95,6 +105,7 @@ const STARS = [1, 2, 3, 4, 5] as const;
     MatSlideToggle,
     MatSuffix,
     NgComponentOutlet,
+    PhotoField,
     ShelfField,
     TagsField,
     TranslocoDirective,
@@ -105,6 +116,8 @@ const STARS = [1, 2, 3, 4, 5] as const;
 })
 export class ItemFormFields {
   readonly form = input.required<FieldTree<ItemFormModel>>();
+  /** The item's cover from its code lookup, shown read-only beside the photo. */
+  readonly cover = input<Picture | null>(null);
 
   protected readonly sections = SECTIONS;
   protected readonly numbers = SECTION_NUMBERS;
@@ -148,6 +161,7 @@ export class ItemFormFields {
       purchase:
         owned && (isFilled(model.price) || isFilled(model.purchaseDate)) && form.price().valid(),
       organisation: !!model.shelf || model.tags.length > 0 || model.genres.length > 0,
+      photo: shownPhoto(model.photo) !== null,
       notes: isFilled(model.notes) && form.notes().valid(),
     };
   });

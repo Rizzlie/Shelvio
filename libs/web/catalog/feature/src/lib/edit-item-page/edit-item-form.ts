@@ -4,7 +4,8 @@ import { TranslocoDirective } from '@jsverse/transloco';
 import type { Item } from '@shelvio/shared/contracts';
 import { ItemStore, OrganisationStore } from '@shelvio/web/catalog/data-access';
 import { ItemFormFields } from '../item-form/item-form-fields';
-import { itemFormOf, itemFormSchema, toCreateItem } from '../item-form/item-form-model';
+import { itemFormOf, itemFormSchema, toUpdateItem } from '../item-form/item-form-model';
+import { type PhotoChange, photoChange } from '../item-form/photo/photo-form';
 import { ITEM_FORM_FIELD_DEFAULTS, injectScrollToFirstError } from '../item-form/item-form-page';
 import { SaveBar } from '../item-form/save-bar/save-bar';
 import type { HasUnsavedChanges } from '../unsaved-changes';
@@ -12,7 +13,8 @@ import type { HasUnsavedChanges } from '../unsaved-changes';
 /**
  * The form of "Edytuj pozycję" (UI brief 3.5), holding the loaded item, without Typ (an item's
  * type never changes, so the schema disables it and the form leaves it out). "Zapisz" replaces
- * every field through the route's `ItemStore` and tells `saved`; "Anuluj" tells `cancelled`.
+ * every field through the route's `ItemStore`, then links a newly uploaded photo or unlinks a
+ * removed one, and tells `saved`; "Anuluj" tells `cancelled`.
  */
 @Component({
   imports: [ItemFormFields, SaveBar, TranslocoDirective],
@@ -48,11 +50,19 @@ export class EditItemForm implements HasUnsavedChanges {
   protected async save(event: Event): Promise<void> {
     event.preventDefault();
     await submit(this.itemForm, async () => {
-      const item = await this.store.update(toCreateItem(this.model()));
+      const model = this.model();
+      const change = photoChange(this.item().photo, model.photo);
+      const item = await this.savePhoto(change, await this.store.update(toUpdateItem(model)));
       // Saved: nothing is lost by leaving now.
       this.itemForm().reset();
       this.saved.emit(item);
     });
     if (this.itemForm().invalid()) this.scrollToFirstError();
+  }
+
+  /** Links or unlinks the photo after the fields are saved, answering with the final item. */
+  private savePhoto(change: PhotoChange, updated: Item): Promise<Item> {
+    if (change === 'keep') return Promise.resolve(updated);
+    return change === 'remove' ? this.store.removePhoto() : this.store.setPhoto(change.set);
   }
 }
