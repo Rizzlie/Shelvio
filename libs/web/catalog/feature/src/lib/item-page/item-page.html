@@ -177,6 +177,12 @@
         <h2>{{ t('item.notes') }}</h2>
         <p class="notes">{{ notes }}</p>
       </section>
+      } @if (sources().length) {
+      <p class="sources">
+        {{ t('item.sources') }}: @for (source of sources(); track source.url) {
+        <a target="_blank" rel="noopener" [href]="source.url">{{ t(source.key) }}</a>{{ $last ? '' :
+        ' · ' }} }
+      </p>
       }
     </article>
   </div>

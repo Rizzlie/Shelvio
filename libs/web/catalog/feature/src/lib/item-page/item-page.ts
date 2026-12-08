@@ -25,6 +25,7 @@ import { injectOpenedItem } from '../item-frame/item-frame';
 import { injectMarkOwned } from '../mark-owned-dialog/mark-owned-dialog';
 import { injectMoveItem } from '../move-item-dialog/move-item-dialog';
 import { editionRows } from './edition-rows';
+import { sourceLinks } from './source-links';
 
 /** "Usunąć „<tytuł>”? Tej operacji nie można cofnąć." with "Anuluj" / "Usuń" (UI brief 3.7). */
 const DELETE = {
@@ -47,7 +48,8 @@ const MOVED = marker('item.moved', undefined, 'catalog');
  * may edit the collection's items get Edytuj, Przenieś and Usuń beside the breadcrumb, or in the
  * "⋮" menu on a phone, and for a wanted item "Mam to", which records the purchase in the "Mam to!"
  * dialog. Przenieś, offered only when there is another collection to move to, picks it in its dialog and the page then shows the item there;
- * Usuń asks first and then goes back to the collection. The "Źródła" line joins with its ticket.
+ * Usuń asks first and then goes back to the collection. A quiet "Źródła" line at the bottom links
+ * the metadata sources the item came from.
  */
 @Component({
   imports: [
@@ -108,6 +110,8 @@ export class ItemPage {
     return item.itemType === 'book' ? item.book.subtitle : null;
   });
   protected readonly edition = computed(() => editionRows(this.item()));
+  /** The "Źródła" line: none for an item entered by hand. */
+  protected readonly sources = computed(() => sourceLinks(this.item().externalIds));
 
   /**
    * The pictures on the left, each `large`: the cover, then the person's photo, or the type's
@@ -117,10 +121,7 @@ export class ItemPage {
   protected readonly pictures = computed(() => {
     const { cover, photo } = this.item();
     if (!cover && !photo) return [{ cover: null, photo: null }];
-    return [
-      ...(cover ? [{ cover, photo: null }] : []),
-      ...(photo ? [{ cover: null, photo }] : []),
-    ];
+    return [...(cover ? [{ cover, photo: null }] : []), ...(photo ? [{ cover: null, photo }] : [])];
   });
 
   /** The purchase card: for an owned item, when the person may see it and something is filled. */

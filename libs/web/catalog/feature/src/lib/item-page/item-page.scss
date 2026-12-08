@@ -178,6 +178,17 @@ dd {
   font: var(--mat-sys-body-medium);
 }
 
+/* "Źródła": quiet, under everything else. */
+.sources {
+  margin: 24px 0 0;
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.sources a {
+  color: inherit;
+}
+
 @media (max-width: 767.98px) {
   .top {
     display: none;
