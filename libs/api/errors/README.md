@@ -9,6 +9,7 @@
 | `Conflict`         | Clashes with the current state, such as a duplicate        | 409  |
 | `ValidationFailed` | Input that breaks its contract or a domain rule            | 400  |
 | `Unauthenticated`  | No acting user (no or an invalid session)                  | 401  |
+| `TooLarge`         | Input over the size the operation accepts, such as a photo | 413  |
 
 Each one takes a code from `ErrorCode` in `@shelvio/shared/contracts` and optional JSON-serialisable params for the translation, never text:
 

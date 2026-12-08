@@ -38,3 +38,8 @@ export class ValidationFailed extends DomainError {
 export class Unauthenticated extends DomainError {
   override readonly name = 'Unauthenticated';
 }
+
+/** The input is larger than the operation accepts, such as a photo over its size limit. */
+export class TooLarge extends DomainError {
+  override readonly name = 'TooLarge';
+}

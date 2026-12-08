@@ -1,0 +1,9 @@
+{
+  "name": "api-media-domain",
+  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/api/media/domain/src",
+  "projectType": "library",
+  "tags": ["scope:api", "type:domain"],
+  "// targets": "to see all targets run: nx show project api-media-domain --web",
+  "targets": {}
+}
