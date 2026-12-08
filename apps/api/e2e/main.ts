@@ -44,8 +44,13 @@ async function fakeGoogle(config: Config, providerUrl: string): Promise<GoogleOi
 
 async function bootstrap(): Promise<void> {
   const { runId, providerUrl } = assertE2eEnvironment(process.env);
-  // The e2e allowlist is part of the seed's story (`accounts.ts`), so it is set here, not by the runner.
-  const config = parseConfig({ ...process.env, SIGNUP_ALLOWLIST: e2eAccounts.owner.email });
+  // The e2e allowlist is part of the seed's story (`accounts.ts`), so it is set here, not by the
+  // runner; lookups always answer from the scripted catalogue, never from live services.
+  const config = parseConfig({
+    ...process.env,
+    SIGNUP_ALLOWLIST: e2eAccounts.owner.email,
+    LOOKUP_SOURCES: 'fake',
+  });
   await runMigrations(config.DATABASE_URL, BUNDLED_MIGRATIONS_FOLDER);
   await seed(config.DATABASE_URL);
   await createPublicBucket({

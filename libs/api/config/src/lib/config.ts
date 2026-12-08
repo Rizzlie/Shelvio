@@ -2,11 +2,17 @@ import * as z from 'zod';
 
 const NODE_ENVS = ['development', 'production', 'test'] as const;
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
+const LOOKUP_SOURCES = ['real', 'fake'] as const;
 
 const required = z.string({ error: 'is required' }).trim().min(1, { error: 'is required' });
 
-const oneOf = <const T extends readonly [string, ...string[]]>(values: T) =>
-  required.pipe(z.enum(values, { error: `must be one of: ${values.join(', ')}` }));
+/** One of `values`: required, or `fallback` when the variable is unset. */
+const oneOf = <const T extends readonly [string, ...string[]]>(values: T, fallback?: T[number]) => {
+  const choice = z.enum(values, { error: `must be one of: ${values.join(', ')}` });
+  return fallback === undefined
+    ? required.pipe(choice)
+    : z.string().trim().default(fallback).pipe(choice);
+};
 
 const PORT_ERROR = 'must be an integer between 1 and 65535';
 const port = required.pipe(
@@ -75,26 +81,39 @@ const emailList = z
  * The API's environment, validated once at startup. Later specs add their variables here.
  * Error messages never contain the offending value, because it may be a secret.
  */
-export const configSchema = z.object({
-  NODE_ENV: oneOf(NODE_ENVS),
-  API_PORT: port,
-  DATABASE_URL: url(['postgres:', 'postgresql:']),
-  APP_ORIGIN: httpOrigin,
-  GOOGLE_CLIENT_ID: required,
-  GOOGLE_CLIENT_SECRET: required,
-  GOOGLE_REDIRECT_URI: httpUrl,
-  SIGNUP_ALLOWLIST: emailList,
-  LOG_LEVEL: oneOf(LOG_LEVELS),
-  /** The S3 API of the image bucket: R2's account endpoint, or MinIO's locally. */
-  S3_ENDPOINT: httpOrigin,
-  /** `auto` for R2. */
-  S3_REGION: required,
-  S3_ACCESS_KEY_ID: required,
-  S3_SECRET_ACCESS_KEY: required,
-  S3_BUCKET: required,
-  /** Where the bucket's objects are served: `img.<domain>` in production (ADR-0005). */
-  IMAGE_BASE_URL: imageBaseUrl,
-});
+export const configSchema = z
+  .object({
+    NODE_ENV: oneOf(NODE_ENVS),
+    API_PORT: port,
+    DATABASE_URL: url(['postgres:', 'postgresql:']),
+    APP_ORIGIN: httpOrigin,
+    GOOGLE_CLIENT_ID: required,
+    GOOGLE_CLIENT_SECRET: required,
+    GOOGLE_REDIRECT_URI: httpUrl,
+    SIGNUP_ALLOWLIST: emailList,
+    LOG_LEVEL: oneOf(LOG_LEVELS),
+    /** The S3 API of the image bucket: R2's account endpoint, or MinIO's locally. */
+    S3_ENDPOINT: httpOrigin,
+    /** `auto` for R2. */
+    S3_REGION: required,
+    S3_ACCESS_KEY_ID: required,
+    S3_SECRET_ACCESS_KEY: required,
+    S3_BUCKET: required,
+    /** Where the bucket's objects are served: `img.<domain>` in production (ADR-0005). */
+    IMAGE_BASE_URL: imageBaseUrl,
+    /**
+     * Which metadata sources lookups ask: the live ones (`real`, the default) or the scripted
+     * catalogue (`fake`), for working offline and for e2e. Never `fake` in production.
+     */
+    LOOKUP_SOURCES: oneOf(LOOKUP_SOURCES, 'real'),
+  })
+  .refine(
+    ({ NODE_ENV, LOOKUP_SOURCES }) => NODE_ENV !== 'production' || LOOKUP_SOURCES === 'real',
+    {
+      path: ['LOOKUP_SOURCES'],
+      error: 'must be real in production',
+    },
+  );
 
 export type Config = z.output<typeof configSchema>;
 
