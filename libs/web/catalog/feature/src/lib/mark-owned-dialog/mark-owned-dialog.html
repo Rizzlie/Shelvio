@@ -2,7 +2,12 @@
   <h2 mat-dialog-title>{{ t('catalog.item.markOwnedDialog.title') }}</h2>
   <mat-dialog-content>
     <div class="item">
-      <app-item-picture [itemType]="data.item.itemType" [title]="data.item.title" />
+      <app-item-picture
+        [itemType]="data.item.itemType"
+        [title]="data.item.title"
+        [cover]="data.item.cover"
+        [photo]="data.item.photo"
+      />
       <div>
         <p class="title">{{ data.item.title }}</p>
         <p class="collection">{{ data.item.collection.name }}</p>

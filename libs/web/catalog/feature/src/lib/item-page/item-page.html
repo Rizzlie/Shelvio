@@ -72,8 +72,15 @@
 
   <div class="layout">
     <aside>
-      <app-item-picture [itemType]="item().itemType" [title]="item().title" />
-      @if (purchase(); as purchase) {
+      @for (picture of pictures(); track $index) {
+      <app-item-picture
+        [size]="'large'"
+        [itemType]="item().itemType"
+        [title]="item().title"
+        [cover]="picture.cover"
+        [photo]="picture.photo"
+      />
+      } @if (purchase(); as purchase) {
       <section class="card">
         <header>
           <h2>{{ t('item.purchase') }}</h2>

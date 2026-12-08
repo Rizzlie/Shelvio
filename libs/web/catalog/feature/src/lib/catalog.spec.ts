@@ -1272,6 +1272,19 @@ describe('catalog', () => {
       expect(organisation?.textContent).toContain('Tagi');
     });
 
+    it('shows the cover, then the photo, large, and the placeholder when there is neither', async () => {
+      const pictures = () =>
+        [...root().querySelectorAll('aside app-item-picture')].map(
+          (picture) => picture.querySelector('img')?.getAttribute('src') ?? null,
+        );
+      await openItem({ ...solaris, id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4ea1', cover, photo });
+      expect(pictures()).toEqual([cover.largeUrl, photo.largeUrl]);
+      expect(root().querySelector('aside img[alt="Zdjęcie: Solaris"]')).not.toBeNull();
+
+      await openItem(solaris);
+      expect(pictures()).toEqual([null]);
+    });
+
     it('shows neither Półka nor Tagi for an item without them', async () => {
       await openItem(solaris);
 
@@ -1361,11 +1374,14 @@ describe('catalog', () => {
       });
 
       it('records the purchase, then shows Mam with the purchase card and says so', async () => {
-        await openItem(wanted);
+        await openItem({ ...wanted, photo });
 
         press('Mam to');
         await opensDialog();
         const content = document.querySelector('mat-dialog-content')?.textContent ?? '';
+        expect(
+          document.querySelector('mat-dialog-content app-item-picture img')?.getAttribute('src'),
+        ).toBe(photo.thumbUrl);
         expect(content).toContain('Solaris');
         expect(content).toContain('Dom');
         await typeInDialog('Cena zakupu', '45,9');

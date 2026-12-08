@@ -206,7 +206,12 @@ describe('collections', () => {
         title: 'Solaris',
         firstCreator: 'Stanisław Lem',
         cover: null,
-        photo: null,
+        photo: {
+          thumbUrl: 'https://images.test/solaris-thumb.webp',
+          largeUrl: 'https://images.test/solaris-large.webp',
+          width: 1200,
+          height: 1600,
+        },
       } as const;
       const astigmatic = {
         id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4e71',
@@ -241,6 +246,11 @@ describe('collections', () => {
         ['Solaris', 'Stanisław Lem'],
         ['Astigmatic', undefined],
       ]);
+      // Each row shows its picture's thumb, or the type's placeholder when it has none.
+      const pictures = [
+        ...(harness.fixture.nativeElement as HTMLElement).querySelectorAll('ul.items li'),
+      ].map((li) => li.querySelector('app-item-picture img')?.getAttribute('src') ?? null);
+      expect(pictures).toEqual([solaris.photo.thumbUrl, null]);
       expect(await page.getAllHarnesses(MatButtonHarness.with({ text: 'Pokaż więcej' }))).toEqual(
         [],
       );
