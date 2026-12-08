@@ -11,6 +11,7 @@ import { e2eAccounts } from '../accounts';
 const NO_FILES: FileStorage = {
   put: () => Promise.reject(new Error('The seed stores no files')),
   delete: () => Promise.reject(new Error('The seed stores no files')),
+  list: () => Promise.reject(new Error('The seed stores no files')),
 };
 
 /** The items "Dom" starts with, none with an image; `shelf` and `tags` name the seeded ones. */
