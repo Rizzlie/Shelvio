@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import { CandidateRef, LookupSource } from './candidate-ref';
 import { BookDetails } from './items/book';
 import { CreditRole } from './items/credits';
 import { ItemType } from './items/item-fields';
@@ -9,30 +10,6 @@ import { VinylDetails } from './items/vinyl';
  * Metadata lookups (ticket 22, ADR-0004): the candidates the metadata sources offer for what the
  * person typed or scanned, which prefill a new item once.
  */
-
-/** The metadata sources Shelvio asks: three for books, two for vinyl records. */
-export const LookupSource = z.enum(['bn', 'eisbn', 'openlibrary', 'discogs', 'musicbrainz']);
-export type LookupSource = z.infer<typeof LookupSource>;
-
-/** `source:sourceId`, as one string: the candidate's record at its source. */
-const REF_PATTERN = new RegExp(`^(${LookupSource.options.join('|')}):([A-Za-z0-9._-]{1,100})$`);
-
-/**
- * A candidate's reference: opaque to the web app, `source:sourceId` to the API, which reads the
- * candidate again from it (`GET /lookups/candidates/{ref}`, `CreateItem.fromCandidate`).
- */
-export const CandidateRef = z.string().regex(REF_PATTERN);
-export type CandidateRef = z.infer<typeof CandidateRef>;
-
-/** The reference of the record `sourceId` at `source`. */
-export const candidateRef = (source: LookupSource, sourceId: string): CandidateRef =>
-  `${source}:${sourceId}`;
-
-/** The source and the record a reference names, or `null` when it isn't a reference. */
-export function parseCandidateRef(ref: string): { source: LookupSource; sourceId: string } | null {
-  const match = REF_PATTERN.exec(ref);
-  return match ? { source: match[1] as LookupSource, sourceId: match[2] } : null;
-}
 
 /** A creator as the source credits it. Catalog matches it to a creator on save. */
 export const CandidateCreator = z.object({

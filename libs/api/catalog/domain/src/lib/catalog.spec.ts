@@ -4,6 +4,7 @@ import { genres, items, itemTags, users } from '@shelvio/api/db';
 import { useTestDatabase } from '@shelvio/api/db/testing';
 import { Conflict, NotFound, ValidationFailed } from '@shelvio/api/errors';
 import type { Actor } from '@shelvio/api/identity/domain';
+import { fakeSources, Lookup } from '@shelvio/api/lookup/domain';
 import { Media } from '@shelvio/api/media/domain';
 import { InMemoryFileStorage } from '@shelvio/api/media/domain/testing';
 import {
@@ -41,7 +42,13 @@ describe('Catalog: items', () => {
       storage: new InMemoryFileStorage(),
       imageBaseUrl: 'https://img.example.test',
     });
-    catalog = new Catalog({ db: database.db, collections, clock, media });
+    catalog = new Catalog({
+      db: database.db,
+      collections,
+      clock,
+      media,
+      lookup: new Lookup({ sources: fakeSources() }),
+    });
   });
 
   let people = 0;

@@ -39,7 +39,10 @@ export const BOOK_DETAILS: ItemTypeDetails<'book'> = {
     const values = { ...fields, isbn13: isbn13Of(isbn) };
     return {
       searchable: [values.subtitle, values.series, values.publisher, values.isbn13],
-      insert: (db, itemId) => db.insert(bookDetails).values({ ...values, itemId }),
+      insert: (db, itemId, { bnRecordId, openlibraryEditionId, openlibraryWorkId }) =>
+        db
+          .insert(bookDetails)
+          .values({ ...values, itemId, bnRecordId, openlibraryEditionId, openlibraryWorkId }),
       update: (db, itemId) =>
         db.update(bookDetails).set(values).where(eq(bookDetails.itemId, itemId)),
     };

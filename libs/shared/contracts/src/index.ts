@@ -1,3 +1,4 @@
+export * from './lib/candidate-ref';
 export * from './lib/collections';
 export * from './lib/errors';
 export * from './lib/identity';
