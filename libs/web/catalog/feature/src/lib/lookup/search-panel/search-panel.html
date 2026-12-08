@@ -1,0 +1,97 @@
+<ng-container *transloco="let t; prefix: 'catalog'">
+  <form class="search" role="search" (submit)="search($event)">
+    <mat-button-toggle-group
+      hideSingleSelectionIndicator
+      [attr.aria-label]="t('add.lookup.itemType')"
+      [value]="itemType()"
+      (change)="itemType.set($event.value)"
+    >
+      @for (type of itemTypes; track type) {
+      <mat-button-toggle [value]="type">
+        <mat-icon [fontIcon]="itemTypeIcons[type]" aria-hidden="true" />
+        {{ t(itemTypeKeys[type]) }}
+      </mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+    <mat-form-field class="query" subscriptSizing="dynamic">
+      <mat-icon matPrefix fontIcon="search" aria-hidden="true" />
+      <input
+        matInput
+        type="search"
+        [attr.aria-label]="t('add.lookup.query')"
+        [placeholder]="t('add.lookup.placeholder')"
+        [formField]="queryForm"
+      />
+    </mat-form-field>
+    <button mat-flat-button type="submit">{{ t('add.lookup.submit') }}</button>
+  </form>
+
+  <div class="state" role="status">
+    @switch (state()) { @case ('idle') {
+    <p class="hint">{{ t('add.lookup.hint') }}</p>
+    } @case ('searching') {
+    <p class="hint">{{ t('add.lookup.searching') }}</p>
+    } @case ('found') {
+    <p class="count">{{ t('add.lookup.found', { count: rows().length }) }}</p>
+    } @case ('invalidIsbn') {
+    <p class="error">{{ t('add.lookup.invalidIsbn') }}</p>
+    } @case ('notFound') {
+    <div class="empty">
+      <mat-icon fontIcon="search_off" aria-hidden="true" />
+      <h2>{{ t('add.lookup.notFound') }}</h2>
+      <p>{{ t('add.lookup.notFoundHint') }}</p>
+      <div class="actions">
+        <button mat-flat-button type="button" (click)="addByHand()">
+          {{ t('add.lookup.addManually') }}
+        </button>
+      </div>
+    </div>
+    } @case ('unavailable') {
+    <div class="empty">
+      <mat-icon fontIcon="cloud_off" aria-hidden="true" />
+      <h2>{{ t('add.lookup.unavailable') }}</h2>
+      <p>{{ t('add.lookup.unavailableHint') }}</p>
+      <div class="actions">
+        <button mat-flat-button type="button" (click)="lookup.retry()">
+          {{ t('add.lookup.retry') }}
+        </button>
+        <button mat-stroked-button type="button" (click)="addByHand()">
+          {{ t('add.lookup.addManually') }}
+        </button>
+      </div>
+    </div>
+    } }
+  </div>
+
+  @if (state() === 'found') {
+  <ul class="candidates">
+    @for (row of rows(); track row.candidate.ref) {
+    <li>
+      <button
+        type="button"
+        class="candidate"
+        [attr.aria-pressed]="row.candidate.ref === lookup.selectedRef()"
+        (click)="lookup.select(row.candidate.ref)"
+      >
+        <app-item-picture [itemType]="row.candidate.itemType" [title]="row.candidate.title" />
+        <span class="text">
+          <span class="title">{{ row.candidate.title }}</span>
+          @for (line of row.lines; track $index) {
+          <span class="line">
+            @for (part of line; track $index) { {{ part.key ? t(part.key, part.params) : part.text
+            }}{{ $last ? '' : ' · ' }} }
+          </span>
+          }
+          <span class="source">{{ t(sourceNames[row.candidate.source]) }}</span>
+        </span>
+      </button>
+      @if (row.candidate.itemType === 'vinyl' && row.candidate.discogsReleaseUrl; as url) {
+      <a class="attribution" target="_blank" rel="noopener" [href]="url">
+        {{ t('add.lookup.discogs') }}
+      </a>
+      }
+    </li>
+    }
+  </ul>
+  }
+</ng-container>

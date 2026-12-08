@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import sharp from 'sharp';
 import { createCollection, uniqueName } from './collections';
 import { expect, test } from './fixtures';
-import { saveAndView } from './item-form';
+import { addByHand, saveAndView } from './item-form';
 import { itemAction } from './item-page';
 
 /** A plain JPEG of one colour, as a phone's camera would hand over (larger than `large`). */
@@ -35,7 +35,7 @@ test('the owner adds a book with a photo, sees it on its page and in the collect
   const collection = uniqueName('Półka');
   const collectionUrl = await createCollection(owner, collection);
 
-  await owner.getByRole('link', { name: 'Dodaj pierwszą pozycję' }).click();
+  await addByHand(owner);
   await owner.getByLabel('Tytuł', { exact: true }).fill('Solaris');
   await expect(owner.getByText('JPEG, PNG lub WebP, do 10 MB')).toBeVisible();
   await choosePhoto(owner, await jpeg('solaris.jpg', '#b03a2e', 3000, 2000));

@@ -1,5 +1,12 @@
-import { applyWhen, type SchemaPath, type SchemaPathTree, validate } from '@angular/forms/signals';
 import {
+  applyWhen,
+  disabled,
+  type SchemaPath,
+  type SchemaPathTree,
+  validate,
+} from '@angular/forms/signals';
+import {
+  type Candidate,
   type CreateItemRequest,
   type Genre,
   type Item,
@@ -7,11 +14,13 @@ import {
   ItemType,
   type OwnershipStatus,
   type Priority,
+  type SearchCandidatesRequest,
   type Tag,
   type UpdateItemRequest,
 } from '@shelvio/shared/contracts';
 import { formatAmount, fromIsoDate, parseAmount, toIsoDate } from '@shelvio/web/shared/formatting';
 import {
+  candidateCreditForm,
   type CreditFormModel,
   creditFormOf,
   creditsSchema,
@@ -49,6 +58,8 @@ export interface CommonFormModel {
   tags: Tag[];
   /** "Zdjęcie": the person's photo of their copy. */
   photo: PhotoFormModel;
+  /** The reference of the candidate the form was prefilled from (Szukaj); `''` when none. */
+  fromCandidate: string;
 }
 
 /**
@@ -82,8 +93,43 @@ export const emptyItemForm = (
   shelf,
   tags: [],
   photo: null,
+  fromCandidate: '',
   ...emptyTypeModels(),
 });
+
+/**
+ * A new item prefilled from a candidate (Szukaj's preview and "Edytuj szczegóły"): its title, its
+ * creators (matched on save) and its type's fields, on the context's shelf. Only the fields go into
+ * the form; the source's IDs follow from `fromCandidate` on save.
+ */
+export const candidateItemForm = (
+  candidate: Candidate,
+  ownershipStatus: OwnershipStatus,
+  shelf = '',
+): ItemFormModel => ({
+  ...emptyItemForm(candidate.itemType, ownershipStatus, shelf),
+  title: candidate.title,
+  credits: candidateCreditForm(candidate.creators),
+  fromCandidate: candidate.ref,
+  ...typeModelsOf(candidate),
+});
+
+/**
+ * "Dodaj ręcznie" after a search that found nothing: an empty form of the searched type keeping
+ * what was searched, a code as the book's ISBN or the record's barcode, a text as the title.
+ */
+export function searchedItemForm(
+  searched: SearchCandidatesRequest,
+  ownershipStatus: OwnershipStatus,
+  shelf = '',
+): ItemFormModel {
+  const itemType = searched.itemType ?? 'book';
+  const empty = emptyItemForm(itemType, ownershipStatus, shelf);
+  if (!('code' in searched)) return { ...empty, title: searched.query };
+  return itemType === 'book'
+    ? { ...empty, book: { ...empty.book, isbn: searched.code } }
+    : { ...empty, vinyl: { ...empty.vinyl, barcode: searched.code } };
+}
 
 /**
  * The form holding a saved item, for "Edytuj pozycję". Price and date come back whatever the
@@ -104,6 +150,7 @@ export const itemFormOf = (item: Item): ItemFormModel => ({
   shelf: item.shelf?.id ?? '',
   tags: [...item.tags],
   photo: photoFormOf(item.photo),
+  fromCandidate: '',
   ...typeModelsOf(item),
 });
 
@@ -120,6 +167,8 @@ function typeSchema<T extends ItemType>(path: SchemaPathTree<ItemFormModel>, typ
  * it next to the field. Only the chosen type's fields and, for owned items, the price count.
  */
 export function itemFormSchema(path: SchemaPathTree<ItemFormModel>): void {
+  // A candidate's type is its source's: a book can't be saved from a record's candidate.
+  disabled(path.itemType, ({ valueOf }) => valueOf(path.fromCandidate) !== '');
   validate(path.title, ({ value }) => (value().trim() ? undefined : { kind: 'required' }));
   longerThan(path.title, ITEM_LIMITS.title);
   longerThan(path.notes, ITEM_LIMITS.notes);
@@ -161,8 +210,12 @@ export function toUpdateItem(model: ItemFormModel): UpdateItemRequest {
   };
 }
 
-/** The API's `CreateItem`: `toUpdateItem`'s fields and the photo uploaded in the form. */
+/**
+ * The API's `CreateItem`: `toUpdateItem`'s fields, the photo uploaded in the form and the candidate
+ * it was prefilled from.
+ */
 export const toCreateItem = (model: ItemFormModel): CreateItemRequest => ({
   ...toUpdateItem(model),
   photoImageId: newPhotoId(model.photo),
+  fromCandidate: model.fromCandidate || null,
 });

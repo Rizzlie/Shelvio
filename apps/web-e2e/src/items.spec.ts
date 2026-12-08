@@ -1,12 +1,12 @@
 import type { Page } from '@playwright/test';
 import { createCollection, uniqueName } from './collections';
 import { expect, test } from './fixtures';
-import { saveAndView } from './item-form';
+import { addByHand, saveAndView } from './item-form';
 import { itemAction } from './item-page';
 
 /** Adds a book by hand to the collection on screen and opens its page. */
 async function addBook(page: Page, collection: string, title: string) {
-  await page.getByRole('link', { name: 'Dodaj pierwszą pozycję' }).click();
+  await addByHand(page);
   await page.getByLabel('Tytuł', { exact: true }).fill(title);
   await saveAndView(page, collection);
   await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
@@ -19,7 +19,7 @@ test('the owner adds a book and a record by hand and finds each on its page and 
   const collection = uniqueName('Półka');
   const collectionUrl = await createCollection(owner, collection);
 
-  await owner.getByRole('link', { name: 'Dodaj pierwszą pozycję' }).click();
+  await addByHand(owner);
   await expect(owner.getByRole('heading', { name: 'Dodaj pozycję', level: 1 })).toBeVisible();
   await expect(owner.getByLabel('Do kolekcji')).toContainText(collection);
   await expect(owner.getByRole('radio', { name: 'Książka' })).toBeChecked();
@@ -97,7 +97,7 @@ test('the owner marks a wanted book owned with a price and sees it on its page',
   const owner = await actors.login('owner');
   const collection = uniqueName('Półka');
   await createCollection(owner, collection);
-  await owner.getByRole('link', { name: 'Dodaj pierwszą pozycję' }).click();
+  await addByHand(owner);
   await owner.getByLabel('Tytuł', { exact: true }).fill('Bieguni');
   await owner.getByRole('radio', { name: 'Chcę mieć' }).click();
   await saveAndView(owner, collection);

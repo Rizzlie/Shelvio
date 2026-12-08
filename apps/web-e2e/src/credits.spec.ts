@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Locator, Page } from '@playwright/test';
 import { createCollection, uniqueName } from './collections';
 import { expect, test } from './fixtures';
+import { addByHand } from './item-form';
 
 /**
  * Adds a row to "Twórcy", types `query` into its autocomplete and picks the option `option`
@@ -46,7 +47,7 @@ test('the owner credits a new author, then that author and a new translator, reo
   const translator = `Jennifer Croft-${tag}`;
 
   // A first book creates the author.
-  await owner.getByRole('link', { name: 'Dodaj pierwszą pozycję' }).click();
+  await addByHand(owner);
   await owner.getByLabel('Tytuł', { exact: true }).fill('Prawiek i inne czasy');
   await credit(owner, author, `Utwórz „${author}”`);
   await expect(owner.getByLabel('Nazwa do sortowania')).toHaveValue(`Tokarczuk-${tag}, Olga`);

@@ -1,0 +1,35 @@
+:host {
+  display: block;
+}
+
+/* The candidates, and the preview beside them once one is chosen (UI brief 3.4). */
+.lookup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.lookup.previewing {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.lookup app-candidate-preview {
+  position: sticky;
+  top: 16px;
+}
+
+/* On a phone the preview is its own screen, with "Wróć do wyników". */
+@media (max-width: 767.98px) {
+  .lookup.previewing {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lookup.previewing app-search-panel {
+    display: none;
+  }
+
+  .lookup app-candidate-preview {
+    position: static;
+  }
+}

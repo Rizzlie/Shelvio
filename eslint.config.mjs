@@ -137,12 +137,14 @@ export default [
         {
           checkId: false,
           checkDuplicateId: false,
-          // Values that are never text: a Material Symbols ligature name, a referrer policy, element
-          // ids that label a region, the `aria-current` tokens, the virtual keyboard an input asks
-          // for, Material's layout options for form-field hints, and a progress bar's mode.
+          // Values that are never text: a Material Symbols ligature name, a referrer policy, a
+          // link's relation, element ids that label a region, the `aria-current` tokens, the
+          // virtual keyboard an input asks for, Material's layout options for form-field hints, and
+          // a progress bar's mode.
           ignoreAttributes: [
             'fontIcon',
             'referrerpolicy',
+            'rel',
             'aria-labelledby',
             'aria-current',
             'ariaCurrentWhenActive',

@@ -1,4 +1,4 @@
-import type { Item, ItemType } from '@shelvio/shared/contracts';
+import type { Candidate, Item, ItemType } from '@shelvio/shared/contracts';
 import { BOOK_FORM, type BookFormModel } from './book/book-form';
 import type { ItemTypeForm, ItemTypeRequest } from './item-type-form';
 import { VINYL_FORM, type VinylFormModel } from './vinyl/vinyl-form';
@@ -26,10 +26,10 @@ export const emptyTypeModels = (): ItemTypeModels => ({
 });
 
 /**
- * The fields of every type, with the saved item's own type holding its details: the other types
- * stay empty, as the type can't change.
+ * The fields of every type, with the item's (or the candidate's) own type holding its details: the
+ * other types stay empty, as the type can't change.
  */
-export function typeModelsOf(item: Item): ItemTypeModels {
+export function typeModelsOf(item: Item | Candidate): ItemTypeModels {
   const type = item.itemType;
   // `Item` keeps its details under its type's name, as the form does, but TypeScript can't pair
   // `item[type]` with `ITEM_TYPE_FORMS[type]` across the union.

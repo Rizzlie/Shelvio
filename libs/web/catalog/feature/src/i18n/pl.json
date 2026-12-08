@@ -45,7 +45,35 @@
     "noCollection": "Najpierw utwórz kolekcję",
     "manual": "Ręcznie",
     "added": "Dodano do kolekcji {{ name }}",
-    "view": "Zobacz"
+    "view": "Zobacz",
+    "search": "Szukaj",
+    "lookup": {
+      "itemType": "Typ",
+      "query": "Czego szukasz",
+      "placeholder": "ISBN, EAN, tytuł lub wykonawca",
+      "submit": "Szukaj",
+      "hint": "Wpisz kod z okładki albo tytuł i naciśnij Enter.",
+      "searching": "Szukamy w źródłach…",
+      "found": "{count, plural, one {Znaleziono # wynik} few {Znaleziono # wyniki} other {Znaleziono # wyników}}",
+      "notFound": "Nie znaleźliśmy tej pozycji",
+      "notFoundHint": "Sprawdź kod lub tytuł albo dodaj pozycję ręcznie.",
+      "unavailable": "Wyszukiwanie jest chwilowo niedostępne",
+      "unavailableHint": "Źródła danych nie odpowiadają. Spróbuj za chwilę albo dodaj pozycję ręcznie.",
+      "invalidIsbn": "Ten ISBN jest nieprawidłowy. Sprawdź cyfry.",
+      "retry": "Spróbuj ponownie",
+      "addManually": "Dodaj ręcznie",
+      "discogs": "Data provided by Discogs.",
+      "back": "Wróć do wyników",
+      "save": "Zapisz",
+      "edit": "Edytuj szczegóły"
+    }
+  },
+  "sources": {
+    "bn": "Biblioteka Narodowa",
+    "eisbn": "e-ISBN",
+    "openlibrary": "Open Library",
+    "discogs": "Discogs",
+    "musicbrainz": "MusicBrainz"
   },
   "edit": {
     "title": "Edytuj pozycję"

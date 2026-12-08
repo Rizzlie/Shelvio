@@ -1,49 +1,59 @@
 <ng-container *transloco="let t; prefix: 'catalog'">
-  <form (submit)="save($event)">
-    <header>
-      <h1>{{ t('add.title') }}</h1>
-      <div class="target">
-        <span class="label" id="add-target-label">{{ t('add.collection') }}</span>
-        <mat-form-field>
-          <mat-select
-            aria-labelledby="add-target-label"
-            [formField]="targetForm"
-            (selectionChange)="leaveOrganisation()"
-          >
-            @for (target of targets(); track target.id) {
-            <mat-option [value]="target.id">{{ target.name }}</mat-option>
-            }
-          </mat-select>
-          @if (targetForm().touched() && targetForm().invalid()) {
-          <mat-error>{{ t('add.noCollection') }}</mat-error>
+  <header>
+    <h1>{{ t('add.title') }}</h1>
+    <div class="target">
+      <span class="label" id="add-target-label">{{ t('add.collection') }}</span>
+      <mat-form-field>
+        <mat-select
+          aria-labelledby="add-target-label"
+          [formField]="targetForm"
+          (selectionChange)="leaveOrganisation()"
+        >
+          @for (target of targets(); track target.id) {
+          <mat-option [value]="target.id">{{ target.name }}</mat-option>
           }
-        </mat-form-field>
-      </div>
-    </header>
-
-    <div class="tabs" role="tablist">
-      @for (tab of tabs; track tab.id) {
-      <button
-        type="button"
-        role="tab"
-        [id]="'add-tab-' + tab.id"
-        [attr.aria-selected]="tab.id === activeTab"
-        [attr.aria-controls]="'add-panel-' + tab.id"
-      >
-        <mat-icon [fontIcon]="tab.icon" aria-hidden="true" />
-        {{ t(tab.key) }}
-      </button>
-      }
+        </mat-select>
+        @if (targetForm().touched() && targetForm().invalid()) {
+        <mat-error>{{ t('add.noCollection') }}</mat-error>
+        }
+      </mat-form-field>
     </div>
+  </header>
 
-    <div
-      role="tabpanel"
-      [id]="'add-panel-' + activeTab"
-      [attr.aria-labelledby]="'add-tab-' + activeTab"
+  @if (!editingCandidate()) {
+  <div class="tabs" role="tablist">
+    @for (item of tabs; track item.id) {
+    <button
+      type="button"
+      role="tab"
+      [id]="'add-tab-' + item.id"
+      [attr.aria-selected]="item.id === tab()"
+      [attr.aria-controls]="'add-panel-' + item.id"
+      (click)="tab.set(item.id)"
     >
-      <app-item-form-fields [form]="itemForm" />
-    </div>
+      <mat-icon [fontIcon]="item.icon" aria-hidden="true" />
+      {{ t(item.key) }}
+    </button>
+    }
+  </div>
+  }
 
-    <app-save-bar [form]="itemForm" (cancelled)="cancel()" />
-  </form>
+  <div role="tabpanel" [id]="'add-panel-' + tab()" [attr.aria-labelledby]="'add-tab-' + tab()">
+    @if (tab() === 'search') {
+    <app-add-from-search
+      [target]="target()"
+      [ownershipStatus]="startStatus()"
+      [shelf]="currentShelf()"
+      [(itemType)]="searchType"
+      [(editing)]="editingCandidate"
+      (addManually)="addManually($event)"
+      (noTarget)="askForTarget()"
+    />
+    } @else {
+    <form (submit)="save($event)">
+      <app-item-form-fields [form]="itemForm" />
+      <app-save-bar [form]="itemForm" (cancelled)="cancel()" />
+    </form>
+    }
+  </div>
 </ng-container>
