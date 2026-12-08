@@ -44,6 +44,23 @@ const httpOrigin = httpUrl.pipe(
     .transform((value) => new URL(value).origin),
 );
 
+/**
+ * A public base URL for images: http(s), no query, hash or credentials, without a trailing slash
+ * so an object key can be appended after one.
+ */
+const imageBaseUrl = httpUrl.pipe(
+  z
+    .string()
+    .refine(
+      (value) => {
+        const parsed = new URL(value);
+        return !parsed.search && !parsed.hash && !parsed.username;
+      },
+      { error: 'must be a URL without a query or credentials' },
+    )
+    .transform((value) => value.replace(/\/+$/, '')),
+);
+
 const emailList = z
   .string({ error: 'is required' })
   .transform((value) =>
@@ -68,6 +85,15 @@ export const configSchema = z.object({
   GOOGLE_REDIRECT_URI: httpUrl,
   SIGNUP_ALLOWLIST: emailList,
   LOG_LEVEL: oneOf(LOG_LEVELS),
+  /** The S3 API of the image bucket: R2's account endpoint, or MinIO's locally. */
+  S3_ENDPOINT: httpOrigin,
+  /** `auto` for R2. */
+  S3_REGION: required,
+  S3_ACCESS_KEY_ID: required,
+  S3_SECRET_ACCESS_KEY: required,
+  S3_BUCKET: required,
+  /** Where the bucket's objects are served: `img.<domain>` in production (ADR-0005). */
+  IMAGE_BASE_URL: imageBaseUrl,
 });
 
 export type Config = z.output<typeof configSchema>;

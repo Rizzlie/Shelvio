@@ -11,6 +11,7 @@ function runnerEnvironment(overrides: Record<string, string | undefined> = {}) {
     SHELVIO_E2E_RUN_ID: RUN_ID,
     DATABASE_URL: `postgresql://shelvio_e2e:${PASSWORD}@127.0.0.1:55432/shelvio_e2e_${RUN_ID}`,
     SHELVIO_E2E_PROVIDER_URL: 'http://127.0.0.1:53124',
+    S3_ENDPOINT: 'http://127.0.0.1:59000',
     ...overrides,
   };
 }
@@ -68,6 +69,17 @@ describe('the e2e environment guard', () => {
     expect(() =>
       assertE2eEnvironment(runnerEnvironment({ SHELVIO_E2E_PROVIDER_URL: providerUrl })),
     ).toThrow(/SHELVIO_E2E_PROVIDER_URL/);
+  });
+
+  it.each([
+    ['R2', 'https://account.r2.cloudflarestorage.com'],
+    ['the development MinIO by host name', 'http://localhost:9000'],
+    ['storage on another host', 'http://minio.example.com:9000'],
+    ['no storage', undefined],
+  ])('refuses to start with %s as the image storage', (_case, endpoint) => {
+    expect(() => assertE2eEnvironment(runnerEnvironment({ S3_ENDPOINT: endpoint }))).toThrow(
+      /S3_ENDPOINT/,
+    );
   });
 
   it('never repeats the database password in its refusal', () => {

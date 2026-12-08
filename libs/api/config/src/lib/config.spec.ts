@@ -10,6 +10,12 @@ const validEnv = {
   GOOGLE_REDIRECT_URI: 'http://localhost:4200/api/auth/google/callback',
   SIGNUP_ALLOWLIST: 'ala@example.com',
   LOG_LEVEL: 'info',
+  S3_ENDPOINT: 'http://127.0.0.1:9000',
+  S3_REGION: 'us-east-1',
+  S3_ACCESS_KEY_ID: 'shelvio',
+  S3_SECRET_ACCESS_KEY: 'shelvio-local',
+  S3_BUCKET: 'shelvio',
+  IMAGE_BASE_URL: 'http://127.0.0.1:9000/shelvio',
 };
 
 function failureMessage(env: Record<string, string | undefined>): string {
@@ -30,6 +36,7 @@ describe('parseConfig', () => {
       APP_ORIGIN: 'https://shelvio.example.com',
       SIGNUP_ALLOWLIST: ' Ala@Example.com, bob@example.COM ,',
       LOG_LEVEL: 'debug',
+      IMAGE_BASE_URL: 'https://img.shelvio.example.com/',
     });
 
     expect(config).toEqual({
@@ -42,6 +49,12 @@ describe('parseConfig', () => {
       GOOGLE_REDIRECT_URI: 'http://localhost:4200/api/auth/google/callback',
       SIGNUP_ALLOWLIST: ['ala@example.com', 'bob@example.com'],
       LOG_LEVEL: 'debug',
+      S3_ENDPOINT: 'http://127.0.0.1:9000',
+      S3_REGION: 'us-east-1',
+      S3_ACCESS_KEY_ID: 'shelvio',
+      S3_SECRET_ACCESS_KEY: 'shelvio-local',
+      S3_BUCKET: 'shelvio',
+      IMAGE_BASE_URL: 'https://img.shelvio.example.com',
     });
   });
 
@@ -58,6 +71,9 @@ describe('parseConfig', () => {
     ['APP_ORIGIN', 'http://localhost:4200/app'],
     ['APP_ORIGIN', 'ftp://localhost'],
     ['GOOGLE_REDIRECT_URI', 'not a url'],
+    ['S3_ENDPOINT', 'http://127.0.0.1:9000/shelvio'],
+    ['IMAGE_BASE_URL', 'img.shelvio.example.com'],
+    ['IMAGE_BASE_URL', 'https://img.shelvio.example.com/?v=1'],
     ['SIGNUP_ALLOWLIST', 'ala@example.com, not-an-email'],
     ['LOG_LEVEL', 'loud'],
     ['GOOGLE_CLIENT_SECRET', '   '],

@@ -27,6 +27,8 @@ const solaris: Item = {
   genres: [],
   shelf: null,
   tags: [],
+  cover: null,
+  photo: null,
   collection: { id: DOM, name: 'Dom', role: 'owner' },
   externalIds: {},
   createdAt: '2026-12-04T10:00:00.000Z',

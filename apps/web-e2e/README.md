@@ -17,7 +17,7 @@ All under a random 24-hex-character run id, in `environment/stack.mjs`:
 
 1. A Postgres container (`shelvio-e2e-postgres-<runId>`, tmpfs, database `shelvio_e2e_<runId>`) and a MinIO container (`shelvio-e2e-minio-<runId>`), both labelled `shelvio.e2e.run=<runId>` and published on `127.0.0.1` only.
 2. The fake Google (`fake-google.js`) on a random loopback port.
-3. The e2e API (`main.js`): migrations, the seed, then the API on a random loopback port.
+3. The e2e API (`main.js`): migrations, the seed, the public image bucket `shelvio` in MinIO, then the API on a random loopback port. Photos are stored in that MinIO and loaded by the browser straight from it.
 4. The built web app and `/api` proxied to the API, on one origin `http://127.0.0.1:<port>`.
 
 Every secret (database and MinIO passwords, OAuth client secret) is generated per run. The processes get only the system variables they need, never your `.env`.

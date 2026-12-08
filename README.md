@@ -7,7 +7,7 @@ Keeping records of books and vinyl records, shared with friends. An Nx monorepo:
 Requirements: the Node version in `.node-version` and Docker.
 
 1. `npm ci`
-2. `docker compose up -d` starts Postgres (and MinIO for later features).
+2. `docker compose up -d` starts Postgres and MinIO, and creates the public image bucket `shelvio` in MinIO.
 3. Copy `.env.example` to `.env` and fill it in (below). The API names every missing or invalid variable at startup.
 4. `npm run dev` serves the API and the web app. Open `http://localhost:4200`; the dev server forwards `/api` to the API, so the app and the API share that origin. The API applies the database migrations at startup.
 

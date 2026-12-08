@@ -13,6 +13,8 @@ const item = (n: number, title: string): ItemSummary => ({
   itemType: 'book',
   title,
   firstCreator: null,
+  cover: null,
+  photo: null,
 });
 const solaris = item(0, 'Solaris');
 const eden = item(1, 'Eden');

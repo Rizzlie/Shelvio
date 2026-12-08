@@ -1,5 +1,6 @@
 import * as z from 'zod';
 import { Collection } from '../collections';
+import { Picture } from '../images';
 import { BookDetails, BookDetailsInput } from './book';
 import { Credit, CreditsInput } from './credits';
 import { Genre, GenreIdsInput } from './genres';
@@ -10,8 +11,7 @@ import { VinylDetails, VinylDetailsInput } from './vinyl';
 
 /*
  * Items (ADR-0002): fields every item has, plus a nested `book` or `vinyl` object chosen by
- * `itemType`, the credits, the genres, the shelf and the tags. Cover and photo join the contracts
- * with their own tickets. A new item type adds its file beside `book.ts` and a variant to `CreateItem` and `Item`.
+ * `itemType`, the credits, the genres, the shelf, the tags, the cover and the photo. A new item type adds its file beside `book.ts` and a variant to `CreateItem` and `Item`.
  */
 
 /** The item's title: trimmed, then 1–500 characters. */
@@ -41,26 +41,51 @@ const ItemFieldsInput = z.object({
 });
 
 /**
- * `POST /api/collections/{id}/items`: a new item. Only the type, the title and the ownership
- * status are required.
+ * `PUT /api/items/{id}`: every editable field, replacing what was there; a field left out
+ * becomes empty. `itemType` must be the item's own (the type and the collection never change).
+ * The photo changes through its own routes (`SetPhoto`).
  */
-export const CreateItem = z.discriminatedUnion('itemType', [
+export const UpdateItem = z.discriminatedUnion('itemType', [
   ItemFieldsInput.extend({ itemType: z.literal('book'), book: BookDetailsInput }),
   ItemFieldsInput.extend({ itemType: z.literal('vinyl'), vinyl: VinylDetailsInput }),
 ]);
 /** The body as sent: optional fields may be left out. */
-export type CreateItemRequest = z.input<typeof CreateItem>;
+export type UpdateItemRequest = z.input<typeof UpdateItem>;
 /** The body as parsed: every optional field present, `null` when empty. */
+export type UpdateItem = z.output<typeof UpdateItem>;
+
+/**
+ * A photo uploaded with `POST /api/images/photos` by the same person and on no other item
+ * (`image.notLinkable` otherwise).
+ */
+const PhotoImageIdInput = optional(z.uuid());
+
+/**
+ * `POST /api/collections/{id}/items`: a new item, with the fields of `UpdateItem` and the photo
+ * uploaded in the form before saving. Only the type, the title and the ownership status are
+ * required.
+ */
+export const CreateItem = z.discriminatedUnion('itemType', [
+  ItemFieldsInput.extend({
+    itemType: z.literal('book'),
+    book: BookDetailsInput,
+    photoImageId: PhotoImageIdInput,
+  }),
+  ItemFieldsInput.extend({
+    itemType: z.literal('vinyl'),
+    vinyl: VinylDetailsInput,
+    photoImageId: PhotoImageIdInput,
+  }),
+]);
+export type CreateItemRequest = z.input<typeof CreateItem>;
 export type CreateItem = z.output<typeof CreateItem>;
 
 /**
- * `PUT /api/items/{id}`: every editable field, replacing what was there; a field left out
- * becomes empty. The body has the shape of `CreateItem`, but `itemType` must be the item's own
- * (the type and the collection never change).
+ * `PUT /api/items/{id}/photo`: the item's photo becomes this one, uploaded by the same person and
+ * on no other item (`image.notLinkable`). The photo it replaces is only unlinked.
  */
-export const UpdateItem = CreateItem;
-export type UpdateItemRequest = z.input<typeof UpdateItem>;
-export type UpdateItem = z.output<typeof UpdateItem>;
+export const SetPhoto = z.object({ imageId: z.uuid() });
+export type SetPhoto = z.infer<typeof SetPhoto>;
 
 /**
  * `POST /api/items/{id}/mark-owned` ("Mam to"): a wanted item becomes owned with these purchase
@@ -129,6 +154,10 @@ const ItemFields = z.object({
   shelf: Shelf.nullable(),
   /** In Polish alphabetical order. */
   tags: z.array(Tag),
+  /** Copied from a metadata source; read-only. */
+  cover: Picture.nullable(),
+  /** The person's own photo of their copy. */
+  photo: Picture.nullable(),
   /** The item's collection, with the actor's role in it for the role chip. */
   collection: Collection,
   externalIds: ExternalIds,
@@ -150,6 +179,9 @@ export const ItemSummary = z.object({
   title: z.string(),
   /** The name of the creator credited first, if any. */
   firstCreator: z.string().nullable(),
+  /** For the thumbnail: the cover, else the photo, else the placeholder. */
+  cover: Picture.nullable(),
+  photo: Picture.nullable(),
 });
 export type ItemSummary = z.infer<typeof ItemSummary>;
 

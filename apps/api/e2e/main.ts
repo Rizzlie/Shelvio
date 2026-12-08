@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import type { Config } from '@shelvio/api/config';
 import { parseConfig } from '@shelvio/api/config';
 import { runMigrations } from '@shelvio/api/db';
+import { createPublicBucket } from '@shelvio/api/media/domain';
 import type { GoogleOidc } from '@shelvio/api/identity/domain';
 import * as client from 'openid-client';
 import { AppModule } from '../src/app/app.module';
@@ -47,6 +48,13 @@ async function bootstrap(): Promise<void> {
   const config = parseConfig({ ...process.env, SIGNUP_ALLOWLIST: e2eAccounts.owner.email });
   await runMigrations(config.DATABASE_URL, BUNDLED_MIGRATIONS_FOLDER);
   await seed(config.DATABASE_URL);
+  await createPublicBucket({
+    endpoint: config.S3_ENDPOINT,
+    region: config.S3_REGION,
+    accessKeyId: config.S3_ACCESS_KEY_ID,
+    secretAccessKey: config.S3_SECRET_ACCESS_KEY,
+    bucket: config.S3_BUCKET,
+  });
   const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(config)] })
     .overrideProvider(GOOGLE_OIDC)
     .useValue(await fakeGoogle(config, providerUrl))

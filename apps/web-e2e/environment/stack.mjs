@@ -196,7 +196,8 @@ export async function startStack() {
       }).then(() => true),
     );
 
-    const minio = await startContainer('minio', generateSecret());
+    const minioPassword = generateSecret();
+    const minio = await startContainer('minio', minioPassword);
     await waitForUrl('MinIO', `${minio.url}/minio/health/live`);
 
     // Hold the web app's port until its server binds: the redirect URI and APP_ORIGIN need it now.
@@ -220,6 +221,13 @@ export async function startStack() {
       // Required by the config schema; the e2e API listens on a kernel-assigned port instead.
       API_PORT: '1',
       LOG_LEVEL: 'info',
+      // This run's MinIO; the e2e API creates the public bucket before it starts.
+      S3_ENDPOINT: minio.url,
+      S3_REGION: 'us-east-1',
+      S3_ACCESS_KEY_ID: CONTAINERS.minio().env.MINIO_ROOT_USER,
+      S3_SECRET_ACCESS_KEY: minioPassword,
+      S3_BUCKET: 'shelvio',
+      IMAGE_BASE_URL: `${minio.url}/shelvio`,
     };
 
     const fakeGoogle = await startBundle('fake-google', env);
