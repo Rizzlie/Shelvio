@@ -32,6 +32,7 @@ export const errorMessageKeys = {
   'image.unsupportedType': marker('shared.errors.image.unsupportedType'),
   'image.tooManyPixels': marker('shared.errors.image.tooManyPixels'),
   'image.notLinkable': marker('shared.errors.image.notLinkable'),
+  'lookup.invalidIsbn': marker('shared.errors.lookup.invalidIsbn'),
 } as const satisfies { readonly [Code in ErrorCode]: `shared.errors.${Code}` };
 
 /** For an error without a code this app knows: an older API, a network failure, a bug. */

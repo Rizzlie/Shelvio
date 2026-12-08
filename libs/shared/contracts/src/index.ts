@@ -4,3 +4,4 @@ export * from './lib/identity';
 export * from './lib/images';
 export * from './lib/isbn';
 export * from './lib/items';
+export * from './lib/lookups';
