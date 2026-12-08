@@ -205,12 +205,16 @@ describe('collections', () => {
         itemType: 'book',
         title: 'Solaris',
         firstCreator: 'Stanisław Lem',
+        cover: null,
+        photo: null,
       } as const;
       const astigmatic = {
         id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4e71',
         itemType: 'vinyl',
         title: 'Astigmatic',
         firstCreator: null,
+        cover: null,
+        photo: null,
       } as const;
       await openCollection(`/collections/${dom.id}`, dom);
       await answerItems(dom, { items: [solaris], nextCursor: solaris.id });

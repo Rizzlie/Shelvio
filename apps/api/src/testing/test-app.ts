@@ -16,6 +16,13 @@ export function testConfig(overrides: Partial<Record<keyof Config, string>> = {}
     GOOGLE_REDIRECT_URI: 'http://localhost:4200/api/auth/google/callback',
     SIGNUP_ALLOWLIST: '',
     LOG_LEVEL: 'silent',
+    // Tests replace the file storage (`FILE_STORAGE`), so nothing reaches this endpoint.
+    S3_ENDPOINT: 'http://127.0.0.1:1',
+    S3_REGION: 'us-east-1',
+    S3_ACCESS_KEY_ID: 'test',
+    S3_SECRET_ACCESS_KEY: 'test-secret',
+    S3_BUCKET: 'shelvio-test',
+    IMAGE_BASE_URL: 'https://img.example.test',
     ...overrides,
   });
 }

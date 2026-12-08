@@ -4,6 +4,8 @@ import { genres, items, itemTags, users } from '@shelvio/api/db';
 import { useTestDatabase } from '@shelvio/api/db/testing';
 import { Conflict, NotFound, ValidationFailed } from '@shelvio/api/errors';
 import type { Actor } from '@shelvio/api/identity/domain';
+import { Media } from '@shelvio/api/media/domain';
+import { InMemoryFileStorage } from '@shelvio/api/media/domain/testing';
 import {
   CreateItem,
   type CreateItemRequest,
@@ -12,10 +14,13 @@ import {
   MarkOwned,
   type MarkOwnedRequest,
   MoveItem,
+  Picture,
   UpdateItem,
   type UpdateItemRequest,
+  type UploadedPhoto,
 } from '@shelvio/shared/contracts';
 import { and, eq } from 'drizzle-orm';
+import sharp from 'sharp';
 import type * as z from 'zod';
 import { Catalog } from './catalog';
 
@@ -27,10 +32,16 @@ describe('Catalog: items', () => {
   const clock = new FakeClock('2026-12-04T10:00:00Z');
   let collections: Collections;
   let catalog: Catalog;
+  let media: Media;
 
   beforeAll(() => {
     collections = new Collections({ db: database.db, clock });
-    catalog = new Catalog({ db: database.db, collections, clock });
+    media = new Media({
+      db: database.db,
+      storage: new InMemoryFileStorage(),
+      imageBaseUrl: 'https://img.example.test',
+    });
+    catalog = new Catalog({ db: database.db, collections, clock, media });
   });
 
   let people = 0;
@@ -118,6 +129,8 @@ describe('Catalog: items', () => {
         genres: [],
         shelf: null,
         tags: [],
+        cover: null,
+        photo: null,
         collection: { id: collection.id, name: 'Dom', role: 'owner' },
         externalIds: {},
         createdAt: expect.any(String),
@@ -423,7 +436,14 @@ describe('Catalog: items', () => {
         new NotFound('common.notFound'),
       );
       expect((await catalog.listCollectionItems(actor, collection.id)).items).toEqual([
-        { id: kept.id, itemType: 'book', title: 'Zostaje', firstCreator: null },
+        {
+          id: kept.id,
+          itemType: 'book',
+          title: 'Zostaje',
+          firstCreator: null,
+          cover: null,
+          photo: null,
+        },
       ]);
       expect(await storedRow(item.id)).toMatchObject({
         deletedAt: clock.now(),
@@ -683,6 +703,8 @@ describe('Catalog: items', () => {
         itemType: 'book',
         title: 'Pozycja 52',
         firstCreator: null,
+        cover: null,
+        photo: null,
       });
       expect(first.nextCursor).toBe(first.items[49].id);
 
@@ -708,7 +730,14 @@ describe('Catalog: items', () => {
 
       expect(page).toEqual({
         items: [
-          { id: expect.any(String), itemType: 'vinyl', title: 'Astigmatic', firstCreator: null },
+          {
+            id: expect.any(String),
+            itemType: 'vinyl',
+            title: 'Astigmatic',
+            firstCreator: null,
+            cover: null,
+            photo: null,
+          },
         ],
         nextCursor: null,
       });
@@ -1214,6 +1243,165 @@ describe('Catalog: items', () => {
       expect(await database.db.select().from(itemTags).where(eq(itemTags.itemId, kept.id))).toEqual(
         [{ itemId: kept.id, tagId: favourite.id }],
       );
+    });
+  });
+
+  describe('photos', () => {
+    /** A small JPEG uploaded by `actor`, linked to nothing yet. */
+    const upload = async (actor: Actor) =>
+      media.uploadPhoto(
+        actor,
+        await sharp({ create: { width: 60, height: 40, channels: 3, background: '#335' } })
+          .jpeg()
+          .toBuffer(),
+      );
+
+    /** The picture of an uploaded photo, as items show it (the contract drops `imageId`). */
+    const pictureOf = (photo: UploadedPhoto) => Picture.parse(photo);
+
+    const notLinkable = (imageId: string) => new ValidationFailed('image.notLinkable', { imageId });
+
+    it('links a photo uploaded in the add form and shows it on the item and in the list', async () => {
+      const { actor, collection } = await owner();
+      const photo = await upload(actor);
+
+      const created = await create(actor, collection.id, {
+        ...minimalBook,
+        photoImageId: photo.imageId,
+      });
+
+      expect(created).toMatchObject({ cover: null, photo: pictureOf(photo) });
+      expect(Item.parse(created)).toEqual(created);
+      expect((await catalog.listCollectionItems(actor, collection.id)).items).toEqual([
+        expect.objectContaining({ id: created.id, cover: null, photo: pictureOf(photo) }),
+      ]);
+    });
+
+    it("refuses someone else's photo and one another item has, creating nothing", async () => {
+      const { actor, collection } = await owner();
+      const { actor: other } = await owner();
+      const theirs = await upload(other);
+      const taken = await upload(actor);
+      await create(actor, collection.id, { ...minimalBook, photoImageId: taken.imageId });
+
+      for (const imageId of [theirs.imageId, taken.imageId]) {
+        await expect(
+          create(actor, collection.id, { ...minimalBook, title: 'Odmowa', photoImageId: imageId }),
+        ).rejects.toEqual(notLinkable(imageId));
+      }
+      const titles = (await catalog.listCollectionItems(actor, collection.id)).items.map(
+        ({ title }) => title,
+      );
+      expect(titles).toEqual(['Solaris']);
+    });
+
+    it('replaces the photo, only unlinking the old one, and bumps updated_*', async () => {
+      const { actor, collection } = await owner();
+      const first = await upload(actor);
+      const second = await upload(actor);
+      const item = await create(actor, collection.id, {
+        ...minimalBook,
+        photoImageId: first.imageId,
+      });
+
+      const replaced = await catalog.setPhoto(actor, item.id, { imageId: second.imageId });
+
+      expect(replaced.photo).toEqual(pictureOf(second));
+      expect(Date.parse(replaced.updatedAt)).toBeGreaterThan(Date.parse(item.updatedAt));
+      expect((await storedRow(item.id)).updatedByUserId).toBe(actor.userId);
+      // The old photo is still stored, and free to link again.
+      expect((await media.pictures([first.imageId])).get(first.imageId)).toEqual(pictureOf(first));
+      const other = await create(actor, collection.id, {
+        ...minimalBook,
+        photoImageId: first.imageId,
+      });
+      expect(other.photo).toEqual(pictureOf(first));
+    });
+
+    it("refuses a photo on another item, also a deleted one, and someone else's", async () => {
+      const { actor, collection } = await owner();
+      const { actor: other } = await owner();
+      const onLive = await upload(actor);
+      const onDeleted = await upload(actor);
+      const theirs = await upload(other);
+      await create(actor, collection.id, { ...minimalBook, photoImageId: onLive.imageId });
+      const deleted = await create(actor, collection.id, {
+        ...minimalBook,
+        photoImageId: onDeleted.imageId,
+      });
+      await catalog.deleteItem(actor, deleted.id);
+      const item = await create(actor, collection.id, minimalBook);
+
+      for (const { imageId } of [onLive, onDeleted, theirs]) {
+        await expect(catalog.setPhoto(actor, item.id, { imageId })).rejects.toEqual(
+          notLinkable(imageId),
+        );
+      }
+      expect((await catalog.getItem(actor, item.id)).photo).toBeNull();
+    });
+
+    it('keeps the photo when the item is set to its own photo again', async () => {
+      const { actor, collection } = await owner();
+      const photo = await upload(actor);
+      const item = await create(actor, collection.id, {
+        ...minimalBook,
+        photoImageId: photo.imageId,
+      });
+
+      const same = await catalog.setPhoto(actor, item.id, { imageId: photo.imageId });
+
+      expect(same.photo).toEqual(pictureOf(photo));
+    });
+
+    it('removes the photo and bumps updated_*', async () => {
+      const { actor, collection } = await owner();
+      const photo = await upload(actor);
+      const item = await create(actor, collection.id, {
+        ...minimalBook,
+        photoImageId: photo.imageId,
+      });
+
+      const removed = await catalog.removePhoto(actor, item.id);
+
+      expect(removed.photo).toBeNull();
+      expect(Date.parse(removed.updatedAt)).toBeGreaterThan(Date.parse(item.updatedAt));
+      expect(await catalog.getItem(actor, item.id)).toEqual(removed);
+    });
+
+    it("can't touch the photo of someone else's or a deleted item", async () => {
+      const { actor, collection } = await owner();
+      const { actor: other } = await owner();
+      const theirPhoto = await upload(other);
+      const item = await create(actor, collection.id, minimalBook);
+      const deleted = await create(actor, collection.id, minimalBook);
+      await catalog.deleteItem(actor, deleted.id);
+      const own = await upload(actor);
+
+      await expect(
+        catalog.setPhoto(other, item.id, { imageId: theirPhoto.imageId }),
+      ).rejects.toEqual(new NotFound('common.notFound'));
+      await expect(catalog.removePhoto(other, item.id)).rejects.toEqual(
+        new NotFound('common.notFound'),
+      );
+      await expect(catalog.setPhoto(actor, deleted.id, { imageId: own.imageId })).rejects.toEqual(
+        new NotFound('common.notFound'),
+      );
+    });
+
+    it('keeps the photo through an edit and a move', async () => {
+      const { actor, collection } = await owner();
+      const garden = await collections.createCollection(actor, { name: 'Działka' });
+      const photo = await upload(actor);
+      const item = await create(actor, collection.id, {
+        ...minimalBook,
+        photoImageId: photo.imageId,
+      });
+
+      const edited = await update(actor, item.id, { ...minimalBook, title: 'Solaris (wyd. 2)' });
+      const moved = await move(actor, item.id, garden.id);
+
+      expect(edited.photo).toEqual(pictureOf(photo));
+      expect(moved.photo).toEqual(pictureOf(photo));
     });
   });
 

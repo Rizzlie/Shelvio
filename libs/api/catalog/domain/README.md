@@ -2,11 +2,11 @@
 
 `@shelvio/api/catalog/domain` (`scope:api`, `type:domain`): the Catalog module's domain operations (ADR-0001). Items, with their per-type details. Plain TypeScript with Drizzle persistence inside and no Nest imports, so the REST adapter (`@shelvio/api/catalog/feature`) and the later MCP server call the same code.
 
-Catalog owns the `items`, `book_details`, `vinyl_details`, `creators`, `item_credits`, `genres`, `item_genres`, `shelves`, `tags` and `item_tags` tables in `@shelvio/api/db`; no other module touches them, and only migrations write `genres`. Before every operation it asks Collections & Access (`Collections`) whether the actor may act in the item's collection. Images join with their own ticket.
+Catalog owns the `items`, `book_details`, `vinyl_details`, `creators`, `item_credits`, `genres`, `item_genres`, `shelves`, `tags` and `item_tags` tables in `@shelvio/api/db`; no other module touches them, and only migrations write `genres`. Before every operation it asks Collections & Access (`Collections`) whether the actor may act in the item's collection. Media (`Media`) owns the images; Catalog only points items at them (see "Cover and photo").
 
 ## Operations
 
-`new Catalog({ db, collections, clock })`:
+`new Catalog({ db, collections, clock, media })`:
 
 - `createItem(actor, collectionId, input)` → `Item`. Needs `item:edit`. Inserts the `items` row and the details row of its type in one transaction (ADR-0002). `input` is `CreateItem` as parsed by its contract: only the type, the title and the ownership status are required, every other field is `null` when empty. The ISBN may be typed as ISBN-10 or ISBN-13, with hyphens or spaces; it is stored as ISBN-13, and one that isn't a valid ISBN throws `ValidationFailed('item.invalidIsbn', { field: 'isbn' })`. Sets `created_by_user_id` and `updated_by_user_id`, and builds `search_text`. Writes the credits (see "Credits"), the genres (see "Genres"), the shelf and the tags (see "Shelves and tags").
 - `getItem(actor, id)` → `Item`. Needs `collection:view`. The `purchase` field (price and date) is there only when `canSeePurchaseDetails` allows it, and then whatever the ownership status, so a kept value comes back when a wanted item becomes owned again.
@@ -14,10 +14,12 @@ Catalog owns the `items`, `book_details`, `vinyl_details`, `creators`, `item_cre
 - `markOwned(actor, id, input)`. Needs `item:edit`. "Mam to": a wanted item becomes owned with the purchase price and date as sent (empty clears what was kept); the priority stays stored; bumps `updated_*`. `Conflict` `item.notWanted` for an owned item, also when a concurrent "Mam to" won.
 - `moveItem(actor, id, { collectionId })`. Needs `item:edit` in the item's collection and in the target. "Przenieś": the item moves to the target in one transaction; the shelf is cleared, the tags are matched by name whatever its case among the target's tags and missing ones are created there; genres, credits, pictures, rating, status, priority, purchase details and notes stay (`search_text` holds nothing of the collection, so it stays too). Bumps `updated_*`. `ValidationFailed('item.moveToSameCollection', { field: 'collectionId' })` for the item's own collection; `NotFound` for a target the actor can't see, and when the item was deleted or moved meanwhile.
 - `deleteItem(actor, id)`. Needs `item:edit`. Soft delete (ADR-0003): sets `deleted_at` (from the clock) and `deleted_by_user_id`; the details row stays. From then on every operation treats the item as unknown.
+- `setPhoto(actor, id, { imageId })` → `Item`. Needs `item:edit`. See "Cover and photo".
+- `removePhoto(actor, id)` → `Item`. Needs `item:edit`. See "Cover and photo".
 - `listGenres(itemType)` → `Genre[]`. The genre picker's list: the type's genres in order, without retired ones. Genres belong to no collection, so it asks nobody.
 - `listShelves(actor, collectionId)` / `listTags(actor, collectionId)` → `OrganisationList`. Needs `collection:view` (the item form lists them too). The collection's shelves or tags in Polish alphabetical order, each with the number of its items that are not deleted.
 - `createShelf(actor, collectionId, { name })` / `createTag(…)` → `Shelf` / `Tag`, `renameShelf(actor, id, { name })` / `renameTag(…)`, `deleteShelf(actor, id)` / `deleteTag(…)`. Need `organisation:manage`. See "Shelves and tags".
-- `listCollectionItems(actor, collectionId, { cursor? })` → `CollectionItemsPage`. Needs `collection:view`. The temporary collection list until `mvp-browse`: id, type, title and the first creator's name, newest first, 50 per page; pass the previous page's `nextCursor` for the next one.
+- `listCollectionItems(actor, collectionId, { cursor? })` → `CollectionItemsPage`. Needs `collection:view`. The temporary collection list until `mvp-browse`: id, type, title, the first creator's name, the cover and the photo, newest first, 50 per page; pass the previous page's `nextCursor` for the next one.
 
 An unknown item, an id that isn't a UUID, a deleted item and an item in someone else's or a deleted collection all give `NotFound('common.notFound')`. No response carries `created_by_user_id`, `updated_by_user_id` or `deleted_by_user_id` (ticket 21).
 
@@ -48,6 +50,12 @@ Each item type has a fixed, flat list of genres (map ticket 06: 20 for vinyl rec
 Each collection has its own shelves and tags (`src/lib/organisation.ts`: one `Organisation` class, given the `SHELF` or `TAG` kind). Names are trimmed, 1–50 characters (`ValidationFailed('common.invalid', { field: 'name' })` otherwise), and unique in the collection ignoring case: the unique index on `(collection_id, lower(name))` refuses a duplicate, which Catalog turns into `Conflict('shelf.nameTaken' | 'tag.nameTaken', { field: 'name' })`. Renaming an entry to its own name in another case is allowed. Shelves and tags are hard-deleted (ADR-0003): the database sets `items.shelf_id` to NULL or drops the `item_tags` rows, so the items' `updated_at` and `updated_by_user_id` don't move. An unknown id, one that isn't a UUID and an entry in someone else's or a deleted collection give `NotFound('common.notFound')`.
 
 `CreateItem.shelfId` (or `null`) and `CreateItem.tagIds` (any number; a tag given twice counts once) must belong to the item's collection: Catalog refuses another collection's with `ValidationFailed('organisation.otherCollection', { field: 'shelfId', shelfId })` or `{ field: 'tagIds', tagId }`, and an unknown id with `ValidationFailed('common.invalid', { field: 'shelfId' | 'tagIds' })`, before anything is written. Both are replaced on every edit. `Item.shelf` is `{ id, name }` or `null`; `Item.tags` lists `{ id, name }` in Polish alphabetical order. Neither is part of `search_text`.
+
+## Cover and photo
+
+`items.cover_image_id` and `items.photo_image_id` point at Media's `images`. `Item.cover` and `Item.photo` (and the same fields of each list row) are `{ thumbUrl, largeUrl, width, height }` or `null`, read with `Media.pictures`. The cover comes from a metadata source and the person never changes it (ticket 15 fills it).
+
+The photo is the person's own, uploaded first with `POST /images/photos`. `createItem` links `input.photoImageId`, and `setPhoto` links `imageId` in place of the item's photo. Both refuse, with `ValidationFailed('image.notLinkable', { imageId })`, an image that isn't a photo the actor uploaded (`Media.assertOwnPhoto`) and a photo another item has, deleted items included: the partial unique index on `items.photo_image_id` refuses the write, so two people linking one photo at once can't both win. Setting the item's own photo again changes nothing but `updated_*`. `removePhoto` unlinks it. Replacing or removing only unlinks the old image; its files stay until the orphan sweep (ticket 10). `setPhoto` and `removePhoto` bump `updated_*`; `updateItem` and `moveItem` keep both pictures.
 
 ## `search_text`
 

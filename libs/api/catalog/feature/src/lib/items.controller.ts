@@ -21,6 +21,7 @@ import {
   ItemParams,
   MarkOwned,
   MoveItem,
+  SetPhoto,
   UpdateItem,
 } from '@shelvio/shared/contracts';
 import { createZodDto } from 'nestjs-zod';
@@ -38,6 +39,7 @@ class UpdateItemDto extends createZodDto(UpdateItem as z.ZodType<object>) {}
 class ItemParamsDto extends createZodDto(ItemParams) {}
 class MarkOwnedDto extends createZodDto(MarkOwned) {}
 class MoveItemDto extends createZodDto(MoveItem) {}
+class SetPhotoDto extends createZodDto(SetPhoto) {}
 
 /**
  * Items inside one collection. Thin: each route is one operation, which checks access itself, so
@@ -109,6 +111,22 @@ export class ItemsController {
     @Body() body: MoveItemDto,
   ): Promise<Item> {
     return this.catalog.moveItem(actor, id, body);
+  }
+
+  /** The item's photo becomes one the actor uploaded; 400 `image.notLinkable` otherwise. */
+  @Put(':id/photo')
+  setPhoto(
+    @CurrentActor() actor: Actor,
+    @Param() { id }: ItemParamsDto,
+    @Body() body: SetPhotoDto,
+  ): Promise<Item> {
+    return this.catalog.setPhoto(actor, id, body);
+  }
+
+  /** The item no longer has a photo; answers with the item. */
+  @Delete(':id/photo')
+  removePhoto(@CurrentActor() actor: Actor, @Param() { id }: ItemParamsDto): Promise<Item> {
+    return this.catalog.removePhoto(actor, id);
   }
 
   /** Soft delete: from then on the item is 404 like an unknown one. */

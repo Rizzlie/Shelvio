@@ -3,6 +3,7 @@ import type { Collections } from '@shelvio/api/collections/domain';
 import { creators, type Database, itemCredits, items } from '@shelvio/api/db';
 import { Conflict, NotFound, ValidationFailed } from '@shelvio/api/errors';
 import type { Actor } from '@shelvio/api/identity/domain';
+import type { Media } from '@shelvio/api/media/domain';
 import {
   type Collection,
   COLLECTION_ITEMS_PAGE_SIZE,
@@ -15,7 +16,9 @@ import {
   type MarkOwned,
   type MoveItem,
   type OrganisationList,
+  type Picture,
   type SaveOrganisationEntry,
+  type SetPhoto,
   type Shelf,
   type Tag,
   type UpdateItem,
@@ -44,6 +47,7 @@ import {
   TAG,
   writeTags,
 } from './organisation';
+import { linkingPhoto } from './photo';
 import { searchText } from './search-text';
 
 export interface CatalogDependencies {
@@ -52,6 +56,8 @@ export interface CatalogDependencies {
   collections: Collections;
   /** When an item was deleted. */
   clock: Clock;
+  /** Checks photos before they are linked, and gives the URLs of covers and photos. */
+  media: Media;
 }
 
 type ItemRow = typeof items.$inferSelect;
@@ -63,7 +69,7 @@ const notFound = () => new NotFound('common.notFound');
 const live = isNull(items.deletedAt);
 
 /** The details row of the input's type, ready to write. */
-function prepareDetails(input: CreateItem): PreparedDetails {
+function prepareDetails(input: UpdateItem): PreparedDetails {
   switch (input.itemType) {
     case 'book':
       return BOOK_DETAILS.prepare(input.book);
@@ -111,7 +117,7 @@ const purchaseColumns = ({ purchasePrice, purchaseDate }: MarkOwned) => ({
  * credits.
  */
 const itemColumns = (
-  input: CreateItem,
+  input: UpdateItem,
   details: PreparedDetails,
   credits: readonly ResolvedCredit[],
 ) => ({
@@ -128,6 +134,15 @@ const itemColumns = (
     ...details.searchable,
     ...credits.flatMap(({ name, sortName }) => [name, sortName]),
   ]),
+});
+
+/** The item's cover and photo, from the pictures read for them. */
+const picturesOf = (
+  row: Pick<ItemRow, 'coverImageId' | 'photoImageId'>,
+  pictures: ReadonlyMap<string, Picture>,
+) => ({
+  cover: (row.coverImageId && pictures.get(row.coverImageId)) || null,
+  photo: (row.photoImageId && pictures.get(row.photoImageId)) || null,
 });
 
 /** What everyone with access reads of an item, whatever its type. */
@@ -175,27 +190,33 @@ export class Catalog {
    * its genres, its shelf and its tags in one transaction. The ISBN is stored as ISBN-13
    * (`item.invalidIsbn` when it isn't an ISBN). Credits link existing creators or create new
    * ones; see `checkCredits` for what is refused, `checkGenres` for genres and
-   * `checkOrganisation` for the shelf and tags.
+   * `checkOrganisation` for the shelf and tags. `photoImageId` links a photo the actor uploaded
+   * that no other item has (`image.notLinkable` otherwise).
    */
   async createItem(actor: Actor, collectionId: string, input: CreateItem): Promise<Item> {
     await this.deps.collections.assertCan(actor, collectionId, 'item:edit');
     const details = prepareDetails(input);
     checkCredits(input.itemType, input.credits);
+    const { photoImageId } = input;
+    if (photoImageId !== null) await this.deps.media.assertOwnPhoto(actor, photoImageId);
 
     const id = await this.deps.db.transaction(async (tx) => {
       await checkGenres(tx, input.itemType, input.genreIds);
       await checkOrganisation(tx, collectionId, input);
       const credits = await resolveCredits(tx, input.credits);
-      const [item] = await tx
-        .insert(items)
-        .values({
-          ...itemColumns(input, details, credits),
-          collectionId,
-          itemType: input.itemType,
-          createdByUserId: actor.userId,
-          updatedByUserId: actor.userId,
-        })
-        .returning({ id: items.id });
+      const [item] = await linkingPhoto(photoImageId, () =>
+        tx
+          .insert(items)
+          .values({
+            ...itemColumns(input, details, credits),
+            collectionId,
+            itemType: input.itemType,
+            photoImageId,
+            createdByUserId: actor.userId,
+            updatedByUserId: actor.userId,
+          })
+          .returning({ id: items.id }),
+      );
       await details.insert(tx, item.id);
       await writeCredits(tx, item.id, credits);
       await writeGenres(tx, item.id, input.genreIds);
@@ -214,13 +235,14 @@ export class Catalog {
     const { collections } = this.deps;
     const collection = await collections.getCollection(actor, item.collectionId);
     const seesPurchaseDetails = await collections.canSeePurchaseDetails(actor, collection.id);
-    const { db } = this.deps;
-    const [details, credits, genres, shelf, tags] = await Promise.all([
+    const { db, media } = this.deps;
+    const [details, credits, genres, shelf, tags, pictures] = await Promise.all([
       loadDetails(db, item),
       loadCredits(db, item.id),
       loadGenres(db, item.id),
       loadShelf(db, item.shelfId),
       loadTags(db, item.id),
+      media.pictures([item.coverImageId, item.photoImageId]),
     ]);
     if (!details) throw new Error(`Item ${id} has no details row for its type ${item.itemType}`);
     return {
@@ -229,6 +251,7 @@ export class Catalog {
       genres,
       shelf,
       tags,
+      ...picturesOf(item, pictures),
       ...details,
     };
   }
@@ -236,7 +259,7 @@ export class Catalog {
   /**
    * Replaces every editable field of an item (`item:edit`), its details row, its credits, its
    * genres, its shelf and its tags included, in one transaction. The item type and collection stay: `input.itemType` must be the item's own
-   * (`common.invalid` for `itemType` otherwise). External IDs stay; `updated_at`,
+   * (`common.invalid` for `itemType` otherwise). External IDs, the cover and the photo stay; `updated_at`,
    * `updated_by_user_id` and `search_text` follow the change.
    */
   async updateItem(actor: Actor, id: string, input: UpdateItem): Promise<Item> {
@@ -326,6 +349,30 @@ export class Catalog {
   }
 
   /**
+   * Links a photo the actor uploaded to the item (`item:edit`), in place of the one it had, which
+   * is only unlinked (the orphan sweep removes it). `image.notLinkable` for an image that isn't a
+   * photo the actor uploaded or that another item has. Bumps `updated_*`.
+   */
+  async setPhoto(actor: Actor, id: string, { imageId }: SetPhoto): Promise<Item> {
+    const item = await this.liveItem(id);
+    await this.deps.collections.assertCan(actor, item.collectionId, 'item:edit');
+    await this.deps.media.assertOwnPhoto(actor, imageId);
+    await linkingPhoto(imageId, () => this.writePhoto(actor, id, imageId));
+    return this.getItem(actor, id);
+  }
+
+  /**
+   * Unlinks the item's photo (`item:edit`); the orphan sweep removes its files. Bumps
+   * `updated_*`, also when the item had no photo.
+   */
+  async removePhoto(actor: Actor, id: string): Promise<Item> {
+    const item = await this.liveItem(id);
+    await this.deps.collections.assertCan(actor, item.collectionId, 'item:edit');
+    await this.writePhoto(actor, id, null);
+    return this.getItem(actor, id);
+  }
+
+  /**
    * The temporary collection list (`collection:view`) until `mvp-browse` replaces it: the
    * collection's items with their first creator, newest first, 50 per page; `cursor` is the previous page's `nextCursor`.
    */
@@ -345,6 +392,8 @@ export class Catalog {
         itemType: items.itemType,
         title: items.title,
         firstCreator: firstCreator(this.deps.db),
+        coverImageId: items.coverImageId,
+        photoImageId: items.photoImageId,
       })
       .from(items)
       .where(
@@ -357,8 +406,14 @@ export class Catalog {
       .orderBy(desc(items.id))
       .limit(COLLECTION_ITEMS_PAGE_SIZE + 1);
     const page = rows.slice(0, COLLECTION_ITEMS_PAGE_SIZE);
+    const pictures = await this.deps.media.pictures(
+      page.flatMap((row) => [row.coverImageId, row.photoImageId]),
+    );
     return {
-      items: page,
+      items: page.map(({ coverImageId, photoImageId, ...summary }) => ({
+        ...summary,
+        ...picturesOf({ coverImageId, photoImageId }, pictures),
+      })),
       nextCursor: rows.length > COLLECTION_ITEMS_PAGE_SIZE ? page[page.length - 1].id : null,
     };
   }
@@ -418,6 +473,16 @@ export class Catalog {
   /** Deletes a tag (`organisation:manage`), taking it off its items. */
   deleteTag(actor: Actor, id: string): Promise<void> {
     return this.tags.delete(actor, id);
+  }
+
+  /** Points a live item at `imageId` as its photo, or at none; a deleted item is `NotFound`. */
+  private async writePhoto(actor: Actor, id: string, imageId: string | null): Promise<void> {
+    const written = await this.deps.db
+      .update(items)
+      .set({ photoImageId: imageId, updatedByUserId: actor.userId })
+      .where(and(eq(items.id, id), live))
+      .returning({ id: items.id });
+    if (!written.length) throw notFound();
   }
 
   /**

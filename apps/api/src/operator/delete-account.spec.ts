@@ -37,6 +37,12 @@ describe('the delete-account command', () => {
     GOOGLE_REDIRECT_URI: 'http://localhost:4200/api/auth/google/callback',
     SIGNUP_ALLOWLIST: '',
     LOG_LEVEL: 'silent',
+    S3_ENDPOINT: 'http://127.0.0.1:1',
+    S3_REGION: 'us-east-1',
+    S3_ACCESS_KEY_ID: 'test',
+    S3_SECRET_ACCESS_KEY: 'test-secret',
+    S3_BUCKET: 'shelvio-test',
+    IMAGE_BASE_URL: 'https://img.example.test',
   });
 
   async function signedUpUser(name: string) {

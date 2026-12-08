@@ -41,7 +41,7 @@ export function assertE2eRun(env: Record<string, string | undefined>): string {
 
 /**
  * Throws unless this process runs in test mode, against this run's own database on 127.0.0.1
- * (`shelvio_e2e_<runId>`), with the fake provider on 127.0.0.1. Messages never contain the
+ * (`shelvio_e2e_<runId>`), with MinIO and the fake provider on 127.0.0.1. Messages never contain the
  * offending values, because the database URL carries a password.
  */
 export function assertE2eEnvironment(env: Record<string, string | undefined>): E2eEnvironment {
@@ -57,6 +57,11 @@ export function assertE2eEnvironment(env: Record<string, string | undefined>): E
     throw new E2eEnvironmentError(
       `DATABASE_URL must be this run's database, 127.0.0.1/shelvio_e2e_<run id>`,
     );
+  }
+
+  const storage = parseUrl(env['S3_ENDPOINT']);
+  if (!storage || storage.protocol !== 'http:' || storage.hostname !== '127.0.0.1') {
+    throw new E2eEnvironmentError("S3_ENDPOINT must be this run's MinIO on 127.0.0.1");
   }
 
   const provider = parseUrl(env['SHELVIO_E2E_PROVIDER_URL']);

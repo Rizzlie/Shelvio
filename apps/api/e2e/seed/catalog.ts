@@ -2,9 +2,16 @@ import { systemClock } from '@shelvio/api/clock';
 import { Catalog } from '@shelvio/api/catalog/domain';
 import { Collections } from '@shelvio/api/collections/domain';
 import { type Database, users } from '@shelvio/api/db';
+import { type FileStorage, Media } from '@shelvio/api/media/domain';
 import { CreateItem, type CreateItemRequest } from '@shelvio/shared/contracts';
 import { eq } from 'drizzle-orm';
 import { e2eAccounts } from '../accounts';
+
+/** The seed writes no files; anything asking it to is a mistake. */
+const NO_FILES: FileStorage = {
+  put: () => Promise.reject(new Error('The seed stores no files')),
+  delete: () => Promise.reject(new Error('The seed stores no files')),
+};
 
 /** The items "Dom" starts with, none with an image; `shelf` and `tags` name the seeded ones. */
 const DOM_ITEMS: readonly (CreateItemRequest & { shelf?: string; tags?: string[] })[] = [
@@ -47,7 +54,9 @@ export async function seedCatalog(tx: Database): Promise<void> {
     .where(eq(users.googleSub, e2eAccounts.owner.sub));
   const actor = { userId: owner.id };
   const collections = new Collections({ db: tx, clock: systemClock });
-  const catalog = new Catalog({ db: tx, collections, clock: systemClock });
+  // The seed's items have no images, so Media never stores or reads a file here.
+  const media = new Media({ db: tx, storage: NO_FILES, imageBaseUrl: 'https://seed.invalid' });
+  const catalog = new Catalog({ db: tx, collections, clock: systemClock, media });
 
   const dom = await collections.createCollection(actor, { name: 'Dom' });
   const shelves = new Map<string, string>();

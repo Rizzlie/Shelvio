@@ -12,6 +12,7 @@ import {
 } from '@shelvio/shared/contracts';
 import { and, count, eq, inArray, isNull, type SQL, sql, type SQLWrapper } from 'drizzle-orm';
 import { validate as isUuid } from 'uuid';
+import { violates } from './unique-violation';
 
 /**
  * `shelves` and `tags` have the same columns. Drizzle's builders can't take a union of tables,
@@ -73,13 +74,6 @@ function validName({ name }: SaveOrganisationEntry): string {
   if (!parsed.success) throw new ValidationFailed('common.invalid', { field: 'name' });
   return parsed.data;
 }
-
-/** Whether `error` is Postgres refusing a duplicate in the unique index `constraint`. */
-const violates = (error: unknown, constraint: string): boolean => {
-  const cause = (error as Error | undefined)?.cause as
-    { code?: string; constraint?: string } | undefined;
-  return cause?.code === '23505' && cause.constraint === constraint;
-};
 
 /**
  * One collection's shelves or tags (`organisation:manage` for every change): the same

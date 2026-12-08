@@ -16,6 +16,7 @@ import { ProblemDetailsFilter } from './http/problem-details.filter';
 import { googleOidcProvider, identityModule } from './identity/identity.wiring';
 import { DailyJobsRunner, dailyJobsProvider } from './jobs/daily-jobs';
 import { loggerOptions } from './logging/logger-options';
+import { FILE_STORAGE, fileStorageProvider, mediaModule } from './media/media.wiring';
 
 export interface AppModuleOptions {
   /** Receives the logs instead of stdout, so tests can capture them. */
@@ -42,18 +43,20 @@ export class AppModule {
         DatabaseModule,
         identityModule,
         collectionsModule,
+        mediaModule,
         catalogModule,
       ],
       providers: [
         { provide: APP_CONFIG, useValue: config },
         clockProvider,
         googleOidcProvider,
+        fileStorageProvider,
         ...(dailyJobs ? [dailyJobsProvider, DailyJobsRunner] : []),
         { provide: APP_FILTER, useClass: ProblemDetailsFilter },
         { provide: APP_GUARD, useClass: OriginGuard },
         { provide: APP_PIPE, useClass: ContractValidationPipe },
       ],
-      exports: [APP_CONFIG, CLOCK, googleOidcProvider.provide],
+      exports: [APP_CONFIG, CLOCK, googleOidcProvider.provide, FILE_STORAGE],
       controllers: [AppController, HealthController],
     };
   }
