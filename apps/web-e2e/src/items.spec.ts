@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { createCollection, uniqueName } from './collections';
 import { expect, test } from './fixtures';
+import { saveAndView } from './item-form';
 import { itemAction } from './item-page';
 
 /** Adds a book by hand to the collection on screen and opens its page. */
@@ -9,18 +10,6 @@ async function addBook(page: Page, collection: string, title: string) {
   await page.getByLabel('Tytuł', { exact: true }).fill(title);
   await saveAndView(page, collection);
   await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
-}
-
-/**
- * Saves the form, then opens the new item from the snackbar's "Zobacz". A previous save's
- * snackbar has the same text, so this waits for it to close first (it stays 6 seconds).
- */
-async function saveAndView(page: Page, collection: string) {
-  const snackBars = page.locator('mat-snack-bar-container');
-  await expect(snackBars).toHaveCount(0, { timeout: 10_000 });
-  await page.getByRole('button', { name: 'Zapisz' }).click();
-  await expect(snackBars).toContainText(`Dodano do kolekcji ${collection}`);
-  await snackBars.getByRole('button', { name: 'Zobacz' }).click();
 }
 
 test('the owner adds a book and a record by hand and finds each on its page and in the collection', async ({
@@ -57,7 +46,7 @@ test('the owner adds a book and a record by hand and finds each on its page and 
   await owner.getByRole('link', { name: collection }).first().click();
   await expect(owner).toHaveURL(collectionUrl);
   const items = owner.locator('ul.items');
-  await expect(items.getByRole('link')).toHaveText(['Astigmatic', 'Solaris']);
+  await expect(items.locator('.name')).toHaveText(['Astigmatic', 'Solaris']);
 
   await items.getByRole('link', { name: 'Solaris' }).click();
   await expect(owner.getByRole('heading', { name: 'Solaris', level: 1 })).toBeVisible();

@@ -40,8 +40,8 @@ const MARKED_OWNED = marker('item.markedOwned', undefined, 'catalog');
 const MOVED = marker('item.moved', undefined, 'catalog');
 
 /**
- * An item's own page (UI brief 3.3): the breadcrumb (one back arrow on a phone), the picture and
- * the purchase card on the left, and on the right the status, title, rating, the creators
+ * An item's own page (UI brief 3.3): the breadcrumb (one back arrow on a phone), the pictures (cover,
+ * then photo) and the purchase card on the left, and on the right the status, title, rating, the creators
  * ("Name · rola" in the printed order), edition details, organisation (the collection, the shelf,
  * the genre chips and the tag chips) and notes. Empty fields are hidden; who added the item is never shown. Those who
  * may edit the collection's items get Edytuj, Przenieś and Usuń beside the breadcrumb, or in the
@@ -108,6 +108,20 @@ export class ItemPage {
     return item.itemType === 'book' ? item.book.subtitle : null;
   });
   protected readonly edition = computed(() => editionRows(this.item()));
+
+  /**
+   * The pictures on the left, each `large`: the cover, then the person's photo, or the type's
+   * placeholder when the item has neither. Each `ItemPicture` gets one of the two, so it shows
+   * that one with its own alt text.
+   */
+  protected readonly pictures = computed(() => {
+    const { cover, photo } = this.item();
+    if (!cover && !photo) return [{ cover: null, photo: null }];
+    return [
+      ...(cover ? [{ cover, photo: null }] : []),
+      ...(photo ? [{ cover: null, photo }] : []),
+    ];
+  });
 
   /** The purchase card: for an owned item, when the person may see it and something is filled. */
   protected readonly purchase = computed(() => {

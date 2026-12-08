@@ -21,7 +21,12 @@
     @for (item of list.items(); track item.id) {
     <li>
       <a [routerLink]="itemLink(item.id)">
-        <mat-icon [fontIcon]="typeIcons[item.itemType]" aria-hidden="true" />
+        <app-item-picture
+          [itemType]="item.itemType"
+          [title]="item.title"
+          [cover]="item.cover"
+          [photo]="item.photo"
+        />
         <span class="text">
           <span class="name">{{ item.title }}</span>
           @if (item.firstCreator; as creator) {

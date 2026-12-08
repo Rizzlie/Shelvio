@@ -66,6 +66,11 @@ h1 {
   color: var(--mat-sys-on-surface);
 }
 
+.items app-item-picture {
+  flex: none;
+  width: 48px;
+}
+
 .items .text {
   display: flex;
   flex-direction: column;
