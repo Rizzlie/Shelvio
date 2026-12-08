@@ -47,6 +47,14 @@ export const ErrorCode = z.enum([
   'shelf.nameTaken',
   /** Another tag in the collection has this name, whatever its case. */
   'tag.nameTaken',
+  /** An uploaded file over `PHOTO_LIMITS.maxBytes`; `params.maxBytes` says how much is allowed. */
+  'image.tooLarge',
+  /** An uploaded file that isn't a JPEG, PNG or WebP image, whatever its name or declared type. */
+  'image.unsupportedType',
+  /** An image with more than `PHOTO_LIMITS.maxPixels` pixels. */
+  'image.tooManyPixels',
+  /** A photo that doesn't exist, wasn't uploaded by the actor, or already belongs to an item. */
+  'image.notLinkable',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 

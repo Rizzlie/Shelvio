@@ -1,5 +1,6 @@
 export * from './lib/collections';
 export * from './lib/errors';
 export * from './lib/identity';
+export * from './lib/images';
 export * from './lib/isbn';
 export * from './lib/items';
