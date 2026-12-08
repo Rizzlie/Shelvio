@@ -4,6 +4,14 @@ export { CreatorSuggestionsStore } from './lib/creator-suggestions-store';
 export { GenreListStore } from './lib/genre-list-store';
 export { ItemStore } from './lib/item-store';
 export {
+  downscaledSize,
+  isPhotoRefused,
+  type PhotoRefused,
+  PhotoUploadStore,
+  type PhotoUploadResult,
+  UPLOAD_MAX_SIDE,
+} from './lib/photo-upload-store';
+export {
   isNameTaken,
   type NameTaken,
   type OrganisationKind,

@@ -1,4 +1,14 @@
+@if (shown(); as shown) {
+<img
+  [src]="url()"
+  [width]="shown.picture.width"
+  [height]="shown.picture.height"
+  [alt]="shown.label | transloco: { title: title() }"
+  [attr.loading]="size() === 'thumb' ? 'lazy' : null"
+/>
+} @else {
 <div class="placeholder" aria-hidden="true">
   <mat-icon [fontIcon]="icons[itemType()]" />
   <span>{{ title() }}</span>
 </div>
+}

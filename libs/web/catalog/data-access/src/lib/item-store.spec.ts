@@ -219,6 +219,36 @@ describe('ItemStore', () => {
     api.expectNone({ method: 'GET' });
   });
 
+  it('sets and removes the held item’s photo, writing each answer into the store', async () => {
+    open(solaris.id);
+    await answer(solaris.id, solaris);
+    await settle();
+    const imageId = '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4e90';
+    const photo = {
+      thumbUrl: 'https://img.example.test/thumb.webp',
+      largeUrl: 'https://img.example.test/large.webp',
+      width: 1200,
+      height: 800,
+    };
+
+    const setting = store.setPhoto({ imageId });
+    const put = api.expectOne({ method: 'PUT', url: `/api/items/${solaris.id}/photo` });
+    expect(put.request.body).toEqual({ imageId });
+    put.flush({ ...solaris, photo });
+    expect((await setting).photo).toEqual(photo);
+    await settle();
+    expect(store.item()?.photo).toEqual(photo);
+
+    const removing = store.removePhoto();
+    api
+      .expectOne({ method: 'DELETE', url: `/api/items/${solaris.id}/photo` })
+      .flush({ ...solaris, photo: null });
+    await removing;
+    await settle();
+    expect(store.item()?.photo).toBeNull();
+    api.expectNone({ method: 'GET' });
+  });
+
   it('deletes the item it holds', async () => {
     open(solaris.id);
     await answer(solaris.id, solaris);

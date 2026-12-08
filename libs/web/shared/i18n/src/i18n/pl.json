@@ -49,6 +49,10 @@
       "save": "Zapisz"
     },
     "rating": "Ocena: {{ rating }} z 5",
+    "picture": {
+      "cover": "Okładka: {{ title }}",
+      "photo": "Zdjęcie: {{ title }}"
+    },
     "wordmark": "Shelvio",
     "signOut": "Wyloguj",
     "about": "O aplikacji",

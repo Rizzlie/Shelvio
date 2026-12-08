@@ -7,6 +7,12 @@ export const markOwnedUrl = (id: string) => `${itemUrl(id)}/mark-owned`;
 /** Where "Przenieś" moves an item to another collection. */
 export const moveItemUrl = (id: string) => `${itemUrl(id)}/move`;
 
+/** Where an item's photo is set and removed. */
+export const itemPhotoUrl = (id: string) => `${itemUrl(id)}/photo`;
+
+/** Where photos are uploaded before they are linked to an item. */
+export const photosUrl = '/api/images/photos';
+
 /** A collection's items on the API: the temporary list and where new items are added. */
 export const collectionItemsUrl = (collectionId: string) =>
   `/api/collections/${encodeURIComponent(collectionId)}/items`;
