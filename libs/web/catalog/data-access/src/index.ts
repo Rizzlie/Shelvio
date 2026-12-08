@@ -3,6 +3,7 @@ export { CollectionItemsStore } from './lib/collection-items-store';
 export { CreatorSuggestionsStore } from './lib/creator-suggestions-store';
 export { GenreListStore } from './lib/genre-list-store';
 export { ItemStore } from './lib/item-store';
+export { LookupStore, type SearchState } from './lib/lookup-store';
 export {
   downscaledSize,
   isPhotoRefused,
