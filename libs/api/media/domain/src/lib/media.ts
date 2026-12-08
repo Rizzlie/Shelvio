@@ -1,0 +1,104 @@
+import { randomBytes } from 'node:crypto';
+import { type Database, images } from '@shelvio/api/db';
+import { TooLarge, ValidationFailed } from '@shelvio/api/errors';
+import type { Actor } from '@shelvio/api/identity/domain';
+import { PHOTO_LIMITS, type Picture, type UploadedPhoto } from '@shelvio/shared/contracts';
+import { and, eq, inArray } from 'drizzle-orm';
+import type { FileStorage } from './file-storage';
+import { makeVariants } from './photo-processing';
+
+export interface MediaDependencies {
+  db: Database;
+  /** Where the variants' files go. */
+  storage: FileStorage;
+  /** `IMAGE_BASE_URL`: the public origin (and path) the bucket serves its objects under. */
+  imageBaseUrl: string;
+}
+
+type ImageRow = typeof images.$inferSelect;
+
+/**
+ * A fresh object key: 128 random bits, URL-safe (ADR-0005). Never a UUIDv7, whose time part
+ * would make keys guessable, and never reused, so each object is immutable.
+ */
+const freshKey = () => `${randomBytes(16).toString('base64url')}.webp`;
+
+/**
+ * The Media module's domain operations (ADR-0001): covers and photos stored as WebP variants
+ * behind unguessable public URLs (ADR-0005). Media owns the `images` table and the files; Catalog
+ * links images to items and asks Media for their URLs.
+ */
+export class Media {
+  private readonly baseUrl: string;
+
+  constructor(private readonly deps: MediaDependencies) {
+    this.baseUrl = deps.imageBaseUrl.replace(/\/+$/, '');
+  }
+
+  /**
+   * Stores a photo the actor uploaded, not linked to any item yet: `image.tooLarge` over
+   * `PHOTO_LIMITS.maxBytes`, otherwise see `makeVariants` for what is refused and how the
+   * variants are made. The original file is not kept.
+   */
+  async uploadPhoto(actor: Actor, bytes: Uint8Array): Promise<UploadedPhoto> {
+    if (bytes.byteLength > PHOTO_LIMITS.maxBytes) {
+      throw new TooLarge('image.tooLarge', { maxBytes: PHOTO_LIMITS.maxBytes });
+    }
+    const { thumb, large } = await makeVariants(bytes);
+    const keys = { thumb: freshKey(), large: freshKey() };
+    await Promise.all([
+      this.deps.storage.put(keys.thumb, thumb.bytes, 'image/webp'),
+      this.deps.storage.put(keys.large, large.bytes, 'image/webp'),
+    ]);
+    // A row that fails to insert leaves its files behind; the orphan sweep removes them.
+    const [image] = await this.deps.db
+      .insert(images)
+      .values({
+        kind: 'photo',
+        thumbKey: keys.thumb,
+        thumbWidth: thumb.width,
+        thumbHeight: thumb.height,
+        largeKey: keys.large,
+        largeWidth: large.width,
+        largeHeight: large.height,
+        createdByUserId: actor.userId,
+      })
+      .returning();
+    return { imageId: image.id, ...this.toPicture(image) };
+  }
+
+  /**
+   * Throws `image.notLinkable` unless `imageId` is a photo the actor uploaded. Whether another
+   * item has it already is the linking side's to check: Catalog owns the links.
+   */
+  async assertOwnPhoto(actor: Actor, imageId: string): Promise<void> {
+    const [image] = await this.deps.db
+      .select({ id: images.id })
+      .from(images)
+      .where(
+        and(
+          eq(images.id, imageId),
+          eq(images.kind, 'photo'),
+          eq(images.createdByUserId, actor.userId),
+        ),
+      );
+    if (!image) throw new ValidationFailed('image.notLinkable', { imageId });
+  }
+
+  /** The pictures of the given images, by id; `null`s and unknown ids are left out. */
+  async pictures(ids: readonly (string | null)[]): Promise<Map<string, Picture>> {
+    const wanted = [...new Set(ids.filter((id): id is string => id !== null))];
+    if (!wanted.length) return new Map();
+    const rows = await this.deps.db.select().from(images).where(inArray(images.id, wanted));
+    return new Map(rows.map((row) => [row.id, this.toPicture(row)]));
+  }
+
+  private toPicture(row: ImageRow): Picture {
+    return {
+      thumbUrl: `${this.baseUrl}/${row.thumbKey}`,
+      largeUrl: `${this.baseUrl}/${row.largeKey}`,
+      width: row.largeWidth,
+      height: row.largeHeight,
+    };
+  }
+}
