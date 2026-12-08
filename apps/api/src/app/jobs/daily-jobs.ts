@@ -8,6 +8,7 @@ import {
 import type { Clock } from '@shelvio/api/clock';
 import { createDatabase, type DailyJob, startDailyJobs, type StopDailyJobs } from '@shelvio/api/db';
 import { Identity } from '@shelvio/api/identity/domain';
+import { Media } from '@shelvio/api/media/domain';
 import type { Pool } from 'pg';
 import { CLOCK } from '../clock';
 import { DATABASE_POOL } from '../database/database.module';
@@ -17,16 +18,22 @@ export const DAILY_JOBS = Symbol('DAILY_JOBS');
 
 /**
  * Every periodic job the API runs: register one by adding it here with a unique, stable name
- * (the key of its "last run" row). `mvp-catalog` adds the image sweep and orphan-creator cleanup.
+ * (the key of its "last run" row). `mvp-catalog` adds the orphan-creator cleanup.
  */
 export const dailyJobsProvider = {
   provide: DAILY_JOBS,
-  inject: [Identity],
-  useFactory: (identity: Identity): DailyJob[] => [
+  inject: [Identity, Media],
+  useFactory: (identity: Identity, media: Media): DailyJob[] => [
     {
       name: 'identity.sweepExpiredSessions',
       run: async () => {
         await identity.sweepExpiredSessions();
+      },
+    },
+    {
+      name: 'media.sweepOrphanImages',
+      run: async () => {
+        await media.sweepOrphanImages();
       },
     },
   ],
