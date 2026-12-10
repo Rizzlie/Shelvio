@@ -20,10 +20,12 @@ Media owns the `images` table in `@shelvio/api/db` and the files in the bucket. 
 
 ## File storage
 
-`FileStorage` is the seam (`put(key, bytes, contentType)`, `delete(key)`), with two adapters:
+`FileStorage` is the seam (`put(key, bytes, contentType)`, `delete(key)`, `list(olderThan)`), with two adapters:
 
-- `S3FileStorage({ endpoint, region, accessKeyId, secretAccessKey, bucket })`: the S3 API over `fetch`, path-style and signed with AWS Signature V4 (`aws4fetch`). Cloudflare R2 in production, MinIO locally and in e2e. Every object is written with `Cache-Control: public, max-age=31536000, immutable`.
-- `InMemoryFileStorage` from `@shelvio/api/media/domain/testing`: a map, for tests. Import it from spec files only.
+- `S3FileStorage({ endpoint, region, accessKeyId, secretAccessKey, bucket })`: the S3 API over `fetch`, path-style and signed with AWS Signature V4 (`aws4fetch`). Cloudflare R2 in production, MinIO locally and in e2e. Every object is written with `Cache-Control: public, max-age=31536000, immutable`. `list` pages through ListObjectsV2 and reads its XML with regular expressions; an entry without a key or a readable `LastModified` is left out.
+- `InMemoryFileStorage(clock?)` from `@shelvio/api/media/domain/testing`: a map, for tests. Each object is stamped with `clock.now()` (default the system clock) when written, which `list` compares; pass a `FakeClock` to age objects. Import it from spec files only.
+
+`list(olderThan)` returns the keys of every object in the **whole bucket** written before `olderThan`. That is safe for the orphan sweep only because the bucket holds nothing but Media's image variants (ADR-0005); never put anything else in it.
 
 `createPublicBucket(options)` creates the bucket with public read if it is missing. It is for MinIO in the e2e stack only; R2's bucket is set up by hand and served through Cloudflare.
 
