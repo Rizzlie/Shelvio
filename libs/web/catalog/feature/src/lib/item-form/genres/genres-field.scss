@@ -2,3 +2,10 @@
 mat-chip-row {
   max-width: 100%;
 }
+
+/* "sugerowany": quieter than the genre's name. */
+.suggested {
+  margin-inline-start: 0.25rem;
+  font: var(--mat-sys-label-small);
+  color: var(--mat-sys-on-surface-variant);
+}

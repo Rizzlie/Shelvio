@@ -18,7 +18,8 @@ import { matchingOptions } from '../../code-options';
  * "Gatunki" (UI brief 3.5 section 6): the chosen genres as chips, and a searchable multi-select
  * over the item type's list, which loads once the field is first focused. Typing narrows the
  * list (case and diacritics ignored, prefix matches first); picking a genre adds its chip and
- * leaves it out of the list. A retired genre the item keeps shows as a chip like any other.
+ * leaves it out of the list. A retired genre the item keeps shows as a chip like any other. The
+ * genres a lookup suggested (`suggested`, by id) are marked "sugerowany" while they are chosen.
  */
 @Component({
   imports: [
@@ -41,6 +42,8 @@ import { matchingOptions } from '../../code-options';
 export class GenresField {
   readonly genres = input.required<FieldTree<Genre[]>>();
   readonly itemType = input.required<ItemType>();
+  /** The ids of the genres a lookup suggested. */
+  readonly suggested = input<readonly string[]>([]);
 
   /** What is typed to narrow the list. */
   protected readonly query = signal('');
@@ -51,6 +54,7 @@ export class GenresField {
   private readonly listType = computed(() => (this.opened() ? this.itemType() : undefined));
   private readonly genreList = inject(GenreListStore);
   protected readonly chosen = computed(() => this.genres()().value());
+  protected readonly suggestedIds = computed(() => new Set(this.suggested()));
   protected readonly options = computed(() => {
     const chosen = new Set(this.chosen().map(({ id }) => id));
     return matchingOptions(

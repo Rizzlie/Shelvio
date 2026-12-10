@@ -5,7 +5,9 @@
       <mat-chip-grid #chips aria-labelledby="genres-label">
         @for (genre of chosen(); track genre.id) {
         <mat-chip-row (removed)="remove(genre)">
-          {{ genre.name }}
+          {{ genre.name }} @if (suggestedIds().has(genre.id)) {
+          <span class="suggested">{{ t('form.genres.suggested') }}</span>
+          }
           <button
             matChipRemove
             type="button"
