@@ -1,0 +1,21 @@
+@if (editing()) {
+<form (submit)="saveEdited($event)">
+  <app-item-form-fields [form]="candidateForm" />
+  <app-save-bar [form]="candidateForm" (cancelled)="editing.set(false)" />
+</form>
+} @else {
+<div class="lookup" [class.previewing]="!!lookup.selected()">
+  <app-search-panel [(itemType)]="itemType" (addManually)="addManually.emit($event)" />
+  @if (lookup.selected(); as candidate) {
+  <app-candidate-preview
+    [candidate]="candidate"
+    [ownershipStatus]="ownershipStatus()"
+    [ready]="candidateReady()"
+    [saving]="saving()"
+    (saved)="saveCandidate(candidate, $event)"
+    (edited)="editCandidate(candidate, $event)"
+    (back)="lookup.deselect()"
+  />
+  }
+</div>
+}

@@ -1,0 +1,239 @@
+/* The card, the outcome and the list are items of the parent's grid (AddFromSearch). */
+:host {
+  display: contents;
+}
+
+/* Typ, the input, "Szukaj" and the results line, in one card across the page. */
+.search {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 20px 24px 16px;
+  border-radius: var(--mat-sys-corner-large);
+  background: var(--mat-sys-surface-container-low);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.controls .query {
+  flex: 1 1 280px;
+}
+
+.state {
+  margin-top: 16px;
+}
+
+.state p {
+  margin: 0;
+}
+
+.hint {
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+/* "ZNALEZIONO 4 WYNIKI". */
+.count {
+  font: var(--mat-sys-label-medium);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.error {
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-error);
+}
+
+.outcome {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+/* The parent's grid has no row gap, so an empty outcome takes no room. */
+.outcome:not(:empty),
+.candidates {
+  margin-top: 24px;
+}
+
+/* "Nie znaleźliśmy tej pozycji" and "Wyszukiwanie jest chwilowo niedostępne". */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 40px 16px;
+  border: 1px dashed var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+  text-align: center;
+}
+
+.empty mat-icon {
+  width: 40px;
+  height: 40px;
+  font-size: 40px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.empty h2 {
+  margin: 0;
+  font: var(--mat-sys-title-medium);
+}
+
+.empty p {
+  margin: 0;
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.empty .actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.candidates {
+  grid-row: 3;
+  grid-column: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin-bottom: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One card per candidate: the row's button, and under a Discogs one its attribution. */
+.candidates li {
+  border: 1px solid transparent;
+  border-radius: var(--mat-sys-corner-medium);
+  background: var(--mat-sys-surface-container-low);
+}
+
+.candidates li:hover {
+  background: var(--mat-sys-surface-container);
+}
+
+.candidates li.selected {
+  border-color: var(--mat-sys-on-surface);
+  background: var(--mat-sys-surface);
+}
+
+.candidate {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 16px;
+  border: 0;
+  background: none;
+  color: var(--mat-sys-on-surface);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.candidate app-item-picture {
+  flex: none;
+  width: 80px;
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.title {
+  font: var(--mat-sys-title-large);
+  overflow-wrap: anywhere;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: var(--mat-sys-corner-full);
+  background: var(--mat-sys-surface-container-highest);
+  font: var(--mat-sys-label-medium);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.selected .year {
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+}
+
+.chip mat-icon {
+  width: 14px;
+  height: 14px;
+  font-size: 14px;
+}
+
+.creators {
+  font: var(--mat-sys-body-large);
+}
+
+.details {
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+/* ✓ in a circle, on the chosen row only. */
+.check {
+  flex: none;
+  visibility: hidden;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+  font-size: 20px;
+  line-height: 32px;
+  text-align: center;
+}
+
+.selected .check {
+  visibility: visible;
+}
+
+/* Discogs' attribution, inside its candidate's card. */
+.attribution {
+  display: inline-block;
+  margin: -8px 0 12px 112px;
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+@media (max-width: 767.98px) {
+  .search {
+    padding: 16px;
+  }
+
+  .candidate app-item-picture {
+    width: 56px;
+  }
+
+  .attribution {
+    margin-left: 88px;
+  }
+}

@@ -1,0 +1,71 @@
+<ng-container *transloco="let t; prefix: 'catalog'">
+  <button mat-button type="button" class="back" (click)="back.emit()">
+    <mat-icon fontIcon="arrow_back" />
+    {{ t('add.lookup.back') }}
+  </button>
+
+  <app-item-picture class="cover" [itemType]="candidate().itemType" [title]="candidate().title" />
+
+  <div class="heading">
+    <h2>{{ candidate().title }}</h2>
+    @if (subtitle(); as subtitle) {
+    <p class="subtitle">{{ subtitle }}</p>
+    } @if (candidate().creators.length) {
+    <ul class="credits">
+      @for (creator of candidate().creators; track $index) {
+      <li><span class="name">{{ creator.name }}</span> · {{ t(creditRoleKeys[creator.role]) }}</li>
+      }
+    </ul>
+    }
+  </div>
+
+  @if (edition().length) {
+  <dl class="details">
+    @for (row of edition(); track row.label) {
+    <div class="row" [class.stacked]="row.stacked">
+      <dt>{{ t(row.label) }}</dt>
+      <dd>
+        @for (part of row.value; track $index) { {{ part.key ? t(part.key, part.params) : part.text
+        }}{{ $last ? '' : ', ' }} }
+      </dd>
+    </div>
+    }
+  </dl>
+  } @if (discogsUrl(); as url) {
+  <a class="attribution" target="_blank" rel="noopener" [href]="url">
+    {{ t('add.lookup.discogs') }}
+  </a>
+  }
+
+  <div class="status">
+    <span class="label" id="candidate-status">{{ t('add.lookup.status') }}</span>
+    <mat-button-toggle-group
+      hideSingleSelectionIndicator
+      aria-labelledby="candidate-status"
+      [value]="status()"
+      (change)="status.set($event.value)"
+    >
+      @for (value of statuses; track value) {
+      <mat-button-toggle [value]="value">
+        <mat-icon [fontIcon]="statusIcons[value]" aria-hidden="true" />
+        {{ t(statusKeys[value]) }}
+      </mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+  </div>
+
+  <div class="actions">
+    <button
+      mat-flat-button
+      type="button"
+      [disabled]="!ready() || saving()"
+      (click)="saved.emit(status())"
+    >
+      <mat-icon fontIcon="save" />
+      {{ t('add.lookup.save') }}
+    </button>
+    <button mat-button type="button" [disabled]="!ready()" (click)="edited.emit(status())">
+      {{ t('add.lookup.edit') }}
+    </button>
+  </div>
+</ng-container>

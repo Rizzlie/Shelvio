@@ -1,5 +1,5 @@
 import { marker } from '@jsverse/transloco-keys-manager/marker';
-import type { BookDetails, Item, VinylDetails } from '@shelvio/shared/contracts';
+import type { BookDetails, VinylDetails } from '@shelvio/shared/contracts';
 import { hyphenateIsbn } from '@shelvio/web/shared/formatting/isbn';
 import { codeName, COUNTRY_OPTIONS, LANGUAGE_OPTIONS } from '../code-options';
 import { BINDING_KEYS } from '../labels';
@@ -65,11 +65,17 @@ const vinylRows = (vinyl: VinylDetails): EditionRow[] => [
   { label: marker('form.vinyl.barcode', undefined, 'catalog'), value: text(vinyl.barcode) },
 ];
 
+/** What has edition details: an item, or a candidate shaped like one. */
+export type WithDetails =
+  | { readonly itemType: 'book'; readonly book: BookDetails }
+  | { readonly itemType: 'vinyl'; readonly vinyl: VinylDetails };
+
 /**
- * "Szczegóły wydania" of an item page (UI brief 3.3): only the filled fields, the ISBN-13
- * hyphenated, language and country by their Polish names, a record's format in one line.
+ * "Szczegóły wydania" of an item page (UI brief 3.3), and the key fields of Szukaj's preview: only
+ * the filled fields, the ISBN-13 hyphenated, language and country by their Polish names, a
+ * record's format in one line.
  */
-export function editionRows(item: Item): readonly EditionRow[] {
+export function editionRows(item: WithDetails): readonly EditionRow[] {
   const rows = item.itemType === 'book' ? bookRows(item.book) : vinylRows(item.vinyl);
   return rows.filter((row) => row.value.length > 0);
 }

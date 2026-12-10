@@ -1,0 +1,178 @@
+@use '@angular/material' as mat;
+
+/* A narrow column: the picture, the title and creators, the details card, the status, the actions. */
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 24px;
+  border-radius: var(--mat-sys-corner-large);
+  background: var(--mat-sys-surface-container-low);
+}
+
+/* "Wróć do wyników": only where the preview is its own screen. */
+.back {
+  display: none;
+  align-self: flex-start;
+  margin-left: -12px;
+}
+
+/* The picture fills a narrow column but stops growing in a wide one, centred above the title. */
+.cover {
+  width: 100%;
+  max-width: 240px;
+  align-self: center;
+}
+
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font: var(--mat-sys-headline-small);
+  color: var(--mat-sys-on-surface);
+}
+
+.subtitle {
+  margin: 0;
+  font: var(--mat-sys-body-large);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.credits {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: var(--mat-sys-body-large);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.credits .name {
+  color: var(--mat-sys-primary);
+}
+
+/* Label on the left, value on the right; a long one (the format) goes under its label. */
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 16px;
+  border-radius: var(--mat-sys-corner-medium);
+  background: var(--mat-sys-surface);
+  font: var(--mat-sys-body-medium);
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.row.stacked {
+  flex-direction: column;
+  gap: 2px;
+}
+
+dt {
+  flex: none;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.stacked dd {
+  text-align: left;
+}
+
+.attribution {
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.status {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.status .label {
+  font: var(--mat-sys-label-medium);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+/* The status: the same segmented bar as the add page's Szukaj / Ręcznie tabs. */
+.status mat-button-toggle-group {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--mat-sys-corner-medium);
+  background: var(--mat-sys-surface-container);
+
+  @include mat.button-toggle-overrides(
+    (
+      shape: var(--mat-sys-corner-small),
+      height: 36px,
+      background-color: transparent,
+      divider-color: transparent,
+      text-color: var(--mat-sys-on-surface-variant),
+      selected-state-background-color: var(--mat-sys-surface),
+      selected-state-text-color: var(--mat-sys-on-surface),
+      label-text-font: var(--mat-sys-title-small-font),
+      label-text-size: var(--mat-sys-title-small-size),
+      label-text-weight: var(--mat-sys-title-small-weight),
+    )
+  );
+}
+
+.status mat-button-toggle {
+  flex: 1;
+  border-radius: var(--mat-sys-corner-small);
+}
+
+.status mat-button-toggle.mat-button-toggle-checked {
+  box-shadow: 0 1px 3px rgb(44 42 39 / 8%);
+}
+
+.status mat-button-toggle mat-icon {
+  width: 18px;
+  height: 18px;
+  margin-right: 4px;
+  font-size: 18px;
+  vertical-align: text-bottom;
+}
+
+/* "Zapisz" across the column, "Edytuj szczegóły" under it. */
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+@media (max-width: 767.98px) {
+  :host {
+    padding: 0;
+    background: none;
+  }
+
+  .back {
+    display: inline-flex;
+  }
+
+  .cover {
+    width: 160px;
+    align-self: center;
+  }
+}

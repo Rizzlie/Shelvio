@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { createCollection, uniqueName } from './collections';
 import { expect, test } from './fixtures';
+import { addByHand } from './item-form';
 import { itemAction } from './item-page';
 import { openSidebar } from './shell';
 
@@ -46,7 +47,7 @@ test('the owner organises an item on a new shelf with tags, then deletes the she
   await addEntry(owner, 'Tagi', 'Nowy tag', 'lektura');
 
   await owner.goto(collectionUrl);
-  await owner.getByRole('link', { name: 'Dodaj pierwszą pozycję' }).click();
+  await addByHand(owner);
   await owner.getByLabel('Tytuł', { exact: true }).fill('Lalka');
   await owner.getByRole('combobox', { name: 'Półka' }).click();
   await owner.getByRole('option', { name: 'Regał' }).click();
@@ -97,7 +98,7 @@ test('the owner moves a tagged item on a shelf to another collection', async ({ 
   await addEntry(owner, 'Półki', 'Nowa półka', 'Regał');
   await addEntry(owner, 'Tagi', 'Nowy tag', 'lektura');
   await owner.goto(sourceUrl);
-  await owner.getByRole('link', { name: 'Dodaj pierwszą pozycję' }).click();
+  await addByHand(owner);
   await owner.getByLabel('Tytuł', { exact: true }).fill('Faraon');
   await owner.getByRole('combobox', { name: 'Półka' }).click();
   await owner.getByRole('option', { name: 'Regał' }).click();

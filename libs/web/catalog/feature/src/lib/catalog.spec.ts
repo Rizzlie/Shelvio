@@ -11,12 +11,15 @@ import { MatSnackBarHarness } from '@angular/material/snack-bar/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import {
+  type Candidate,
+  type CandidateSearch,
   type Collection,
   type CreateItemRequest,
   type Creator,
   type Genre,
   type Item,
   type OrganisationList,
+  type SearchCandidatesRequest,
   type Tag,
   type UploadedPhoto,
   type UpdateItemRequest,
@@ -416,8 +419,8 @@ describe('catalog', () => {
   }
 
   describe('"Dodaj pozycję"', () => {
-    /** Opens the page at `url` and answers the collections "Do kolekcji" offers. */
-    async function openAddItem(url: string, shelves?: OrganisationList) {
+    /** Opens the page at `url` on Szukaj and answers the collections "Do kolekcji" offers. */
+    async function openSearch(url: string, shelves?: OrganisationList) {
       const navigation = harness.navigateByUrl(url);
       await vi.waitFor(
         () => api.expectOne({ method: 'GET', url: '/api/collections' }).flush([dom, plyty]),
@@ -425,6 +428,13 @@ describe('catalog', () => {
       );
       await navigation;
       await answerShelves(url.includes(plyty.id) ? plyty : dom, shelves);
+      await vi.waitFor(() => expect(text()).toContain('Wpisz kod z okładki'), lazyPage);
+    }
+
+    /** Opens the page at `url` and its Ręcznie tab, with the empty item form. */
+    async function openAddItem(url: string, shelves?: OrganisationList) {
+      await openSearch(url, shelves);
+      press('Ręcznie');
       await formFilledIn();
     }
 
@@ -481,6 +491,7 @@ describe('catalog', () => {
         shelfId: null,
         tagIds: [],
         photoImageId: null,
+        fromCandidate: null,
         book: {
           subtitle: null,
           publisher: 'Wydawnictwo Literackie',
@@ -996,6 +1007,325 @@ describe('catalog', () => {
         await answerShelves(plyty);
 
         await vi.waitFor(() => expect(shelfShown()).toBe('Bez półki'));
+      });
+    });
+
+    describe('Szukaj', () => {
+      const bieguni = (recordId: string, year: number, detail: 'summary' | 'full'): Candidate => ({
+        ref: `bn:${recordId}`,
+        source: 'bn',
+        detail,
+        itemType: 'book',
+        title: 'Bieguni',
+        creators: [
+          { name: 'Olga Tokarczuk', sortName: 'Tokarczuk, Olga', role: 'author', sourceKey: null },
+        ],
+        externalIds: { bn: { recordId } },
+        book: {
+          ...emptyBook,
+          publisher: 'Wydawnictwo Literackie',
+          year,
+          isbn13: '9788308039441',
+          ...(detail === 'full' ? { pageCount: 452, language: 'pl' } : {}),
+        },
+      });
+
+      const astigmatic: Candidate = {
+        ref: 'discogs:1563251',
+        source: 'discogs',
+        detail: 'summary',
+        itemType: 'vinyl',
+        title: 'Astigmatic',
+        creators: [
+          {
+            name: 'Krzysztof Komeda Quintet',
+            sortName: null,
+            role: 'artist',
+            sourceKey: '1048123',
+          },
+        ],
+        externalIds: { discogs: { releaseId: 1563251, masterId: null } },
+        discogsReleaseUrl: 'https://www.discogs.com/release/1563251',
+        vinyl: {
+          ...emptyVinyl,
+          label: 'Polskie Nagrania Muza',
+          catalogueNumber: 'XL 0298',
+          country: 'PL',
+          year: 1966,
+          size: '12',
+          speed: '33',
+        },
+      };
+
+      const searchInput = () => root().querySelector<HTMLInputElement>('app-search-panel input');
+
+      /** Types `typed` into Szukaj's input and presses Enter (submits its form). */
+      function searchFor(typed: string) {
+        const input = searchInput();
+        if (!input) throw new Error('No Szukaj input');
+        input.value = typed;
+        input.dispatchEvent(new Event('input'));
+        input.form?.requestSubmit();
+      }
+
+      /**
+       * Answers the search with `answer`, then the preview's request for the first candidate, which
+       * it shows until another is chosen, with `first` (the summary by default); hands back what
+       * was asked.
+       */
+      async function answerSearch(
+        answer: CandidateSearch,
+        first: Candidate | undefined = answer.candidates[0],
+      ): Promise<SearchCandidatesRequest> {
+        let body: SearchCandidatesRequest | undefined;
+        await vi.waitFor(() => {
+          const request = api.expectOne({ method: 'POST', url: '/api/lookups/search' });
+          body = request.request.body as SearchCandidatesRequest;
+          request.flush(answer);
+        });
+        if (first) {
+          harness.fixture.detectChanges();
+          await answerCandidate(first);
+        }
+        await harness.fixture.whenStable();
+        return body as SearchCandidatesRequest;
+      }
+
+      /** Answers the full candidate the preview asks for. */
+      async function answerCandidate(candidate: Candidate) {
+        await vi.waitFor(() =>
+          api
+            .expectOne(`/api/lookups/candidates/${encodeURIComponent(candidate.ref)}`)
+            .flush(candidate),
+        );
+        await harness.fixture.whenStable();
+      }
+
+      /** The candidate rows' text and attribution (the placeholder picture left out), one string each. */
+      const rows = () =>
+        [...root().querySelectorAll('app-search-panel li')].map((row) =>
+          [...row.querySelectorAll('.text, .attribution')]
+            .map((part) => part.textContent)
+            .join(' ')
+            .replace(/\s+/g, ' ')
+            .trim(),
+        );
+
+      const preview = () => root().querySelector<HTMLElement>('app-candidate-preview');
+
+      /** Clicks the candidate row titled `title`, the `index`th of them. */
+      function choose(title: string, index = 0) {
+        const buttons = [...root().querySelectorAll<HTMLElement>('button.candidate')].filter(
+          (button) => button.querySelector('.title')?.textContent?.trim() === title,
+        );
+        buttons[index]?.click();
+      }
+
+      it('opens on Szukaj with the tabs Szukaj and Ręcznie', async () => {
+        await openSearch(`/add?collection=${dom.id}`);
+        const tabs = [...root().querySelectorAll('[role="tab"]')].map((tab) => [
+          tab.textContent?.trim(),
+          tab.getAttribute('aria-selected'),
+        ]);
+        expect(tabs).toEqual([
+          ['Szukaj', 'true'],
+          ['Ręcznie', 'false'],
+        ]);
+        expect(await (await toggle('Książka')).isChecked()).toBe(true);
+      });
+
+      it('finds both printings of an ISBN and saves the one chosen, with its source', async () => {
+        await openSearch(`/add?collection=${dom.id}`);
+        searchFor('978-83-08-03944-1');
+        const asked = await answerSearch({
+          candidates: [
+            bieguni('b0000004302511', 2007, 'summary'),
+            bieguni('b0000007744120', 2018, 'summary'),
+          ],
+          sources: [{ source: 'bn', status: 'hit' }],
+        });
+        expect(asked).toEqual({ itemType: 'book', code: '978-83-08-03944-1' });
+        expect(text()).toContain('Znaleziono 2 wyniki');
+        expect(rows()).toEqual([
+          'Bieguni 2007 Biblioteka Narodowa Olga Tokarczuk Wydawnictwo Literackie',
+          'Bieguni 2018 Biblioteka Narodowa Olga Tokarczuk Wydawnictwo Literackie',
+        ]);
+
+        // Beside the list the preview always shows one: the first, until another is chosen.
+        expect(preview()?.textContent).toContain('2007');
+        expect(preview()?.textContent).toContain('Olga Tokarczuk · autor');
+
+        choose('Bieguni', 1);
+        harness.fixture.detectChanges();
+        await answerCandidate(bieguni('b0000007744120', 2018, 'full'));
+        expect(preview()?.textContent).toContain('2018');
+        expect(preview()?.textContent).toContain('452');
+
+        await (await toggle('Chcę mieć')).check();
+        press('Zapisz');
+        const body = await answerCreate(dom, {
+          ...common,
+          credits: [],
+          genres: [],
+          tags: [],
+          itemType: 'book',
+          title: 'Bieguni',
+          book: emptyBook,
+        });
+        expect(body).toMatchObject({
+          itemType: 'book',
+          title: 'Bieguni',
+          ownershipStatus: 'wanted',
+          fromCandidate: 'bn:b0000007744120',
+          credits: [
+            {
+              candidateCreator: {
+                name: 'Olga Tokarczuk',
+                sortName: 'Tokarczuk, Olga',
+                sourceKey: null,
+              },
+              role: 'author',
+            },
+          ],
+          book: { year: 2018, pageCount: 452, isbn: '9788308039441' },
+        });
+        expect(await (await overlay.getHarness(MatSnackBarHarness)).getMessage()).toBe(
+          'Dodano do kolekcji Dom',
+        );
+        expect(searchInput()?.value).toBe('');
+        expect(preview()).toBeNull();
+        expect(text()).toContain('Wpisz kod z okładki');
+      });
+
+      it('refuses a book code that is not an ISBN without asking the sources', async () => {
+        await openSearch(`/add?collection=${dom.id}`);
+        searchFor('978-83-08-03944-2');
+        await harness.fixture.whenStable();
+        expect(text()).toContain('Ten ISBN jest nieprawidłowy. Sprawdź cyfry.');
+        api.expectNone('/api/lookups/search');
+      });
+
+      it('preselects Winyl from the context and shows pressings with Discogs credited', async () => {
+        await openSearch(`/add?collection=${plyty.id}&itemType=vinyl`);
+        expect(await (await toggle('Winyl')).isChecked()).toBe(true);
+        searchFor('Komeda Astigmatic');
+        const asked = await answerSearch({
+          candidates: [astigmatic],
+          sources: [{ source: 'discogs', status: 'hit' }],
+        });
+        expect(asked).toEqual({ itemType: 'vinyl', query: 'Komeda Astigmatic' });
+        expect(text()).toContain('Znaleziono 1 wynik');
+        expect(rows()).toEqual([
+          'Astigmatic 1966 Discogs Krzysztof Komeda Quintet Polskie Nagrania Muza · XL 0298 · Polska Data provided by Discogs.',
+        ]);
+        const attribution = root().querySelector('app-search-panel a.attribution');
+        expect(attribution?.getAttribute('href')).toBe('https://www.discogs.com/release/1563251');
+      });
+
+      it('offers "Dodaj ręcznie" keeping the type and the code searched when nothing is found', async () => {
+        await openSearch(`/add?collection=${plyty.id}&itemType=vinyl`);
+        searchFor('5900000000017');
+        await answerSearch({
+          candidates: [],
+          sources: [
+            { source: 'discogs', status: 'miss' },
+            { source: 'musicbrainz', status: 'miss' },
+          ],
+        });
+        expect(text()).toContain('Nie znaleźliśmy tej pozycji');
+        expect(text()).not.toContain('Spróbuj ponownie');
+
+        // Typ and the input changed since, without searching: what was searched still counts.
+        await (await toggle('Książka')).check();
+        const input = searchInput();
+        if (input) {
+          input.value = 'Coś innego';
+          input.dispatchEvent(new Event('input'));
+        }
+        await harness.fixture.whenStable();
+        press('Dodaj ręcznie');
+        await formFilledIn();
+        expect(await (await toggle('Winyl')).isChecked()).toBe(true);
+        expect(field('Kod kreskowy')?.value).toBe('5900000000017');
+      });
+
+      it('says the search is unavailable when no source could answer, and tries again', async () => {
+        await openSearch(`/add?collection=${dom.id}`);
+        searchFor('awaria');
+        await answerSearch({
+          candidates: [],
+          sources: [
+            { source: 'bn', status: 'failed' },
+            { source: 'openlibrary', status: 'failed' },
+          ],
+        });
+        expect(text()).toContain('Wyszukiwanie jest chwilowo niedostępne');
+
+        press('Spróbuj ponownie');
+        await answerSearch({
+          candidates: [bieguni('b0000004302511', 2007, 'summary')],
+          sources: [{ source: 'bn', status: 'hit' }],
+        });
+        expect(text()).toContain('Znaleziono 1 wynik');
+
+        press('Ręcznie');
+        await formFilledIn();
+        press('Szukaj');
+        await harness.fixture.whenStable();
+        expect(searchInput()?.value).toBe('awaria');
+      });
+
+      it('opens the full form from the preview, and "Anuluj" goes back to it', async () => {
+        await openSearch(`/add?collection=${dom.id}`);
+        searchFor('Bieguni');
+        await answerSearch(
+          {
+            candidates: [bieguni('b0000004302511', 2007, 'summary')],
+            sources: [{ source: 'bn', status: 'hit' }],
+          },
+          bieguni('b0000004302511', 2007, 'full'),
+        );
+
+        press('Edytuj szczegóły');
+        await formFilledIn();
+        expect(field('Tytuł')?.value).toBe('Bieguni');
+        expect(field('Liczba stron')?.value).toBe('452');
+        expect(root().querySelector('[role="tablist"]')).toBeNull();
+
+        press('Anuluj');
+        await harness.fixture.whenStable();
+        expect(preview()?.textContent).toContain('Bieguni');
+        expect(searchInput()?.value).toBe('Bieguni');
+
+        press('Edytuj szczegóły');
+        await formFilledIn();
+        await type('Tytuł', 'Bieguni (wyd. I)');
+        save();
+        const body = await answerCreate(dom, {
+          ...common,
+          credits: [],
+          genres: [],
+          tags: [],
+          itemType: 'book',
+          title: 'Bieguni (wyd. I)',
+          book: emptyBook,
+        });
+        expect(body).toMatchObject({
+          title: 'Bieguni (wyd. I)',
+          fromCandidate: 'bn:b0000004302511',
+          credits: [
+            {
+              candidateCreator: {
+                name: 'Olga Tokarczuk',
+                sortName: 'Tokarczuk, Olga',
+                sourceKey: null,
+              },
+              role: 'author',
+            },
+          ],
+        });
+        await vi.waitFor(() => expect(searchInput()?.value).toBe(''));
+        expect(root().querySelector('[role="tablist"]')).not.toBeNull();
       });
     });
   });

@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { createCollection, uniqueName } from './collections';
 import { expect, test } from './fixtures';
+import { addByHand } from './item-form';
 
 /** Types `query` into the genre search of "Gatunki" and picks the genre `name`. */
 async function chooseGenre(page: Page, query: string, name: string) {
@@ -15,7 +16,7 @@ test('the owner adds a book with two genres and sees them as chips on its page',
   const collection = uniqueName('Półka');
   await createCollection(owner, collection);
 
-  await owner.getByRole('link', { name: 'Dodaj pierwszą pozycję' }).click();
+  await addByHand(owner);
   await owner.getByLabel('Tytuł', { exact: true }).fill('Solaris');
   await chooseGenre(owner, 'science', 'Science fiction');
   await chooseGenre(owner, 'filozof', 'Filozofia');

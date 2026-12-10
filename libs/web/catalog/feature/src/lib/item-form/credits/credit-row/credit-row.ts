@@ -12,11 +12,16 @@ import { TranslocoDirective } from '@jsverse/transloco';
 import { type Creator, type CreditRole, normaliseCreatorName } from '@shelvio/shared/contracts';
 import { CreatorSuggestionsStore } from '@shelvio/web/catalog/data-access';
 import { CREDIT_ROLE_KEYS, formErrorKey } from '../../../labels';
-import { type CreditFormModel, isChosen } from '../credit-form';
+import { type CreditFormModel, type CreditKind, isChosen } from '../credit-form';
 import { suggestSortName } from '../sort-name';
 
-/** Which of its three states a row is in (see `CreditFormModel`). */
-type RowState = 'existing' | 'new' | 'pending';
+/** How a row shows its creator: a candidate's creator shows as a chosen one. */
+const ROW_STATES = {
+  existing: 'existing',
+  candidate: 'existing',
+  new: 'new',
+  none: 'pending',
+} as const satisfies Record<CreditKind, string>;
 
 let nextRowId = 0;
 
@@ -61,11 +66,7 @@ export class CreditRow {
   protected readonly sortNameId = `credit-sort-name-${++nextRowId}`;
 
   protected readonly model = computed(() => this.credit()().value());
-  protected readonly state = computed<RowState>(() => {
-    const model = this.model();
-    if (model.creatorId) return 'existing';
-    return model.isNew ? 'new' : 'pending';
-  });
+  protected readonly state = computed(() => ROW_STATES[this.model().kind]);
 
   /** What is typed into the autocomplete, normalised as the API stores names. */
   protected readonly typed = computed(() =>
@@ -85,10 +86,10 @@ export class CreditRow {
     if (!event.isUserInput || !event.source.selected) return;
     this.credit()().value.update((credit) => ({
       ...credit,
-      creatorId: creator.id,
+      kind: 'existing',
+      key: creator.id,
       name: creator.name,
       sortName: '',
-      isNew: false,
     }));
   }
 
@@ -98,10 +99,10 @@ export class CreditRow {
     const name = this.typed();
     this.credit()().value.update((credit) => ({
       ...credit,
-      creatorId: '',
+      kind: 'new',
+      key: '',
       name,
       sortName: suggestSortName(name, credit.role),
-      isNew: true,
     }));
   }
 }

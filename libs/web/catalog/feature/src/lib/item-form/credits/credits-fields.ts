@@ -5,7 +5,7 @@ import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { TranslocoDirective } from '@jsverse/transloco';
 import type { ItemType } from '@shelvio/shared/contracts';
-import { type CreditFormModel, emptyCredit, rolesOf } from './credit-form';
+import { type CreditFormModel, creatorIdOf, emptyCredit, rolesOf } from './credit-form';
 import { CreditRow } from './credit-row/credit-row';
 
 /**
@@ -30,7 +30,8 @@ export class CreditsFields {
       new Set(
         this.credits()()
           .value()
-          .map(({ creatorId }) => creatorId),
+          .map(creatorIdOf)
+          .filter((id) => id !== undefined),
       ),
   );
 
