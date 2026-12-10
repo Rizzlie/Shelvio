@@ -6,12 +6,19 @@ import {
   type SearchCandidates,
   type SourceStatus,
 } from '@shelvio/shared/contracts';
+import { suggestGenres } from './genre-suggestions';
 import type { MetadataSources, SourceResult } from './metadata-source';
 import { type PlanStep, planSearch } from './routing';
+
+/** Where Metadata Lookup reports what the operator should know about: unmapped source genres. */
+export interface LookupLogger {
+  log(message: string): void;
+}
 
 export interface LookupDependencies {
   /** One adapter per source: the real ones, or the fakes (`LOOKUP_SOURCES`). */
   sources: MetadataSources;
+  logger: LookupLogger;
 }
 
 /** What one step of a plan came back with. */
@@ -57,15 +64,22 @@ export class Lookup {
   }
 
   /**
-   * The full candidate behind a reference; `NotFound` for a reference that isn't one or a record
-   * its source doesn't have. A source that fails throws its error.
+   * The full candidate behind a reference, with the Shelvio genres its source's genres suggest;
+   * `NotFound` for a reference that isn't one or a record its source doesn't have. A source that
+   * fails throws its error. Source genres no table knows are dropped and logged.
    */
   async getCandidate(ref: string): Promise<Candidate> {
     const parsed = parseCandidateRef(ref);
     if (!parsed) throw notFound();
-    const candidate = await this.deps.sources[parsed.source].getCandidate(parsed.sourceId);
-    if (!candidate) throw notFound();
-    return candidate;
+    const record = await this.deps.sources[parsed.source].getCandidate(parsed.sourceId);
+    if (!record) throw notFound();
+    const { slugs, unmatched } = suggestGenres(parsed.source, record.genreHints);
+    if (unmatched.length) {
+      this.deps.logger.log(
+        `Unmapped ${parsed.source} genres for ${ref}: ${unmatched.map((name) => JSON.stringify(name)).join(', ')}`,
+      );
+    }
+    return { ...record.candidate, suggestedGenres: [...slugs] };
   }
 
   /** Asks one source; its records as the step keeps them, or `failed` when it throws. */

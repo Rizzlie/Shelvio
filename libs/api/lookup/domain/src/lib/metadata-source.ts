@@ -1,4 +1,5 @@
 import type { Candidate, LookupSource } from '@shelvio/shared/contracts';
+import type { GenreHints } from './genre-suggestions';
 
 /** One record a source found, with what the orchestrator orders by. */
 export interface SourceResult {
@@ -6,6 +7,13 @@ export interface SourceResult {
   readonly candidate: Candidate;
   /** How many Discogs users have the release ("have"); vinyl pressings are ordered by it. */
   readonly have?: number;
+}
+
+/** One record read in full: its candidate, and the source's genres for it, by their own names. */
+export interface FullRecord {
+  /** A `full` candidate, its `suggestedGenres` left empty: the orchestrator maps `genreHints`. */
+  readonly candidate: Candidate;
+  readonly genreHints: GenreHints;
 }
 
 /**
@@ -19,8 +27,8 @@ export interface MetadataSource {
   searchByCode(code: string): Promise<readonly SourceResult[]>;
   /** Records for a title, a creator, a catalogue number: whatever the person typed. */
   searchByText(query: string): Promise<readonly SourceResult[]>;
-  /** The `full` candidate of one of its records, or `null` when it has no such record. */
-  getCandidate(sourceId: string): Promise<Candidate | null>;
+  /** One of its records in full, or `null` when it has no such record. */
+  getCandidate(sourceId: string): Promise<FullRecord | null>;
   /** Where the record's cover may be fetched from, or `null` when it has none (ticket 15). */
   findCover(sourceId: string): Promise<{ url: string } | null>;
 }

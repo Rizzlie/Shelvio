@@ -1,5 +1,6 @@
 import { type Candidate, parseCandidateRef } from '@shelvio/shared/contracts';
-import type { MetadataSource, SourceResult } from './metadata-source';
+import type { GenreHints } from './genre-suggestions';
+import type { FullRecord, MetadataSource, SourceResult } from './metadata-source';
 
 /** One record a fake source holds: its full candidate and what finds it. */
 export interface FakeRecord {
@@ -12,6 +13,8 @@ export interface FakeRecord {
    * barcode.
    */
   readonly codes?: readonly string[];
+  /** The source's genres for it, by their own names; none by default. */
+  readonly genreHints?: GenreHints;
 }
 
 /** What makes a fake source fail, as an outage would. */
@@ -73,12 +76,14 @@ export class FakeSource implements MetadataSource {
       .map(summary);
   }
 
-  async getCandidate(sourceId: string): Promise<Candidate | null> {
+  async getCandidate(sourceId: string): Promise<FullRecord | null> {
     this.failOn(sourceId);
     const record = this.records.find(
       ({ candidate }) => parseCandidateRef(candidate.ref)?.sourceId === sourceId,
     );
-    return record ? { ...record.candidate, detail: 'full' } : null;
+    return record
+      ? { candidate: { ...record.candidate, detail: 'full' }, genreHints: record.genreHints ?? {} }
+      : null;
   }
 
   async findCover(sourceId: string): Promise<{ url: string } | null> {
@@ -124,6 +129,7 @@ export const fakeBook = (
   title,
   creators,
   externalIds,
+  suggestedGenres: [],
   itemType: 'book',
   book: {
     subtitle: null,
@@ -156,6 +162,7 @@ export const fakeVinyl = (
   title,
   creators,
   externalIds,
+  suggestedGenres: [],
   itemType: 'vinyl',
   discogsReleaseUrl,
   vinyl: {

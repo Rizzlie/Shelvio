@@ -1021,6 +1021,7 @@ describe('catalog', () => {
           { name: 'Olga Tokarczuk', sortName: 'Tokarczuk, Olga', role: 'author', sourceKey: null },
         ],
         externalIds: { bn: { recordId } },
+        suggestedGenres: [],
         book: {
           ...emptyBook,
           publisher: 'Wydawnictwo Literackie',
@@ -1045,6 +1046,7 @@ describe('catalog', () => {
           },
         ],
         externalIds: { discogs: { releaseId: 1563251, masterId: null } },
+        suggestedGenres: [],
         discogsReleaseUrl: 'https://www.discogs.com/release/1563251',
         vinyl: {
           ...emptyVinyl,

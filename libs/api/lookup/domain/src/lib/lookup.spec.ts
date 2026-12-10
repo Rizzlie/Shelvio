@@ -14,15 +14,15 @@ import type { MetadataSources } from './metadata-source';
 /** Each source's records, or a fake source of its own; a source left out has no records. */
 type Script = Partial<Record<LookupSource, readonly FakeRecord[] | FakeSource>>;
 
-/** A `Lookup` over fake sources answering from `script`. */
-function lookupWith(script: Script): Lookup {
+/** A `Lookup` over fake sources answering from `script`, logging into `logged`. */
+function lookupWith(script: Script, logged: string[] = []): Lookup {
   const sources = Object.fromEntries(
     LookupSource.options.map((source) => {
       const entry = script[source] ?? [];
       return [source, entry instanceof FakeSource ? entry : new FakeSource(entry)];
     }),
   ) as unknown as MetadataSources;
-  return new Lookup({ sources });
+  return new Lookup({ sources, logger: { log: (message) => logged.push(message) } });
 }
 
 /** Searches with a request body, parsed by the contract as the API would. */
@@ -300,6 +300,35 @@ describe('Lookup', () => {
 
       await expect(lookup.getCandidate('bn:missing')).rejects.toBeInstanceOf(NotFound);
       await expect(lookup.getCandidate('nowhere:1')).rejects.toBeInstanceOf(NotFound);
+    });
+
+    it('suggests the Shelvio genres its source genres map to, logging only the others', async () => {
+      const logged: string[] = [];
+      const lookup = lookupWith(
+        {
+          discogs: [
+            {
+              ...pressing('discogs:1', null, 1),
+              genreHints: { genres: ['Rock', 'Schlager'], styles: ['Heavy Metal', 'Hard Rock'] },
+            },
+          ],
+        },
+        logged,
+      );
+
+      const candidate = await lookup.getCandidate('discogs:1');
+
+      expect(candidate.suggestedGenres).toEqual(['metal', 'rock']);
+      expect(JSON.stringify(candidate)).not.toContain('Heavy Metal');
+      expect(logged).toEqual(['Unmapped discogs genres for discogs:1: "Schlager"']);
+    });
+
+    it('suggests nothing and logs nothing for a record without source genres', async () => {
+      const logged: string[] = [];
+      const lookup = lookupWith({ bn: [book('bn:b1', POLISH)] }, logged);
+
+      expect((await lookup.getCandidate('bn:b1')).suggestedGenres).toEqual([]);
+      expect(logged).toEqual([]);
     });
   });
 });

@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Logger, Module } from '@nestjs/common';
 import { Lookup } from '@shelvio/api/lookup/domain';
 import {
   ConfigurableModuleClass,
@@ -18,7 +18,8 @@ import { LookupsController } from './lookups.controller';
     {
       provide: Lookup,
       inject: [MODULE_OPTIONS_TOKEN],
-      useFactory: (options: LookupModuleOptions) => new Lookup(options),
+      useFactory: (options: LookupModuleOptions) =>
+        new Lookup({ ...options, logger: new Logger(Lookup.name) }),
     },
   ],
   exports: [Lookup],

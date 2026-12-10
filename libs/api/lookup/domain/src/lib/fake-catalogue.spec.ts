@@ -9,7 +9,7 @@ import { FAKE_CATALOGUE, fakeSources } from './fake-catalogue';
 import { Lookup } from './lookup';
 
 describe('the fake catalogue', () => {
-  const lookup = new Lookup({ sources: fakeSources() });
+  const lookup = new Lookup({ sources: fakeSources(), logger: { log: () => undefined } });
 
   const search = async (body: SearchCandidatesRequest) =>
     CandidateSearch.parse(await lookup.searchCandidates(SearchCandidates.parse(body)));
@@ -22,6 +22,7 @@ describe('the fake catalogue', () => {
     ['a book text', { itemType: 'book', query: FAKE_CATALOGUE.bookQuery }, 3],
     ['a vinyl barcode', { itemType: 'vinyl', code: FAKE_CATALOGUE.vinylBarcode }, 2],
     ['a vinyl text', { itemType: 'vinyl', query: FAKE_CATALOGUE.vinylQuery }, 5],
+    ['a metal record by text', { itemType: 'vinyl', query: FAKE_CATALOGUE.metalQuery }, 1],
     ['a MusicBrainz-only code', { code: FAKE_CATALOGUE.musicBrainzBarcode }, 1],
   ] as const)('finds %s', async (_, body, count) => {
     const found = await search(body);
@@ -50,5 +51,16 @@ describe('the fake catalogue', () => {
         detail: 'full',
       });
     }
+  });
+
+  it.each([
+    ['a foreign book', { itemType: 'book', code: FAKE_CATALOGUE.foreignIsbn }, ['science-fiction']],
+    ['a Komeda pressing', { itemType: 'vinyl', code: FAKE_CATALOGUE.vinylBarcode }, ['jazz']],
+    ['the TSA record', { itemType: 'vinyl', query: FAKE_CATALOGUE.metalQuery }, ['metal', 'rock']],
+    ['the MusicBrainz record', { code: FAKE_CATALOGUE.musicBrainzBarcode }, ['rock']],
+  ] as const)('suggests the genres of %s in full only', async (_, body, slugs) => {
+    const [summary] = (await search(body)).candidates;
+    expect(summary.suggestedGenres).toEqual([]);
+    expect(Candidate.parse(await lookup.getCandidate(summary.ref)).suggestedGenres).toEqual(slugs);
   });
 });
