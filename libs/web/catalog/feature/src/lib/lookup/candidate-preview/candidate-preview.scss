@@ -1,3 +1,5 @@
+@use '@angular/material' as mat;
+
 /* A narrow column: the picture, the title and creators, the details card, the status, the actions. */
 :host {
   display: flex;
@@ -107,12 +109,38 @@ dd {
   color: var(--mat-sys-on-surface-variant);
 }
 
+/* The status: the same segmented bar as the add page's Szukaj / Ręcznie tabs. */
 .status mat-button-toggle-group {
   display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--mat-sys-corner-medium);
+  background: var(--mat-sys-surface-container);
+
+  @include mat.button-toggle-overrides(
+    (
+      shape: var(--mat-sys-corner-small),
+      height: 36px,
+      background-color: transparent,
+      divider-color: transparent,
+      text-color: var(--mat-sys-on-surface-variant),
+      selected-state-background-color: var(--mat-sys-surface),
+      selected-state-text-color: var(--mat-sys-on-surface),
+      label-text-font: var(--mat-sys-title-small-font),
+      label-text-size: var(--mat-sys-title-small-size),
+      label-text-weight: var(--mat-sys-title-small-weight),
+    )
+  );
 }
 
 .status mat-button-toggle {
   flex: 1;
+  border-radius: var(--mat-sys-corner-small);
+}
+
+.status mat-button-toggle.mat-button-toggle-checked {
+  box-shadow: 0 1px 3px rgb(44 42 39 / 8%);
 }
 
 .status mat-button-toggle mat-icon {
