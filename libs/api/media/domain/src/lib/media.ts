@@ -1,16 +1,23 @@
 import { randomBytes } from 'node:crypto';
+import type { Clock } from '@shelvio/api/clock';
 import { type Database, images } from '@shelvio/api/db';
 import { TooLarge, ValidationFailed } from '@shelvio/api/errors';
 import type { Actor } from '@shelvio/api/identity/domain';
 import { PHOTO_LIMITS, type Picture, type UploadedPhoto } from '@shelvio/shared/contracts';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { FileStorage } from './file-storage';
+import type { ImageReferences } from './image-references';
+import { type OrphanImageSweepResult, sweepOrphanImages } from './orphan-image-sweep';
 import { makeVariants } from './photo-processing';
 
 export interface MediaDependencies {
   db: Database;
   /** Where the variants' files go. */
   storage: FileStorage;
+  /** Decides when an unlinked image is old enough for the orphan sweep. */
+  clock: Clock;
+  /** Which images Catalog's items point at, for the orphan sweep; the app wires Catalog's. */
+  imageReferences: ImageReferences;
   /** `IMAGE_BASE_URL`: the public origin (and path) the bucket serves its objects under. */
   imageBaseUrl: string;
 }
@@ -91,6 +98,15 @@ export class Media {
     if (!wanted.length) return new Map();
     const rows = await this.deps.db.select().from(images).where(inArray(images.id, wanted));
     return new Map(rows.map((row) => [row.id, this.toPicture(row)]));
+  }
+
+  /**
+   * Deletes the images no item points at and the stored objects no image holds, once they are a
+   * day old (see `sweepOrphanImages`); returns how many of each. Idempotent, registered as a daily
+   * job.
+   */
+  async sweepOrphanImages(): Promise<OrphanImageSweepResult> {
+    return sweepOrphanImages(this.deps);
   }
 
   private toPicture(row: ImageRow): Picture {
