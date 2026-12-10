@@ -1337,9 +1337,12 @@ describe('catalog', () => {
           suggestedGenres: ['fantasy', 'retired-genre', 'crime-thriller'],
         };
 
-        /** Searches Bieguni, answers it in full with `suggesting` and the book genres' list. */
-        async function findSuggesting() {
-          await openSearch(`/add?collection=${dom.id}`);
+        /**
+         * Opens Szukaj at `url`, searches Bieguni, answers it in full with `suggesting` and the
+         * book genres' list.
+         */
+        async function findSuggesting(url = `/add?collection=${dom.id}`) {
+          await openSearch(url, domShelves);
           searchFor('Bieguni');
           await vi.waitFor(() =>
             api.expectOne({ method: 'POST', url: '/api/lookups/search' }).flush({
@@ -1365,8 +1368,30 @@ describe('catalog', () => {
           await harness.fixture.whenStable();
         }
 
+        /** The preview's suggested genres' chips, in order. */
+        const previewChips = () =>
+          [...(preview()?.querySelectorAll('mat-chip') ?? [])].map((chip) =>
+            chip.textContent?.replace(/\s+/g, ' ').trim(),
+          );
+
+        /** Takes the suggestion `name` off with its ✕. */
+        async function dismiss(name: string) {
+          preview()
+            ?.querySelector<HTMLElement>(`button[aria-label="Usuń gatunek ${name}"]`)
+            ?.click();
+          await harness.fixture.whenStable();
+        }
+
+        /** The shelf the preview's "Półka" shows. */
+        const previewShelf = () =>
+          preview()?.querySelector('app-shelf-field .mat-mdc-select-value')?.textContent?.trim();
+
         it('saves the genres the candidate suggests from the preview, in the list order', async () => {
           await findSuggesting();
+          expect(previewChips()).toEqual([
+            'Kryminał, sensacja, thriller sugerowany',
+            'Fantasy sugerowany',
+          ]);
 
           press('Zapisz');
           const body = await answerCreate(dom, {
@@ -1375,18 +1400,49 @@ describe('catalog', () => {
             title: 'Bieguni',
             book: emptyBook,
           });
-          expect(body.genreIds).toEqual([crime.id, fantasy.id]);
+          expect(body).toMatchObject({
+            ownershipStatus: 'owned',
+            shelfId: null,
+            genreIds: [crime.id, fantasy.id],
+          });
         });
 
-        it('preselects them in "Edytuj szczegóły", marked "sugerowany"', async () => {
+        it('saves without a suggestion taken off, onto the shelf chosen in the preview', async () => {
           await findSuggesting();
+          expect(previewShelf()).toBe('Bez półki');
+
+          await dismiss('Fantasy');
+          expect(previewChips()).toEqual(['Kryminał, sensacja, thriller sugerowany']);
+          preview()?.querySelector<HTMLElement>('app-shelf-field .mat-mdc-select-trigger')?.click();
+          await pick('Sypialnia');
+          expect(previewShelf()).toBe('Sypialnia');
+
+          press('Zapisz');
+          const body = await answerCreate(dom, {
+            ...common,
+            itemType: 'book',
+            title: 'Bieguni',
+            book: emptyBook,
+          });
+          expect(body).toMatchObject({ shelfId: bedroom.id, genreIds: [crime.id] });
+        });
+
+        it('starts from Chcę mieć and the shelf of the wishlist it was opened from', async () => {
+          await findSuggesting(
+            `/add?collection=${dom.id}&shelf=${salon.id}&ownershipStatus=wanted`,
+          );
+
+          expect(await (await toggle('Chcę mieć')).isChecked()).toBe(true);
+          await vi.waitFor(() => expect(previewShelf()).toBe('Salon'));
+        });
+
+        it('preselects the suggestions kept in "Edytuj szczegóły", marked "sugerowany"', async () => {
+          await findSuggesting();
+          await dismiss('Fantasy');
 
           press('Edytuj szczegóły');
           await formFilledIn();
-          expect(genreChips()).toEqual([
-            'Kryminał, sensacja, thriller sugerowany',
-            'Fantasy sugerowany',
-          ]);
+          expect(genreChips()).toEqual(['Kryminał, sensacja, thriller sugerowany']);
         });
       });
     });

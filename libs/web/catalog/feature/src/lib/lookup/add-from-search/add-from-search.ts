@@ -38,7 +38,8 @@ const PHONE = '(max-width: 767.98px)';
  * type kept. With no `target`, it asks for one (`noTarget`) instead. "Dodaj ręcznie" hands the
  * page the search that found nothing (`addManually`). The page provides the `LookupStore`.
  * Beside the list the preview always shows a candidate: the first one, until another is chosen.
- * The genres the full candidate suggests are saved with it, and preselected in the form.
+ * The preview offers the genres the full candidate suggests; those kept are saved with it, and
+ * preselected in the form.
  */
 @Component({
   imports: [CandidatePreview, ItemFormFields, SaveBar, SearchPanel],
@@ -118,19 +119,19 @@ export class AddFromSearch {
     this.candidateForm.tags().value.set([]);
   }
 
-  /** The preview's "Zapisz": the candidate as it is, with the chosen status. */
-  protected async saveCandidate(candidate: Candidate, status: OwnershipStatus): Promise<void> {
+  /** The preview's "Zapisz": the candidate as it is, with what the preview chose. */
+  protected async saveCandidate(candidate: Candidate, choices: CandidateChoices): Promise<void> {
     this.saving.set(true);
     try {
-      await this.create(toCreateItem(candidateItemForm(candidate, this.choices(status))));
+      await this.create(toCreateItem(candidateItemForm(candidate, choices)));
     } finally {
       this.saving.set(false);
     }
   }
 
-  /** "Edytuj szczegóły": the full form, prefilled from the candidate. */
-  protected editCandidate(candidate: Candidate, status: OwnershipStatus): void {
-    this.candidateModel.set(candidateItemForm(candidate, this.choices(status)));
+  /** "Edytuj szczegóły": the full form, prefilled from the candidate and the preview's choices. */
+  protected editCandidate(candidate: Candidate, choices: CandidateChoices): void {
+    this.candidateModel.set(candidateItemForm(candidate, choices));
     this.candidateForm().reset();
     this.editing.set(true);
   }
@@ -140,11 +141,6 @@ export class AddFromSearch {
     event.preventDefault();
     await submit(this.candidateForm, () => this.create(toCreateItem(this.candidateModel())));
     if (this.candidateForm().invalid()) this.scrollToFirstError();
-  }
-
-  /** The status chosen in the preview, the context's shelf and the suggested genres. */
-  private choices(ownershipStatus: OwnershipStatus): CandidateChoices {
-    return { ownershipStatus, shelf: this.shelf(), genres: this.suggestedGenres() };
   }
 
   /** Adds the item, says so, and searches again, empty, with the type kept. */
