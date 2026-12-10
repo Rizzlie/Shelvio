@@ -30,7 +30,7 @@ export class S3FileStorage implements FileStorage {
   }
 
   async put(key: string, bytes: Uint8Array, contentType: string): Promise<void> {
-    await this.send(key, {
+    await this.send(this.url(key), {
       method: 'PUT',
       body: Buffer.from(bytes),
       headers: { 'Content-Type': contentType, 'Cache-Control': IMMUTABLE_CACHE_CONTROL },
@@ -39,23 +39,86 @@ export class S3FileStorage implements FileStorage {
 
   async delete(key: string): Promise<void> {
     // S3 answers 204 for a key that holds nothing too.
-    await this.send(key, { method: 'DELETE' });
+    await this.send(this.url(key), { method: 'DELETE' });
   }
 
-  private async send(key: string, init: RequestInit): Promise<void> {
-    const response = await this.client.fetch(this.url(key), init);
-    // The body would only be an S3 error document; read it so the connection is released.
-    const detail = await response.text();
-    if (!response.ok) {
-      const code = /<Code>([^<]*)<\/Code>/.exec(detail)?.[1] ?? 'unknown';
-      throw new Error(`S3 ${init.method} failed: ${response.status} ${code}`);
+  /** Pages through ListObjectsV2 (up to 1000 keys a page) and keeps the objects older than `olderThan`. */
+  async list(olderThan: Date): Promise<string[]> {
+    const keys: string[] = [];
+    let page = parseListPage(await this.send(this.listUrl(), { method: 'GET' }));
+    for (;;) {
+      keys.push(...page.objects.filter((o) => o.lastModified < olderThan).map((o) => o.key));
+      if (page.nextToken === undefined) return keys;
+      page = parseListPage(await this.send(this.listUrl(page.nextToken), { method: 'GET' }));
     }
   }
 
-  private url(key: string): string {
-    const { endpoint, bucket } = this.options;
-    return `${endpoint.replace(/\/+$/, '')}/${encodeURIComponent(bucket)}/${encodeURIComponent(key)}`;
+  /** Sends a signed request; the response body, which is S3's XML (or empty). */
+  private async send(url: string, init: RequestInit): Promise<string> {
+    const response = await this.client.fetch(url, init);
+    // Always read the body so the connection is released.
+    const body = await response.text();
+    if (!response.ok) {
+      const code = /<Code>([^<]*)<\/Code>/.exec(body)?.[1] ?? 'unknown';
+      throw new Error(`S3 ${init.method} failed: ${response.status} ${code}`);
+    }
+    return body;
   }
+
+  private bucketUrl(): string {
+    const { endpoint, bucket } = this.options;
+    return `${endpoint.replace(/\/+$/, '')}/${encodeURIComponent(bucket)}`;
+  }
+
+  private url(key: string): string {
+    return `${this.bucketUrl()}/${encodeURIComponent(key)}`;
+  }
+
+  private listUrl(continuationToken?: string): string {
+    const query = new URLSearchParams({ 'list-type': '2' });
+    if (continuationToken !== undefined) query.set('continuation-token', continuationToken);
+    return `${this.bucketUrl()}?${query}`;
+  }
+}
+
+/** One page of a ListObjectsV2 answer. */
+interface ListPage {
+  objects: { key: string; lastModified: Date }[];
+  /** Present while more pages follow. */
+  nextToken?: string;
+}
+
+/** The five entities S3's XML escapes in keys and tokens. */
+const XML_ENTITIES: Readonly<Record<string, string>> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+};
+
+const unescapeXml = (text: string) =>
+  text.replace(/&(amp|lt|gt|quot|apos);/g, (_, name: string) => XML_ENTITIES[name]);
+
+/** The text of the first `<tag>` in `xml`, unescaped. */
+const element = (xml: string, tag: string) => {
+  const match = new RegExp(`<${tag}>([^<]*)</${tag}>`).exec(xml);
+  return match ? unescapeXml(match[1]) : undefined;
+};
+
+/**
+ * Reads a ListObjectsV2 page with plain regular expressions: the answer is flat and machine-made,
+ * so no XML parser is needed. An entry without a key or a readable time is left out, so nothing
+ * ever deletes `''` (the bucket itself) or takes an unknown time for an old one.
+ */
+export function parseListPage(xml: string): ListPage {
+  const objects = [...xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)].flatMap(([, contents]) => {
+    const key = element(contents, 'Key');
+    const lastModified = new Date(element(contents, 'LastModified') ?? Number.NaN);
+    return key && !Number.isNaN(lastModified.getTime()) ? [{ key, lastModified }] : [];
+  });
+  const truncated = element(xml, 'IsTruncated') === 'true';
+  return { objects, nextToken: truncated ? element(xml, 'NextContinuationToken') : undefined };
 }
 
 /**

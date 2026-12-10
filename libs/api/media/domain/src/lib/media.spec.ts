@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { systemClock } from '@shelvio/api/clock';
 import { images, users } from '@shelvio/api/db';
 import { useTestDatabase } from '@shelvio/api/db/testing';
 import { TooLarge, ValidationFailed } from '@shelvio/api/errors';
@@ -6,7 +7,7 @@ import type { Actor } from '@shelvio/api/identity/domain';
 import { PHOTO_LIMITS, UploadedPhoto } from '@shelvio/shared/contracts';
 import { eq } from 'drizzle-orm';
 import sharp from 'sharp';
-import { InMemoryFileStorage } from '../testing';
+import { InMemoryFileStorage, InMemoryImageReferences } from '../testing';
 import { Media } from './media';
 
 const IMAGE_BASE_URL = 'https://img.example.test/';
@@ -23,7 +24,13 @@ describe('Media: photos', () => {
 
   beforeEach(() => {
     storage = new InMemoryFileStorage();
-    media = new Media({ db: database.db, storage, imageBaseUrl: IMAGE_BASE_URL });
+    media = new Media({
+      db: database.db,
+      storage,
+      clock: systemClock,
+      imageReferences: new InMemoryImageReferences(),
+      imageBaseUrl: IMAGE_BASE_URL,
+    });
   });
 
   let people = 0;
