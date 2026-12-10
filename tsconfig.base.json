@@ -41,6 +41,7 @@
       "@shelvio/api/media/domain": ["./libs/api/media/domain/src/index.ts"],
       "@shelvio/api/media/domain/testing": ["./libs/api/media/domain/src/testing/index.ts"],
       "@shelvio/api/media/feature": ["./libs/api/media/feature/src/index.ts"],
+      "@shelvio/api/lookup/domain": ["./libs/api/lookup/domain/src/index.ts"],
       "@shelvio/web/catalog/data-access": ["./libs/web/catalog/data-access/src/index.ts"],
       "@shelvio/web/catalog/feature": ["./libs/web/catalog/feature/src/index.ts"],
       "@shelvio/web/collections/data-access": ["./libs/web/collections/data-access/src/index.ts"],

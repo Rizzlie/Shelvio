@@ -42,6 +42,9 @@
         "tooManyPixels": "To zdjęcie ma zbyt wysoką rozdzielczość. Wybierz mniejsze.",
         "notLinkable": "Nie można dodać tego zdjęcia. Wybierz plik ponownie."
       },
+      "lookup": {
+        "invalidIsbn": "Ten ISBN jest nieprawidłowy. Sprawdź cyfry."
+      },
       "unknown": "Coś poszło nie tak. Spróbuj ponownie za chwilę."
     },
     "actions": {

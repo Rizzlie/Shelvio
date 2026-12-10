@@ -55,6 +55,8 @@ export const ErrorCode = z.enum([
   'image.tooManyPixels',
   /** A photo that doesn't exist, wasn't uploaded by the actor, or already belongs to an item. */
   'image.notLinkable',
+  /** A code searched as a book that is neither a valid ISBN-10 nor a valid ISBN-13. */
+  'lookup.invalidIsbn',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 
