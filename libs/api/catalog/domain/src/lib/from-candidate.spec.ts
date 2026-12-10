@@ -54,6 +54,7 @@ describe('Catalog: saving from a candidate', () => {
         discogs: new FakeSource([], { always: true }),
         musicbrainz: source('musicbrainz'),
       },
+      logger: { log: () => undefined },
     });
     const media = new Media({
       db: database.db,

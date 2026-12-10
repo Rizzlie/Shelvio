@@ -4,10 +4,10 @@
 
 ## Operations
 
-`new Lookup({ sources })`, where `sources` holds one `MetadataSource` per `LookupSource` (`bn`, `eisbn`, `openlibrary`, `discogs`, `musicbrainz`). Lookups need authentication only, no collection permission.
+`new Lookup({ sources, logger })`, where `sources` holds one `MetadataSource` per `LookupSource` (`bn`, `eisbn`, `openlibrary`, `discogs`, `musicbrainz`). Lookups need authentication only, no collection permission.
 
 - `searchCandidates({ itemType?, code } | { itemType, query })` → `CandidateSearch`: `summary` candidates and, in the order asked, each asked source's status (`hit`, `miss`, `failed`). A source that throws is `failed` and the search carries on without it. The web app shows "not found" when there are no candidates and some source said `miss`, and "unavailable" when none did (`searchOutcome`).
-- `getCandidate(ref)` → the `full` candidate behind `ref` (`source:sourceId`). `NotFound('common.notFound')` for a string that isn't a reference or a record its source doesn't have; a failing source throws its error.
+- `getCandidate(ref)` → the `full` candidate behind `ref` (`source:sourceId`), with `suggestedGenres`: the Shelvio genre slugs its source's genres map to (see below). `NotFound('common.notFound')` for a string that isn't a reference or a record its source doesn't have; a failing source throws its error.
 
 ## Routing (`routing.ts`)
 
@@ -23,10 +23,14 @@
 
 ## Sources
 
-`MetadataSource` is the seam: `searchByCode`, `searchByText` (answering `SourceResult`s: a `summary` candidate and Discogs' "have"), `getCandidate`, `findCover`. One adapter per source parses that source's answers into the shared `Candidate` (tickets 16–20).
+`MetadataSource` is the seam: `searchByCode`, `searchByText` (answering `SourceResult`s: a `summary` candidate and Discogs' "have"), `getCandidate`, `findCover`. One adapter per source parses that source's answers into the shared `Candidate` (tickets 16–20). `getCandidate` answers a `FullRecord`: the candidate and its `genreHints`, the source's own genre names.
 
-`FakeSource` answers from a scripted list of `FakeRecord`s (built with `fakeBook` and `fakeVinyl`), failing on chosen inputs or always. Tests use it directly. `fakeSources()` is the scripted catalogue behind `LOOKUP_SOURCES=fake`, with a code or text for every case the spec lists (`FAKE_CATALOGUE`: a Polish ISBN in BN, two BN printings, an e-ISBN-only ISBN, a foreign ISBN in Open Library, a book text, a vinyl barcode with several pressings and a near match, a vinyl text, a MusicBrainz-only barcode, codes nobody knows, and inputs every source fails on).
+## Genre suggestions (`genre-suggestions.ts`)
+
+`suggestGenres(source, hints)` maps a record's genre hints onto Shelvio genre slugs with in-code tables (map ticket 06): Discogs genres by exact name, a deciding style replacing the broad genre (Rock + Heavy Metal → `metal`; `rock` kept only beside a plainly rock style such as Hard Rock; "Folk, World, & Country" without a deciding style → `folk`); MusicBrainz genres by exact name; Open Library subjects by keyword rules over normalised text (lowercase, no diacritics; whole words, or a stem such as `fantast*` starting a word). BN and e-ISBN gain their tables with their adapters. Unmatched values are dropped and logged through `logger.log`; source genre names never leave the module.
+
+`FakeSource` answers from a scripted list of `FakeRecord`s (built with `fakeBook` and `fakeVinyl`), failing on chosen inputs or always. Tests use it directly. `fakeSources()` is the scripted catalogue behind `LOOKUP_SOURCES=fake`, with a code or text for every case the spec lists (`FAKE_CATALOGUE`: a Polish ISBN in BN, two BN printings, an e-ISBN-only ISBN, a foreign ISBN in Open Library, a book text, a vinyl barcode with several pressings and a near match, a vinyl text, a metal record whose styles suggest two genres, a MusicBrainz-only barcode, codes nobody knows, and inputs every source fails on). A `FakeRecord` may carry `genreHints`, its source's genres by their own names.
 
 ## Tests
 
-`lookup.spec.ts` runs the operations over fake sources: routing for every kind of input, stopping at the first hit, two BN printings, text ordering and the ISBN collapse, the exact barcode filter and "have" ordering, the MusicBrainz fallback and the statuses. Run `nx test api-lookup-domain`.
+`lookup.spec.ts` runs the operations over fake sources: routing for every kind of input, stopping at the first hit, two BN printings, text ordering and the ISBN collapse, the exact barcode filter and "have" ordering, the MusicBrainz fallback, the statuses, and the genres a full candidate suggests. `genre-suggestions.spec.ts` covers the mapping tables: Discogs' deciding styles, MusicBrainz names, Open Library keyword rules and unmatched values dropped. Run `nx test api-lookup-domain`.
