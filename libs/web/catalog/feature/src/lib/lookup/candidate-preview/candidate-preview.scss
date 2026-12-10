@@ -105,7 +105,8 @@ dd {
   gap: 8px;
 }
 
-.status .label {
+.status .label,
+.genres .label {
   font: var(--mat-sys-label-medium);
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -152,6 +153,24 @@ dd {
   margin-right: 4px;
   font-size: 18px;
   vertical-align: text-bottom;
+}
+
+.genres {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* A long name ("Poezja śpiewana i piosenka aktorska") wraps inside its chip. */
+.genres mat-chip {
+  max-width: 100%;
+}
+
+/* "sugerowany": quieter than the genre's name. */
+.suggested {
+  margin-inline-start: 0.25rem;
+  font: var(--mat-sys-label-small);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 /* "Zapisz" across the column, "Edytuj szczegóły" under it. */

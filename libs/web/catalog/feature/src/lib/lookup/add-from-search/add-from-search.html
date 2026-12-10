@@ -10,6 +10,9 @@
   <app-candidate-preview
     [candidate]="candidate"
     [ownershipStatus]="ownershipStatus()"
+    [shelf]="shelf()"
+    [collection]="target()"
+    [suggestedGenres]="suggestedGenres()"
     [ready]="candidateReady()"
     [saving]="saving()"
     (saved)="saveCandidate(candidate, $event)"
