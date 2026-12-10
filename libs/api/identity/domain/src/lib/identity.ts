@@ -1,3 +1,4 @@
+import { DAY_MS } from '@shelvio/api/clock';
 import { type Database, sessions, signInAttempts, users } from '@shelvio/api/db';
 import { Forbidden, NotFound, Unauthenticated } from '@shelvio/api/errors';
 import { and, eq, gt, isNull, lt, lte } from 'drizzle-orm';
@@ -56,8 +57,6 @@ export interface SignedIn {
 
 /** How long a started sign-in may take to come back from Google. */
 const SIGN_IN_ATTEMPT_TTL_MS = 10 * 60_000;
-
-const DAY_MS = 24 * 60 * 60_000;
 
 /** How long a session lasts after the person's last activity on that device. */
 const SESSION_TTL_MS = 30 * DAY_MS;

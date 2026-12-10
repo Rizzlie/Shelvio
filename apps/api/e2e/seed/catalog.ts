@@ -1,5 +1,9 @@
 import { systemClock } from '@shelvio/api/clock';
-import { Catalog, type CatalogDependencies } from '@shelvio/api/catalog/domain';
+import {
+  Catalog,
+  type CatalogDependencies,
+  catalogImageReferences,
+} from '@shelvio/api/catalog/domain';
 import { Collections } from '@shelvio/api/collections/domain';
 import { type Database, users } from '@shelvio/api/db';
 import { type FileStorage, Media } from '@shelvio/api/media/domain';
@@ -11,6 +15,7 @@ import { e2eAccounts } from '../accounts';
 const NO_FILES: FileStorage = {
   put: () => Promise.reject(new Error('The seed stores no files')),
   delete: () => Promise.reject(new Error('The seed stores no files')),
+  list: () => Promise.reject(new Error('The seed stores no files')),
 };
 
 /** The seed saves nothing from a candidate; anything asking for one is a mistake. */
@@ -60,7 +65,13 @@ export async function seedCatalog(tx: Database): Promise<void> {
   const actor = { userId: owner.id };
   const collections = new Collections({ db: tx, clock: systemClock });
   // The seed's items have no images, so Media never stores or reads a file here.
-  const media = new Media({ db: tx, storage: NO_FILES, imageBaseUrl: 'https://seed.invalid' });
+  const media = new Media({
+    db: tx,
+    storage: NO_FILES,
+    clock: systemClock,
+    imageReferences: catalogImageReferences,
+    imageBaseUrl: 'https://seed.invalid',
+  });
   const catalog = new Catalog({
     db: tx,
     collections,
