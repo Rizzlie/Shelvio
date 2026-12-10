@@ -4,10 +4,10 @@
 
 **Blocked by:** 09 (Item photos).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Daily job registered with the foundations job runner.
-- [ ] Deletes images referenced by no item's cover or photo and older than 24 h, objects first, then rows; soft-deleted items and items of soft-deleted collections count as references.
-- [ ] Deletes stored objects older than 24 h that have no `images` row.
-- [ ] Idempotent re-run.
-- [ ] Domain tests with a fake clock and in-memory storage: an unlinked photo kept before 24 h and removed after; a replaced photo removed; photos of a soft-deleted item and of an item in a soft-deleted collection kept; a stray object removed.
+- [x] Daily job registered with the foundations job runner.
+- [x] Deletes images referenced by no item's cover or photo and older than 24 h, objects first, then rows; soft-deleted items and items of soft-deleted collections count as references.
+- [x] Deletes stored objects older than 24 h that have no `images` row.
+- [x] Idempotent re-run.
+- [x] Domain tests with a fake clock and in-memory storage: an unlinked photo kept before 24 h and removed after; a replaced photo removed; photos of a soft-deleted item and of an item in a soft-deleted collection kept; a stray object removed.
