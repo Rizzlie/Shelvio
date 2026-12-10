@@ -74,7 +74,7 @@ test('the owner searches records by text and tells the pressings apart, Discogs 
   // The most owned pressing first.
   await expect(
     candidates(owner)
-      .locator('.line')
+      .locator('.details')
       .filter({ hasText: /Polska|Japonia/ }),
   ).toHaveText([
     /PNLP 0298 ·\s+Polska/,
@@ -83,7 +83,10 @@ test('the owner searches records by text and tells the pressings apart, Discogs 
     /0190295573234 ·\s+Polska/,
     /ULX-122-P ·\s+Japonia/,
   ]);
-  const attributions = owner.getByRole('link', { name: 'Data provided by Discogs.' });
+  // One under each Discogs row; the preview beside the list has its own.
+  const attributions = owner
+    .locator('app-search-panel')
+    .getByRole('link', { name: 'Data provided by Discogs.' });
   await expect(attributions).toHaveCount(5);
   await expect(attributions.first()).toHaveAttribute(
     'href',
