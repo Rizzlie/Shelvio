@@ -1623,10 +1623,29 @@ describe('catalog', () => {
       expect(organisation?.textContent).not.toContain('Tagi');
     });
 
-    it('shows no Twórcy for an item without credits', async () => {
+    it('shows no Twórcy for an item without credits, nor "Źródła" for one entered by hand', async () => {
       await openItem(solaris);
 
       expect(section('Twórcy')).toBeUndefined();
+      expect(root().querySelector('.sources')).toBeNull();
+    });
+
+    it('links the sources an item came from under "Źródła"', async () => {
+      await openItem({
+        ...solaris,
+        externalIds: {
+          bn: { recordId: 'b0000006108474' },
+          discogs: { releaseId: null, masterId: 34567 },
+        },
+      });
+      const sources = root().querySelector('.sources');
+      expect(sources?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        'Źródła: Biblioteka Narodowa · Dane z Discogs',
+      );
+      expect([...(sources?.querySelectorAll('a') ?? [])].map((link) => link.href)).toEqual([
+        expect.stringContaining('b0000006108474'),
+        'https://www.discogs.com/master/34567',
+      ]);
     });
 
     it('offers Edytuj, which opens "Edytuj pozycję"', async () => {

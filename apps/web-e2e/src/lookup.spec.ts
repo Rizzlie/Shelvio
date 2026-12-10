@@ -1,0 +1,129 @@
+import type { Page } from '@playwright/test';
+import { createCollection, uniqueName } from './collections';
+import { expect, test } from './fixtures';
+import { openAddItem, saveAndView } from './item-form';
+
+/*
+ * Szukaj on the fake metadata sources the E2E API runs with (`LOOKUP_SOURCES=fake`): the codes and
+ * texts below are the scripted catalogue's (`FAKE_CATALOGUE` in the lookup domain library).
+ */
+
+/** Types `typed` into Szukaj's input and presses Enter. */
+async function search(page: Page, typed: string) {
+  const input = page.getByRole('searchbox', { name: 'Czego szukasz' });
+  await input.fill(typed);
+  await input.press('Enter');
+}
+
+/** The candidate rows' buttons. */
+const candidates = (page: Page) => page.locator('app-search-panel button.candidate');
+
+test('the owner finds a book by its ISBN, saves it from the preview and sees its source', async ({
+  actors,
+}) => {
+  const owner = await actors.login('owner');
+  const collection = uniqueName('Półka');
+  await createCollection(owner, collection);
+  await openAddItem(owner);
+
+  await search(owner, '978-83-08-04918-1');
+  await expect(owner.getByText('Znaleziono 1 wynik')).toBeVisible();
+  await expect(candidates(owner)).toHaveCount(1);
+  await expect(candidates(owner)).toContainText('Księgi Jakubowe');
+  await expect(candidates(owner)).toContainText('Biblioteka Narodowa');
+
+  await candidates(owner).click();
+  const preview = owner.locator('app-candidate-preview');
+  await expect(preview.getByRole('heading', { name: 'Księgi Jakubowe' })).toBeVisible();
+  await expect(preview).toContainText('Olga Tokarczuk · autor');
+  await expect(preview).toContainText('978-83-08-04918-1');
+  await saveAndView(owner, collection);
+
+  await expect(owner.getByRole('heading', { name: 'Księgi Jakubowe', level: 1 })).toBeVisible();
+  await expect(owner.getByText('Olga Tokarczuk · autor')).toBeVisible();
+  const sources = owner.locator('.sources');
+  await expect(sources).toContainText('Źródła:');
+  await expect(sources.getByRole('link', { name: 'Biblioteka Narodowa' })).toHaveAttribute(
+    'href',
+    /b0000006108474/,
+  );
+});
+
+test('the owner is offered both printings of an ISBN', async ({ actors }) => {
+  const owner = await actors.login('owner');
+  await createCollection(owner, uniqueName('Półka'));
+  await openAddItem(owner);
+
+  await search(owner, '9788308039441');
+  await expect(owner.getByText('Znaleziono 2 wyniki')).toBeVisible();
+  await expect(candidates(owner).locator('.title')).toHaveText(['Bieguni', 'Bieguni']);
+  await expect(candidates(owner).nth(0)).toContainText('2007');
+  await expect(candidates(owner).nth(1)).toContainText('2018');
+});
+
+test('the owner searches records by text and tells the pressings apart, Discogs credited', async ({
+  actors,
+}) => {
+  const owner = await actors.login('owner');
+  await createCollection(owner, uniqueName('Płyty'));
+  await openAddItem(owner);
+
+  await owner.getByRole('radio', { name: 'Winyl' }).click();
+  await search(owner, 'Komeda Astigmatic');
+  await expect(owner.getByText('Znaleziono 5 wyników')).toBeVisible();
+  // The most owned pressing first.
+  await expect(
+    candidates(owner)
+      .locator('.details')
+      .filter({ hasText: /Polska|Japonia/ }),
+  ).toHaveText([
+    /PNLP 0298 ·\s+Polska/,
+    /SXL 0298 ·\s+Polska/,
+    /XL 0298 ·\s+Polska/,
+    /0190295573234 ·\s+Polska/,
+    /ULX-122-P ·\s+Japonia/,
+  ]);
+  // One under each Discogs row; the preview beside the list has its own.
+  const attributions = owner
+    .locator('app-search-panel')
+    .getByRole('link', { name: 'Data provided by Discogs.' });
+  await expect(attributions).toHaveCount(5);
+  await expect(attributions.first()).toHaveAttribute(
+    'href',
+    'https://www.discogs.com/release/9183326',
+  );
+});
+
+test('the owner adds by hand what Szukaj did not find, keeping the code searched', async ({
+  actors,
+}) => {
+  const owner = await actors.login('owner');
+  await createCollection(owner, uniqueName('Półka'));
+  await openAddItem(owner);
+
+  await search(owner, '9788308123454');
+  await expect(owner.getByText('Nie znaleźliśmy tej pozycji')).toBeVisible();
+  // Typ and the input change afterwards without a search: "Dodaj ręcznie" keeps what was searched.
+  await owner.getByRole('radio', { name: 'Winyl' }).click();
+  await owner.getByRole('searchbox', { name: 'Czego szukasz' }).fill('Coś innego');
+  await owner.getByRole('button', { name: 'Dodaj ręcznie' }).click();
+
+  await expect(owner.getByRole('tab', { name: 'Ręcznie' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(owner.getByRole('radio', { name: 'Książka' })).toBeChecked();
+  await expect(owner.getByLabel('ISBN', { exact: true })).toHaveValue('9788308123454');
+});
+
+test('the owner is told the search is unavailable when every source fails', async ({ actors }) => {
+  const owner = await actors.login('owner');
+  await createCollection(owner, uniqueName('Półka'));
+  await openAddItem(owner);
+
+  await search(owner, 'awaria');
+  await expect(owner.getByText('Wyszukiwanie jest chwilowo niedostępne')).toBeVisible();
+  await expect(owner.getByText('Nie znaleźliśmy tej pozycji')).toHaveCount(0);
+  await expect(owner.getByRole('button', { name: 'Spróbuj ponownie' })).toBeVisible();
+  await expect(owner.getByRole('button', { name: 'Dodaj ręcznie' })).toBeVisible();
+});

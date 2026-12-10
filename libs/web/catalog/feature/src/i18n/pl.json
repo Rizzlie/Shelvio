@@ -74,7 +74,8 @@
     "eisbn": "e-ISBN",
     "openlibrary": "Open Library",
     "discogs": "Discogs",
-    "musicbrainz": "MusicBrainz"
+    "musicbrainz": "MusicBrainz",
+    "discogsCredit": "Dane z Discogs"
   },
   "edit": {
     "title": "Edytuj pozycję"
@@ -233,6 +234,7 @@
       "note": "Półka zostanie wyczyszczona, tagi zostaną dopasowane po nazwie.",
       "confirm": "Przenieś"
     },
-    "moved": "Przeniesiono do kolekcji „{{ collection }}”"
+    "moved": "Przeniesiono do kolekcji „{{ collection }}”",
+    "sources": "Źródła"
   }
 }
