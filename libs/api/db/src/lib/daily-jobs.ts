@@ -1,4 +1,4 @@
-import type { Clock } from '@shelvio/api/clock';
+import { type Clock, DAY_MS } from '@shelvio/api/clock';
 import { and, eq, lte } from 'drizzle-orm';
 import type { Database } from './database';
 import { jobRuns } from './schema';
@@ -25,8 +25,6 @@ export interface DailyJobsDependencies {
   clock: Clock;
   logger: DailyJobsLogger;
 }
-
-const DAY_MS = 24 * 60 * 60_000;
 
 /** How often a running process looks for due jobs. */
 export const DAILY_JOBS_INTERVAL_MS = DAY_MS;
