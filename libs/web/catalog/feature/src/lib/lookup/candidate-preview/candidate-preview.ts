@@ -13,6 +13,14 @@ import { ShelfField } from '../../item-form/organisation/shelf-field';
 import { editionRows } from '../../item-page/edition-rows';
 import { CREDIT_ROLE_KEYS, OWNERSHIP_STATUS_ICONS, OWNERSHIP_STATUS_KEYS } from '../../labels';
 
+/** What the preview places the item by: its status and its shelf. */
+type Placement = Pick<CandidateChoices, 'ownershipStatus' | 'shelf'>;
+
+/** The page's context the placement starts from. */
+interface PlacementContext extends Placement {
+  readonly collection: string;
+}
+
 /** Rows whose value is long enough to go under its label rather than beside it. */
 const STACKED: ReadonlySet<string> = new Set([marker('item.format', undefined, 'catalog')]);
 
@@ -66,7 +74,7 @@ export class CandidatePreview {
    * The status and the shelf, from the context; the shelf again for another collection, whose
    * shelves differ, while the status chosen stays unless the context's own changes.
    */
-  private readonly placement = linkedSignal({
+  private readonly placement = linkedSignal<PlacementContext, Placement>({
     source: () => ({
       ownershipStatus: this.ownershipStatus(),
       shelf: this.shelf(),
