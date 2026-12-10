@@ -4,31 +4,31 @@
     {{ t('add.lookup.back') }}
   </button>
 
-  <div class="head">
-    <app-item-picture [itemType]="candidate().itemType" [title]="candidate().title" />
-    <div>
-      <span class="source">{{ t(sourceNames[candidate().source]) }}</span>
-      <h2>{{ candidate().title }}</h2>
-      @if (subtitle(); as subtitle) {
-      <p class="subtitle">{{ subtitle }}</p>
-      } @if (candidate().creators.length) {
-      <ul class="credits">
-        @for (creator of candidate().creators; track $index) {
-        <li>{{ creator.name }} · {{ t(creditRoleKeys[creator.role]) }}</li>
-        }
-      </ul>
+  <app-item-picture class="cover" [itemType]="candidate().itemType" [title]="candidate().title" />
+
+  <div class="heading">
+    <h2>{{ candidate().title }}</h2>
+    @if (subtitle(); as subtitle) {
+    <p class="subtitle">{{ subtitle }}</p>
+    } @if (candidate().creators.length) {
+    <ul class="credits">
+      @for (creator of candidate().creators; track $index) {
+      <li><span class="name">{{ creator.name }}</span> · {{ t(creditRoleKeys[creator.role]) }}</li>
       }
-    </div>
+    </ul>
+    }
   </div>
 
   @if (edition().length) {
-  <dl>
+  <dl class="details">
     @for (row of edition(); track row.label) {
-    <dt>{{ t(row.label) }}</dt>
-    <dd>
-      @for (part of row.value; track $index) { {{ part.key ? t(part.key, part.params) : part.text
-      }}{{ $last ? '' : ', ' }} }
-    </dd>
+    <div class="row" [class.stacked]="row.stacked">
+      <dt>{{ t(row.label) }}</dt>
+      <dd>
+        @for (part of row.value; track $index) { {{ part.key ? t(part.key, part.params) : part.text
+        }}{{ $last ? '' : ', ' }} }
+      </dd>
+    </div>
     }
   </dl>
   } @if (discogsUrl(); as url) {
@@ -37,30 +37,35 @@
   </a>
   }
 
-  <mat-button-toggle-group
-    hideSingleSelectionIndicator
-    [attr.aria-label]="t('form.ownershipStatus')"
-    [value]="status()"
-    (change)="status.set($event.value)"
-  >
-    @for (value of statuses; track value) {
-    <mat-button-toggle [value]="value">{{ t(statusKeys[value]) }}</mat-button-toggle>
-    }
-  </mat-button-toggle-group>
+  <div class="status">
+    <span class="label" id="candidate-status">{{ t('add.lookup.status') }}</span>
+    <mat-button-toggle-group
+      hideSingleSelectionIndicator
+      aria-labelledby="candidate-status"
+      [value]="status()"
+      (change)="status.set($event.value)"
+    >
+      @for (value of statuses; track value) {
+      <mat-button-toggle [value]="value">
+        <mat-icon [fontIcon]="statusIcons[value]" aria-hidden="true" />
+        {{ t(statusKeys[value]) }}
+      </mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+  </div>
 
   <div class="actions">
-    <button mat-stroked-button type="button" [disabled]="!ready()" (click)="edited.emit(status())">
-      <mat-icon fontIcon="edit" />
-      {{ t('add.lookup.edit') }}
-    </button>
     <button
       mat-flat-button
       type="button"
       [disabled]="!ready() || saving()"
       (click)="saved.emit(status())"
     >
-      <mat-icon fontIcon="check" />
+      <mat-icon fontIcon="save" />
       {{ t('add.lookup.save') }}
+    </button>
+    <button mat-button type="button" [disabled]="!ready()" (click)="edited.emit(status())">
+      {{ t('add.lookup.edit') }}
     </button>
   </div>
 </ng-container>

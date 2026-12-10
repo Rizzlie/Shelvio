@@ -33,6 +33,11 @@ export const OWNERSHIP_STATUS_KEYS = {
   wanted: marker('values.ownershipStatus.wanted', undefined, 'catalog'),
 } as const satisfies Record<OwnershipStatus, string>;
 
+export const OWNERSHIP_STATUS_ICONS = {
+  owned: 'inventory_2',
+  wanted: 'bookmark',
+} as const satisfies Record<OwnershipStatus, string>;
+
 export const PRIORITY_KEYS = {
   low: marker('values.priority.low', undefined, 'catalog'),
   medium: marker('values.priority.medium', undefined, 'catalog'),

@@ -1,4 +1,6 @@
-import { Component, computed, inject, input, model, output, signal } from '@angular/core';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { Component, computed, effect, inject, input, model, output, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { form, submit } from '@angular/forms/signals';
 import type {
   Candidate,
@@ -20,7 +22,11 @@ import {
 import { injectScrollToFirstError } from '../../item-form/item-form-page';
 import { SaveBar } from '../../item-form/save-bar/save-bar';
 import { CandidatePreview } from '../candidate-preview/candidate-preview';
+import { map } from 'rxjs';
 import { SearchPanel } from '../search-panel/search-panel';
+
+/** Where the preview stops being a column beside the list and becomes its own screen. */
+const PHONE = '(max-width: 767.98px)';
 
 /**
  * "Dodaj pozycję"'s Szukaj tab (UI brief 3.4): the search with its candidates, the chosen one's
@@ -29,6 +35,7 @@ import { SearchPanel } from '../search-panel/search-panel';
  * the form, adds the item to `target` on `shelf`, says so, and starts an empty search with the
  * type kept. With no `target`, it asks for one (`noTarget`) instead. "Dodaj ręcznie" hands the
  * page the search that found nothing (`addManually`). The page provides the `LookupStore`.
+ * Beside the list the preview always shows a candidate: the first one, until another is chosen.
  */
 @Component({
   imports: [CandidatePreview, ItemFormFields, SaveBar, SearchPanel],
@@ -68,6 +75,21 @@ export class AddFromSearch {
   );
 
   readonly unsavedChanges = computed(() => this.editing() && this.candidateForm().dirty());
+
+  private readonly phone = toSignal(
+    inject(BreakpointObserver)
+      .observe(PHONE)
+      .pipe(map((state) => state.matches)),
+    { requireSync: true },
+  );
+
+  constructor() {
+    // On a phone the preview is a screen of its own, so it opens only when a row is chosen.
+    effect(() => {
+      const [first] = this.lookup.results();
+      if (!this.phone() && first && !this.lookup.selectedRef()) this.lookup.select(first.ref);
+    });
+  }
 
   /** After "Do kolekcji" changes: the shelf and tags were the other collection's. */
   leaveOrganisation(): void {

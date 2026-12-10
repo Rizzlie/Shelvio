@@ -1068,14 +1068,25 @@ describe('catalog', () => {
         input.form?.requestSubmit();
       }
 
-      /** Answers the search with `answer`, and hands back what was asked. */
-      async function answerSearch(answer: CandidateSearch): Promise<SearchCandidatesRequest> {
+      /**
+       * Answers the search with `answer`, then the preview's request for the first candidate, which
+       * it shows until another is chosen, with `first` (the summary by default); hands back what
+       * was asked.
+       */
+      async function answerSearch(
+        answer: CandidateSearch,
+        first: Candidate | undefined = answer.candidates[0],
+      ): Promise<SearchCandidatesRequest> {
         let body: SearchCandidatesRequest | undefined;
         await vi.waitFor(() => {
           const request = api.expectOne({ method: 'POST', url: '/api/lookups/search' });
           body = request.request.body as SearchCandidatesRequest;
           request.flush(answer);
         });
+        if (first) {
+          harness.fixture.detectChanges();
+          await answerCandidate(first);
+        }
         await harness.fixture.whenStable();
         return body as SearchCandidatesRequest;
       }
@@ -1136,14 +1147,18 @@ describe('catalog', () => {
         expect(asked).toEqual({ itemType: 'book', code: '978-83-08-03944-1' });
         expect(text()).toContain('Znaleziono 2 wyniki');
         expect(rows()).toEqual([
-          'Bieguni Olga Tokarczuk · 2007 Biblioteka Narodowa',
-          'Bieguni Olga Tokarczuk · 2018 Biblioteka Narodowa',
+          'Bieguni 2007 Biblioteka Narodowa Olga Tokarczuk Wydawnictwo Literackie',
+          'Bieguni 2018 Biblioteka Narodowa Olga Tokarczuk Wydawnictwo Literackie',
         ]);
+
+        // Beside the list the preview always shows one: the first, until another is chosen.
+        expect(preview()?.textContent).toContain('2007');
+        expect(preview()?.textContent).toContain('Olga Tokarczuk · autor');
 
         choose('Bieguni', 1);
         harness.fixture.detectChanges();
-        await vi.waitFor(() => expect(preview()?.textContent).toContain('Olga Tokarczuk · autor'));
         await answerCandidate(bieguni('b0000007744120', 2018, 'full'));
+        expect(preview()?.textContent).toContain('2018');
         expect(preview()?.textContent).toContain('452');
 
         await (await toggle('Chcę mieć')).check();
@@ -1201,7 +1216,7 @@ describe('catalog', () => {
         expect(asked).toEqual({ itemType: 'vinyl', query: 'Komeda Astigmatic' });
         expect(text()).toContain('Znaleziono 1 wynik');
         expect(rows()).toEqual([
-          'Astigmatic Krzysztof Komeda Quintet · 1966 Polskie Nagrania Muza XL 0298 · Polska · 12″ · 33⅓ RPM Discogs Data provided by Discogs.',
+          'Astigmatic 1966 Discogs Krzysztof Komeda Quintet Polskie Nagrania Muza · XL 0298 · Polska Data provided by Discogs.',
         ]);
         const attribution = root().querySelector('app-search-panel a.attribution');
         expect(attribution?.getAttribute('href')).toBe('https://www.discogs.com/release/1563251');
@@ -1263,12 +1278,13 @@ describe('catalog', () => {
       it('opens the full form from the preview, and "Anuluj" goes back to it', async () => {
         await openSearch(`/add?collection=${dom.id}`);
         searchFor('Bieguni');
-        await answerSearch({
-          candidates: [bieguni('b0000004302511', 2007, 'summary')],
-          sources: [{ source: 'bn', status: 'hit' }],
-        });
-        choose('Bieguni');
-        await answerCandidate(bieguni('b0000004302511', 2007, 'full'));
+        await answerSearch(
+          {
+            candidates: [bieguni('b0000004302511', 2007, 'summary')],
+            sources: [{ source: 'bn', status: 'hit' }],
+          },
+          bieguni('b0000004302511', 2007, 'full'),
+        );
 
         press('Edytuj szczegóły');
         await formFilledIn();
