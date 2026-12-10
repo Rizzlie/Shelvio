@@ -1,0 +1,107 @@
+import { useTestDatabase } from '@shelvio/api/db/testing';
+import { FAKE_CATALOGUE } from '@shelvio/api/lookup/domain';
+import { Candidate, CandidateSearch, PROBLEM_CONTENT_TYPE } from '@shelvio/shared/contracts';
+import { signedIn } from '../../testing/signed-in';
+import { TestApp, startTestApp, testConfig } from '../../testing/test-app';
+
+const APP_ORIGIN = 'https://app.shelvio.test';
+
+describe('lookups over HTTP', () => {
+  const database = useTestDatabase();
+  let fake: TestApp;
+  let real: TestApp;
+  let cookie: string;
+
+  beforeAll(async () => {
+    const config = { DATABASE_URL: database.url, APP_ORIGIN };
+    [fake, real] = await Promise.all([
+      startTestApp(testConfig({ ...config, LOOKUP_SOURCES: 'fake' })),
+      startTestApp(testConfig(config)),
+    ]);
+    ({ cookie } = await signedIn(database.db, 'ala'));
+  });
+
+  afterAll(async () => {
+    await Promise.all([fake?.app.close(), real?.app.close()]);
+  });
+
+  /** A request from the web app's origin, as the signed-in person unless `as` says otherwise. */
+  const call = (api: TestApp, method: string, path: string, body?: unknown, as = cookie) =>
+    fetch(`${api.baseUrl}/api${path}`, {
+      method,
+      headers: {
+        cookie: as,
+        origin: APP_ORIGIN,
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+
+  async function problem(response: Response) {
+    expect(response.headers.get('content-type')).toContain(PROBLEM_CONTENT_TYPE);
+    const { status, code } = (await response.json()) as { status: number; code: string };
+    return { status, code };
+  }
+
+  it('answers candidates and statuses, then the full candidate behind one', async () => {
+    const searched = await call(fake, 'POST', '/lookups/search', {
+      itemType: 'book',
+      code: FAKE_CATALOGUE.twoPrintingsIsbn,
+    });
+    expect(searched.status).toBe(200);
+    const { candidates, sources } = CandidateSearch.parse(await searched.json());
+    expect(candidates.map(({ title }) => title)).toEqual(['Bieguni', 'Bieguni']);
+    expect(sources).toEqual([{ source: 'bn', status: 'hit' }]);
+
+    const read = await call(
+      fake,
+      'GET',
+      `/lookups/candidates/${encodeURIComponent(candidates[0].ref)}`,
+    );
+    expect(read.status).toBe(200);
+    expect(Candidate.parse(await read.json())).toMatchObject({
+      ref: candidates[0].ref,
+      detail: 'full',
+    });
+  });
+
+  it('answers 400 lookup.invalidIsbn for a book code that is not an ISBN', async () => {
+    const response = await call(fake, 'POST', '/lookups/search', {
+      itemType: 'book',
+      code: '978-83-08-04918-2',
+    });
+
+    expect(await problem(response)).toEqual({ status: 400, code: 'lookup.invalidIsbn' });
+  });
+
+  it('answers 404 for an unknown candidate and 400 for a body that is neither code nor text', async () => {
+    expect(await problem(await call(fake, 'GET', '/lookups/candidates/bn:b404'))).toEqual({
+      status: 404,
+      code: 'common.notFound',
+    });
+    expect(
+      await problem(await call(fake, 'POST', '/lookups/search', { itemType: 'book' })),
+    ).toMatchObject({ status: 400, code: 'request.invalid' });
+  });
+
+  it('answers 401 without a session', async () => {
+    const response = await call(fake, 'POST', '/lookups/search', { code: '1' }, '');
+
+    expect(await problem(response)).toEqual({ status: 401, code: 'auth.unauthenticated' });
+  });
+
+  it('reports every live source failed until their adapters are built', async () => {
+    const response = await call(real, 'POST', '/lookups/search', {
+      itemType: 'vinyl',
+      query: 'Komeda',
+    });
+
+    expect(CandidateSearch.parse(await response.json())).toEqual({
+      candidates: [],
+      sources: [
+        { source: 'discogs', status: 'failed' },
+        { source: 'musicbrainz', status: 'failed' },
+      ],
+    });
+  });
+});

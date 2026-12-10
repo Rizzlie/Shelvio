@@ -25,7 +25,7 @@
 
 `MetadataSource` is the seam: `searchByCode`, `searchByText` (answering `SourceResult`s: a `summary` candidate and Discogs' "have"), `getCandidate`, `findCover`. One adapter per source parses that source's answers into the shared `Candidate` (tickets 16–20).
 
-`FakeSource` answers from a scripted list of `FakeRecord`s (built with `fakeBook` and `fakeVinyl`), failing on chosen inputs or always. Tests use it directly.
+`FakeSource` answers from a scripted list of `FakeRecord`s (built with `fakeBook` and `fakeVinyl`), failing on chosen inputs or always. Tests use it directly. `fakeSources()` is the scripted catalogue behind `LOOKUP_SOURCES=fake`, with a code or text for every case the spec lists (`FAKE_CATALOGUE`: a Polish ISBN in BN, two BN printings, an e-ISBN-only ISBN, a foreign ISBN in Open Library, a book text, a vinyl barcode with several pressings and a near match, a vinyl text, a MusicBrainz-only barcode, codes nobody knows, and inputs every source fails on).
 
 ## Tests
 

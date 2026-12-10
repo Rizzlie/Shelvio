@@ -55,7 +55,18 @@ describe('parseConfig', () => {
       S3_SECRET_ACCESS_KEY: 'shelvio-local',
       S3_BUCKET: 'shelvio',
       IMAGE_BASE_URL: 'https://img.shelvio.example.com',
+      LOOKUP_SOURCES: 'real',
     });
+  });
+
+  it('takes the fake metadata sources outside production only', () => {
+    expect(parseConfig({ ...validEnv, LOOKUP_SOURCES: 'fake' }).LOOKUP_SOURCES).toBe('fake');
+    expect(failureMessage({ ...validEnv, LOOKUP_SOURCES: 'mock' })).toContain(
+      'LOOKUP_SOURCES: must be one of: real, fake',
+    );
+    expect(
+      failureMessage({ ...validEnv, NODE_ENV: 'production', LOOKUP_SOURCES: 'fake' }),
+    ).toContain('LOOKUP_SOURCES: must be real in production');
   });
 
   it('names a missing required variable', () => {
