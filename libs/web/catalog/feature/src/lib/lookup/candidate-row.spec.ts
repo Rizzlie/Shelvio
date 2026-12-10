@@ -1,5 +1,5 @@
 import type { BookDetails, Candidate, VinylDetails } from '@shelvio/shared/contracts';
-import { candidateLines } from './candidate-lines';
+import { candidateRow } from './candidate-row';
 
 const book: BookDetails = {
   subtitle: null,
@@ -34,8 +34,8 @@ const fields: Pick<Candidate, 'detail' | 'creators' | 'externalIds'> = {
   externalIds: {},
 };
 
-describe('candidateLines', () => {
-  it('gives a book its creators and year', () => {
+describe('candidateRow', () => {
+  it('gives a book its creators, year and publisher', () => {
     const candidate: Candidate = {
       ...fields,
       ref: 'bn:b1',
@@ -46,46 +46,52 @@ describe('candidateLines', () => {
         { name: 'Olga Tokarczuk', sortName: null, role: 'author', sourceKey: null },
         { name: 'Jennifer Croft', sortName: null, role: 'translator', sourceKey: null },
       ],
-      book: { ...book, year: 2007 },
+      book: { ...book, year: 2007, publisher: 'Wydawnictwo Literackie' },
     };
-    expect(candidateLines(candidate)).toEqual([
-      [{ text: 'Olga Tokarczuk, Jennifer Croft' }, { text: '2007' }],
-    ]);
+    expect(candidateRow(candidate)).toEqual({
+      creators: 'Olga Tokarczuk, Jennifer Croft',
+      year: 2007,
+      details: [{ text: 'Wydawnictwo Literackie' }],
+    });
   });
 
-  it('tells pressings apart by label and catalogue number, country and format', () => {
+  it('tells pressings apart by label, catalogue number, country, reissue and format notes', () => {
     const candidate: Candidate = {
       ...fields,
-      ref: 'discogs:1563251',
+      ref: 'discogs:9183326',
       source: 'discogs',
       title: 'Astigmatic',
       itemType: 'vinyl',
-      discogsReleaseUrl: 'https://www.discogs.com/release/1563251',
+      discogsReleaseUrl: 'https://www.discogs.com/release/9183326',
       creators: [
         { name: 'Krzysztof Komeda Quintet', sortName: null, role: 'artist', sourceKey: '1' },
       ],
       vinyl: {
         ...vinyl,
         label: 'Polskie Nagrania Muza',
-        catalogueNumber: 'XL 0298',
+        catalogueNumber: 'PNLP 0298',
         country: 'PL',
-        year: 1966,
+        year: 2016,
         size: '12',
         speed: '33',
+        reissue: true,
+        formatNotes: '180 g',
       },
     };
-    expect(candidateLines(candidate)).toEqual([
-      [{ text: 'Krzysztof Komeda Quintet' }, { text: '1966' }],
-      [
-        { text: 'Polskie Nagrania Muza XL 0298' },
+    expect(candidateRow(candidate)).toEqual({
+      creators: 'Krzysztof Komeda Quintet',
+      year: 2016,
+      details: [
+        { text: 'Polskie Nagrania Muza' },
+        { text: 'PNLP 0298' },
         { text: 'Polska' },
-        { text: '12″' },
-        { text: '33⅓ RPM' },
+        { key: 'values.reissue' },
+        { text: '180 g' },
       ],
-    ]);
+    });
   });
 
-  it('leaves out what is empty, and a line with nothing in it', () => {
+  it('leaves out what is empty', () => {
     const candidate: Candidate = {
       ...fields,
       ref: 'musicbrainz:mb',
@@ -95,6 +101,10 @@ describe('candidateLines', () => {
       discogsReleaseUrl: null,
       vinyl: { ...vinyl, catalogueNumber: 'PNCD 001' },
     };
-    expect(candidateLines(candidate)).toEqual([[{ text: 'PNCD 001' }]]);
+    expect(candidateRow(candidate)).toEqual({
+      creators: '',
+      year: null,
+      details: [{ text: 'PNCD 001' }],
+    });
   });
 });

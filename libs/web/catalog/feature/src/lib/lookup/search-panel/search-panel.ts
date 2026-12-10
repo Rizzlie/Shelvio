@@ -17,7 +17,7 @@ import { LookupStore, type SearchState } from '@shelvio/web/catalog/data-access'
 import { ItemPicture } from '@shelvio/web/shared/ui';
 import { ITEM_TYPE_ICONS, ITEM_TYPE_KEYS } from '../../labels';
 import { SOURCE_NAMES } from '../../sources';
-import { candidateLines } from '../candidate-lines';
+import { candidateRow } from '../candidate-row';
 
 /** What a search asked for, as it was typed. */
 const typedIn = (body: SearchCandidatesRequest): string =>
@@ -29,12 +29,13 @@ const invalidIsbn = (body: SearchCandidatesRequest): boolean =>
 
 /**
  * Szukaj (UI brief 3.4): the Typ toggle and one input, searched on Enter or "Szukaj" only, then
- * "Znaleziono N wyników" and the candidates, each with a placeholder picture, its title, creators,
- * year and source, and for a record the label and catalogue number, country and format; next to
- * a Discogs candidate, "Data provided by Discogs." links to its release. A row selects the
- * candidate in the `LookupStore` its page provides. With nothing found it says so, offering "Dodaj
- * ręcznie" (`addManually`, with what was searched), and when the sources can't answer also
- * "Spróbuj ponownie". A book code that isn't an ISBN is refused before asking.
+ * "Znaleziono N wyników" in one card, then the candidates, each with a placeholder picture, its
+ * title with year and source chips, its creators and what tells editions apart (`candidateRow`);
+ * under a Discogs candidate, "Data provided by Discogs." links to its release. Its host is
+ * `display: contents`, so the card, the outcome and the list sit in its parent's grid (rows 1–3).
+ * A row selects the candidate in the `LookupStore` its page provides. With nothing found it says
+ * so, offering "Dodaj ręcznie" (`addManually`, with what was searched), and when the sources
+ * can't answer also "Spróbuj ponownie". A book code that isn't an ISBN is refused before asking.
  */
 @Component({
   imports: [
@@ -80,7 +81,7 @@ export class SearchPanel {
   );
 
   protected readonly rows = computed(() =>
-    this.lookup.results().map((candidate) => ({ candidate, lines: candidateLines(candidate) })),
+    this.lookup.results().map((candidate) => ({ candidate, ...candidateRow(candidate) })),
   );
 
   protected readonly itemTypes = ItemType.options;

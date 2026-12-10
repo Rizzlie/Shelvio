@@ -1,95 +1,147 @@
+/* A narrow column: the picture, the title and creators, the details card, the status, the actions. */
 :host {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: 16px;
   min-width: 0;
-  padding: 20px;
-  border: 1px solid var(--mat-sys-outline-variant);
+  padding: 24px;
   border-radius: var(--mat-sys-corner-large);
-  background: var(--mat-sys-surface);
+  background: var(--mat-sys-surface-container-low);
 }
 
 /* "Wróć do wyników": only where the preview is its own screen. */
 .back {
   display: none;
+  align-self: flex-start;
   margin-left: -12px;
 }
 
-.head {
+.cover {
+  width: 100%;
+}
+
+.heading {
   display: flex;
-  gap: 16px;
-}
-
-.head app-item-picture {
-  flex: none;
-  width: 96px;
-}
-
-.source {
-  font: var(--mat-sys-label-small);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--mat-sys-on-surface-variant);
+  flex-direction: column;
+  gap: 4px;
 }
 
 h2 {
-  margin: 4px 0 0;
+  margin: 0;
   overflow-wrap: anywhere;
   font: var(--mat-sys-headline-small);
   color: var(--mat-sys-on-surface);
 }
 
 .subtitle {
-  margin: 4px 0 0;
+  margin: 0;
   font: var(--mat-sys-body-large);
   color: var(--mat-sys-on-surface-variant);
 }
 
 .credits {
-  margin: 8px 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
   font: var(--mat-sys-body-large);
+  color: var(--mat-sys-on-surface-variant);
 }
 
-dl {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 6px 24px;
+.credits .name {
+  color: var(--mat-sys-primary);
+}
+
+/* Label on the left, value on the right; a long one (the format) goes under its label. */
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   margin: 0;
+  padding: 16px;
+  border-radius: var(--mat-sys-corner-medium);
+  background: var(--mat-sys-surface);
   font: var(--mat-sys-body-medium);
 }
 
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.row.stacked {
+  flex-direction: column;
+  gap: 2px;
+}
+
 dt {
+  flex: none;
   color: var(--mat-sys-on-surface-variant);
 }
 
 dd {
   margin: 0;
   overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.stacked dd {
+  text-align: left;
 }
 
 .attribution {
   font: var(--mat-sys-body-small);
-  color: var(--mat-sys-primary);
+  color: var(--mat-sys-on-surface-variant);
 }
 
+.status {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.status .label {
+  font: var(--mat-sys-label-medium);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.status mat-button-toggle-group {
+  display: flex;
+}
+
+.status mat-button-toggle {
+  flex: 1;
+}
+
+.status mat-button-toggle mat-icon {
+  width: 18px;
+  height: 18px;
+  margin-right: 4px;
+  font-size: 18px;
+  vertical-align: text-bottom;
+}
+
+/* "Zapisz" across the column, "Edytuj szczegóły" under it. */
 .actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-self: stretch;
-  justify-content: flex-end;
+  flex-direction: column;
+  gap: 4px;
 }
 
 @media (max-width: 767.98px) {
   :host {
     padding: 0;
-    border: 0;
+    background: none;
   }
 
   .back {
     display: inline-flex;
+  }
+
+  .cover {
+    width: 160px;
+    align-self: center;
   }
 }
