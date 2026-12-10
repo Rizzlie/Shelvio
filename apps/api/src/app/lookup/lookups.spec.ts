@@ -1,6 +1,12 @@
 import { useTestDatabase } from '@shelvio/api/db/testing';
 import { FAKE_CATALOGUE } from '@shelvio/api/lookup/domain';
-import { Candidate, CandidateSearch, PROBLEM_CONTENT_TYPE } from '@shelvio/shared/contracts';
+import {
+  Candidate,
+  CandidateSearch,
+  Collection,
+  Item,
+  PROBLEM_CONTENT_TYPE,
+} from '@shelvio/shared/contracts';
 import { signedIn } from '../../testing/signed-in';
 import { TestApp, startTestApp, testConfig } from '../../testing/test-app';
 
@@ -63,6 +69,35 @@ describe('lookups over HTTP', () => {
       ref: candidates[0].ref,
       detail: 'full',
     });
+  });
+
+  it('saves an item from a candidate with its source ID and its creators', async () => {
+    const searched = await call(fake, 'POST', '/lookups/search', {
+      itemType: 'book',
+      code: FAKE_CATALOGUE.polishIsbn,
+    });
+    const [candidate] = CandidateSearch.parse(await searched.json()).candidates;
+    const collection = Collection.parse(
+      await (await call(fake, 'POST', '/collections', { name: 'Dom' })).json(),
+    );
+    if (candidate.itemType !== 'book') throw new Error('Expected a book candidate');
+
+    const created = await call(fake, 'POST', `/collections/${collection.id}/items`, {
+      itemType: 'book',
+      title: candidate.title,
+      ownershipStatus: 'owned',
+      book: { ...candidate.book, isbn: candidate.book.isbn13 },
+      credits: candidate.creators.map(({ name, sortName, sourceKey, role }) => ({
+        candidateCreator: { name, sortName, sourceKey },
+        role,
+      })),
+      fromCandidate: candidate.ref,
+    });
+
+    expect(created.status).toBe(201);
+    const item = Item.parse(await created.json());
+    expect(item.externalIds).toEqual(candidate.externalIds);
+    expect(item.credits.map(({ creator }) => creator.name)).toEqual(['Olga Tokarczuk']);
   });
 
   it('answers 400 lookup.invalidIsbn for a book code that is not an ISBN', async () => {

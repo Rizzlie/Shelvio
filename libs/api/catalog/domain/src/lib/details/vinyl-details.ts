@@ -36,7 +36,19 @@ const externalIdsOf = (row: VinylRow): ExternalIds => ({
 export const VINYL_DETAILS: ItemTypeDetails<'vinyl'> = {
   prepare: (values) => ({
     searchable: [values.label, values.catalogueNumber, values.barcode],
-    insert: (db, itemId) => db.insert(vinylDetails).values({ ...values, itemId }),
+    insert: (
+      db,
+      itemId,
+      { discogsReleaseId, discogsMasterId, musicbrainzReleaseId, musicbrainzReleaseGroupId },
+    ) =>
+      db.insert(vinylDetails).values({
+        ...values,
+        itemId,
+        discogsReleaseId,
+        discogsMasterId,
+        musicbrainzReleaseId,
+        musicbrainzReleaseGroupId,
+      }),
     update: (db, itemId) =>
       db.update(vinylDetails).set(values).where(eq(vinylDetails.itemId, itemId)),
   }),

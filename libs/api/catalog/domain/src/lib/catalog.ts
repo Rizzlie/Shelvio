@@ -36,6 +36,7 @@ import {
 import { BOOK_DETAILS } from './details/book-details';
 import type { ItemDetails, PreparedDetails } from './details/item-type-details';
 import { VINYL_DETAILS } from './details/vinyl-details';
+import { type CandidateReader, fromCandidate } from './from-candidate';
 import { checkGenres, listGenres, loadGenres, writeGenres } from './genres';
 import {
   checkOrganisation,
@@ -58,6 +59,8 @@ export interface CatalogDependencies {
   clock: Clock;
   /** Checks photos before they are linked, and gives the URLs of covers and photos. */
   media: Media;
+  /** Reads the candidate an item is saved from again, for its source IDs. */
+  lookup: CandidateReader;
 }
 
 type ItemRow = typeof items.$inferSelect;
@@ -191,7 +194,9 @@ export class Catalog {
    * (`item.invalidIsbn` when it isn't an ISBN). Credits link existing creators or create new
    * ones; see `checkCredits` for what is refused, `checkGenres` for genres and
    * `checkOrganisation` for the shelf and tags. `photoImageId` links a photo the actor uploaded
-   * that no other item has (`image.notLinkable` otherwise).
+   * that no other item has (`image.notLinkable` otherwise). `fromCandidate` names the candidate the
+   * item was prefilled from: see `fromCandidate` for the IDs it stores and `resolveCredits` for its
+   * creators.
    */
   async createItem(actor: Actor, collectionId: string, input: CreateItem): Promise<Item> {
     await this.deps.collections.assertCan(actor, collectionId, 'item:edit');
@@ -199,11 +204,13 @@ export class Catalog {
     checkCredits(input.itemType, input.credits);
     const { photoImageId } = input;
     if (photoImageId !== null) await this.deps.media.assertOwnPhoto(actor, photoImageId);
+    // Read before the transaction: a source's answer never holds the database.
+    const candidate = await fromCandidate(this.deps.lookup, input.itemType, input.fromCandidate);
 
     const id = await this.deps.db.transaction(async (tx) => {
       await checkGenres(tx, input.itemType, input.genreIds);
       await checkOrganisation(tx, collectionId, input);
-      const credits = await resolveCredits(tx, input.credits);
+      const credits = await resolveCredits(tx, input.credits, candidate.creatorIds);
       const [item] = await linkingPhoto(photoImageId, () =>
         tx
           .insert(items)
@@ -217,7 +224,7 @@ export class Catalog {
           })
           .returning({ id: items.id }),
       );
-      await details.insert(tx, item.id);
+      await details.insert(tx, item.id, candidate.sourceIds);
       await writeCredits(tx, item.id, credits);
       await writeGenres(tx, item.id, input.genreIds);
       await writeTags(tx, item.id, input.tagIds);

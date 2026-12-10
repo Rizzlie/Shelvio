@@ -37,20 +37,41 @@ const CreatorNameInput = z
   .transform(normaliseCreatorName)
   .pipe(z.string().min(1).max(CREATOR_LIMITS.name));
 
-/** One credit of `CreateItem`: an existing creator, or a new one ("Utwórz „…”"), with a role. */
+/** A sort name typed or offered for a creator: normalised; empty or absent sorts by the name. */
+const SortNameInput = z
+  .string()
+  .transform(normaliseCreatorName)
+  .pipe(z.string().max(CREATOR_LIMITS.name))
+  .nullish()
+  .transform((value) => value || null);
+
+/**
+ * One credit of `CreateItem`: an existing creator, a new one ("Utwórz „…”"), or a creator a
+ * candidate credits, with a role.
+ */
 export const CreditInput = z.union([
   z.object({ creatorId: z.uuid(), role: CreditRole }),
   z.object({
     /** Always creates a new creator, even when one with this name exists. */
-    newCreator: z.object({
+    newCreator: z.object({ name: CreatorNameInput, sortName: SortNameInput }),
+    role: CreditRole,
+  }),
+  z.object({
+    /**
+     * A creator from the candidate the item is saved from (`fromCandidate`), matched on save: by
+     * its source ID first, then by its exact name; created only when nobody matches.
+     */
+    candidateCreator: z.object({
       name: CreatorNameInput,
-      /** Empty or absent: the creator sorts by its name. */
-      sortName: z
+      sortName: SortNameInput,
+      /** The candidate creator's `sourceKey`, as the candidate gave it. */
+      sourceKey: z
         .string()
-        .transform(normaliseCreatorName)
-        .pipe(z.string().max(CREATOR_LIMITS.name))
+        .trim()
+        .min(1)
+        .max(100)
         .nullish()
-        .transform((value) => value || null),
+        .transform((value) => value ?? null),
     }),
     role: CreditRole,
   }),

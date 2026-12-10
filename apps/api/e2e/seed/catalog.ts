@@ -1,5 +1,9 @@
 import { systemClock } from '@shelvio/api/clock';
-import { Catalog, catalogImageReferences } from '@shelvio/api/catalog/domain';
+import {
+  Catalog,
+  type CatalogDependencies,
+  catalogImageReferences,
+} from '@shelvio/api/catalog/domain';
 import { Collections } from '@shelvio/api/collections/domain';
 import { type Database, users } from '@shelvio/api/db';
 import { type FileStorage, Media } from '@shelvio/api/media/domain';
@@ -12,6 +16,11 @@ const NO_FILES: FileStorage = {
   put: () => Promise.reject(new Error('The seed stores no files')),
   delete: () => Promise.reject(new Error('The seed stores no files')),
   list: () => Promise.reject(new Error('The seed stores no files')),
+};
+
+/** The seed saves nothing from a candidate; anything asking for one is a mistake. */
+const NO_LOOKUPS: CatalogDependencies['lookup'] = {
+  getCandidate: () => Promise.reject(new Error('The seed reads no candidates')),
 };
 
 /** The items "Dom" starts with, none with an image; `shelf` and `tags` name the seeded ones. */
@@ -63,7 +72,13 @@ export async function seedCatalog(tx: Database): Promise<void> {
     imageReferences: catalogImageReferences,
     imageBaseUrl: 'https://seed.invalid',
   });
-  const catalog = new Catalog({ db: tx, collections, clock: systemClock, media });
+  const catalog = new Catalog({
+    db: tx,
+    collections,
+    clock: systemClock,
+    media,
+    lookup: NO_LOOKUPS,
+  });
 
   const dom = await collections.createCollection(actor, { name: 'Dom' });
   const shelves = new Map<string, string>();

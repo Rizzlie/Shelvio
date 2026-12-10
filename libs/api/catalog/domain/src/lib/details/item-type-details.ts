@@ -1,5 +1,6 @@
 import type { Database } from '@shelvio/api/db';
 import type { CreateItem, Item, ItemType } from '@shelvio/shared/contracts';
+import type { SourceIdColumns } from '../from-candidate';
 
 /** What the person typed for an item type's own fields: `CreateItem`'s `book`, `vinyl`… */
 export type DetailsInput<T extends ItemType> =
@@ -20,8 +21,15 @@ export type ItemDetails<T extends ItemType> = T extends ItemType
 /** A details row ready to be written once its item exists, and its searchable values. */
 export interface PreparedDetails {
   readonly searchable: readonly (string | null)[];
-  /** Adds the row of a new item. */
-  insert(db: Pick<Database, 'insert'>, itemId: string): Promise<unknown>;
+  /**
+   * Adds the row of a new item, with the external IDs of the candidate it was saved from (each
+   * type keeps only its own columns).
+   */
+  insert(
+    db: Pick<Database, 'insert'>,
+    itemId: string,
+    sourceIds: SourceIdColumns,
+  ): Promise<unknown>;
   /** Replaces the typed fields of an existing item's row; its external IDs stay. */
   update(db: Pick<Database, 'update'>, itemId: string): Promise<unknown>;
 }

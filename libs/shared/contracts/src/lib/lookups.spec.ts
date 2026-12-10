@@ -1,4 +1,5 @@
-import { candidateRef, parseCandidateRef, searchRequestFor } from './lookups';
+import { candidateRef, parseCandidateRef } from './candidate-ref';
+import { searchRequestFor } from './lookups';
 
 describe('candidate references', () => {
   it('name a source and its record, and nothing else', () => {

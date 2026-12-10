@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import { CandidateRef } from '../candidate-ref';
 import { Collection } from '../collections';
 import { Picture } from '../images';
 import { BookDetails, BookDetailsInput } from './book';
@@ -61,20 +62,29 @@ export type UpdateItem = z.output<typeof UpdateItem>;
 const PhotoImageIdInput = optional(z.uuid());
 
 /**
- * `POST /api/collections/{id}/items`: a new item, with the fields of `UpdateItem` and the photo
- * uploaded in the form before saving. Only the type, the title and the ownership status are
- * required.
+ * The candidate the item was prefilled from (Szukaj): Catalog stores the source's IDs from it,
+ * never its field values, which come as the person saved them. A candidate of another item type's
+ * source is `common.invalid`.
+ */
+const FromCandidateInput = optional(CandidateRef);
+
+/**
+ * `POST /api/collections/{id}/items`: a new item, with the fields of `UpdateItem`, the photo
+ * uploaded in the form before saving and the candidate it came from. Only the type, the title and
+ * the ownership status are required.
  */
 export const CreateItem = z.discriminatedUnion('itemType', [
   ItemFieldsInput.extend({
     itemType: z.literal('book'),
     book: BookDetailsInput,
     photoImageId: PhotoImageIdInput,
+    fromCandidate: FromCandidateInput,
   }),
   ItemFieldsInput.extend({
     itemType: z.literal('vinyl'),
     vinyl: VinylDetailsInput,
     photoImageId: PhotoImageIdInput,
+    fromCandidate: FromCandidateInput,
   }),
 ]);
 export type CreateItemRequest = z.input<typeof CreateItem>;
