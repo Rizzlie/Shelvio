@@ -1436,6 +1436,24 @@ describe('catalog', () => {
           await vi.waitFor(() => expect(previewShelf()).toBe('Salon'));
         });
 
+        it('keeps the status chosen but clears the shelf when the collection changes', async () => {
+          await findSuggesting(`/add?collection=${dom.id}&shelf=${salon.id}`);
+          await vi.waitFor(() => expect(previewShelf()).toBe('Salon'));
+          await (await toggle('Chcę mieć')).check();
+
+          root().querySelector<HTMLElement>('header mat-select .mat-mdc-select-trigger')?.click();
+          // Not `pick`: the page settles only once Płyty's shelves are answered.
+          await vi.waitFor(() =>
+            options()
+              .find(({ text }) => text === 'Płyty')
+              ?.option.click(),
+          );
+          await answerShelves(plyty);
+
+          await vi.waitFor(() => expect(previewShelf()).toBe('Bez półki'));
+          expect(await (await toggle('Chcę mieć')).isChecked()).toBe(true);
+        });
+
         it('preselects the suggestions kept in "Edytuj szczegóły", marked "sugerowany"', async () => {
           await findSuggesting();
           await dismiss('Fantasy');

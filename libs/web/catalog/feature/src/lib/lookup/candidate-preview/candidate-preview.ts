@@ -62,14 +62,23 @@ export class CandidatePreview {
   readonly edited = output<CandidateChoices>();
   readonly back = output<void>();
 
-  /** The status and the shelf, from the context; the shelf again for another collection. */
+  /**
+   * The status and the shelf, from the context; the shelf again for another collection, whose
+   * shelves differ, while the status chosen stays unless the context's own changes.
+   */
   private readonly placement = linkedSignal({
     source: () => ({
       ownershipStatus: this.ownershipStatus(),
       shelf: this.shelf(),
       collection: this.collection(),
     }),
-    computation: ({ ownershipStatus, shelf }) => ({ ownershipStatus, shelf }),
+    computation: ({ ownershipStatus, shelf }, previous) => ({
+      ownershipStatus:
+        previous?.source.ownershipStatus === ownershipStatus
+          ? previous.value.ownershipStatus
+          : ownershipStatus,
+      shelf,
+    }),
   });
   protected readonly placementForm = form(this.placement);
   protected readonly status = computed(() => this.placement().ownershipStatus);
