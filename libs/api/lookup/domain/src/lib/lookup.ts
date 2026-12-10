@@ -18,6 +18,7 @@ export interface LookupLogger {
 export interface LookupDependencies {
   /** One adapter per source: the real ones, or the fakes (`LOOKUP_SOURCES`). */
   sources: MetadataSources;
+  /** Where unmapped source genres go. */
   logger: LookupLogger;
 }
 

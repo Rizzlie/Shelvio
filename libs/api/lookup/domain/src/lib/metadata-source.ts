@@ -13,6 +13,7 @@ export interface SourceResult {
 export interface FullRecord {
   /** A `full` candidate, its `suggestedGenres` left empty: the orchestrator maps `genreHints`. */
   readonly candidate: Candidate;
+  /** The source's genres for the record, which `suggestGenres` maps onto Shelvio slugs. */
   readonly genreHints: GenreHints;
 }
 

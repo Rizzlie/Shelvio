@@ -66,19 +66,22 @@ type VinylGenre =
  * `subjects` (later BN's genre/form terms and e-ISBN's Thema codes).
  */
 export interface GenreHints {
+  /** Discogs' broad genres ("Rock"), MusicBrainz's genres ("heavy metal"). */
   readonly genres?: readonly string[];
+  /** Discogs' styles ("Heavy Metal"), which only split its broad genres. */
   readonly styles?: readonly string[];
+  /** Free-text subjects (Open Library's "Science fiction"). */
   readonly subjects?: readonly string[];
 }
 
 /** What a table made of a record's hints: Shelvio slugs, and the hints it doesn't know. */
-interface Mapped {
+interface GenreSuggestion {
   readonly slugs: readonly string[];
   readonly unmatched: readonly string[];
 }
 
 /** One source's table. */
-type GenreTable = (hints: GenreHints) => Mapped;
+type GenreTable = (hints: GenreHints) => GenreSuggestion;
 
 /** One broad Discogs genre: its slug, and the styles that split it. */
 interface DiscogsGenre {
@@ -263,13 +266,16 @@ const MUSICBRAINZ_GENRES: Readonly<Record<string, VinylGenre>> = {
   'spoken word': 'spoken-word',
 };
 
-const musicbrainz: GenreTable = ({ genres = [] }) => ({
-  slugs: genres.map((name) => MUSICBRAINZ_GENRES[name.toLowerCase()]).filter((slug) => !!slug),
-  unmatched: genres.filter((name) => !MUSICBRAINZ_GENRES[name.toLowerCase()]),
-});
+const musicbrainz: GenreTable = ({ genres = [] }) => {
+  const read = genres.map((name) => ({ name, slug: MUSICBRAINZ_GENRES[name.toLowerCase()] }));
+  return {
+    slugs: read.flatMap(({ slug }) => (slug ? [slug] : [])),
+    unmatched: read.filter(({ slug }) => !slug).map(({ name }) => name),
+  };
+};
 
 /** Lowercase, without diacritics, punctuation as spaces: how keyword rules read free text. */
-export const normaliseGenreText = (text: string): string =>
+const normalise = (text: string): string =>
   text
     .toLowerCase()
     .normalize('NFD')
@@ -279,66 +285,73 @@ export const normaliseGenreText = (text: string): string =>
     .trim();
 
 /**
- * Keyword rules over normalised free text: a subject gets every slug one of whose keywords starts
- * a word of it ("fantast" in "fantastyka"), or, for a keyword of several words, a run of words.
+ * Keyword rules over normalised free text: a subject gets every slug one of whose keywords it
+ * holds as whole words ("science fiction"), or, for a stem ending in `*`, as the start of a word
+ * ("fantast*" in "fantastyka"), so "musical" is not "music" nor "dramatic" "drama".
  */
 const BOOK_KEYWORDS: readonly (readonly [BookGenre, readonly string[]])[] = [
   ['science-fiction', ['science fiction', 'sci fi', 'fantastyka naukowa']],
-  ['fantasy', ['fantasy', 'fantast', 'magic', 'dragons']],
-  ['crime-thriller', ['detective', 'mystery', 'crime', 'thriller', 'suspense', 'kryminal']],
+  ['fantasy', ['fantasy', 'fantast*']],
+  ['crime-thriller', ['detective', 'mystery', 'crime', 'thriller', 'suspense', 'kryminal*']],
   ['horror', ['horror', 'ghost stories']],
-  ['romance', ['romance', 'love stories', 'romans']],
+  ['romance', ['romance', 'love stories', 'romans*']],
   ['historical-fiction', ['historical fiction', 'fiction historical', 'powiesc historyczna']],
-  ['poetry', ['poetry', 'poems', 'poezja', 'wiersze']],
-  ['drama', ['drama', 'plays', 'dramat']],
-  ['comics', ['comic', 'graphic novel', 'manga', 'komiks']],
-  ['children', ['juvenile fiction', 'children s', 'picture books', 'dla dzieci']],
-  ['young-adult', ['young adult', 'dla mlodziezy']],
-  ['reportage', ['reportage', 'reportaz', 'journalism']],
-  ['biography', ['biography', 'autobiography', 'memoir', 'biografi', 'wspomnienia']],
-  ['essays', ['essays', 'eseje', 'eseist']],
-  ['history', ['history', 'historia']],
-  ['popular-science', ['popular science', 'popular works', 'popularnonauk']],
-  ['philosophy', ['philosophy', 'filozofi']],
-  ['religion', ['religion', 'religi', 'christianity', 'spirituality', 'theology']],
-  ['psychology', ['psychology', 'psycholog']],
-  ['society-politics', ['politics', 'political science', 'sociology', 'polityk', 'socjolog']],
-  ['business-economics', ['business', 'economics', 'management', 'ekonomi', 'biznes']],
-  ['self-help', ['self help', 'poradnik', 'rozwoj osobisty']],
-  ['cooking', ['cooking', 'cookery', 'recipes', 'kulinar', 'przepisy']],
-  ['travel', ['travel', 'voyages', 'podroz']],
-  ['art', ['art history', 'painting', 'sztuka', 'malarstwo']],
+  ['poetry', ['poetry', 'poems', 'poezj*', 'wiersz*']],
+  ['drama', ['drama', 'plays', 'dramat', 'dramaty']],
+  ['comics', ['comics', 'comic books strips etc', 'graphic novels', 'manga', 'komiks*']],
+  ['children', ['juvenile fiction', 'children s fiction', 'picture books', 'dla dzieci']],
+  ['young-adult', ['young adult fiction', 'dla mlodziezy']],
+  ['reportage', ['reportage', 'reportaz*', 'journalism']],
+  ['biography', ['biography', 'autobiography', 'memoirs', 'biografi*', 'wspomnieni*']],
+  ['essays', ['essays', 'eseje', 'eseist*']],
+  ['history', ['history', 'historia', 'historii']],
+  ['popular-science', ['popular science', 'popular works', 'popularnonauk*']],
+  ['philosophy', ['philosophy', 'filozofi*']],
+  ['religion', ['religion', 'religi*', 'christianity', 'spirituality', 'theology']],
+  ['psychology', ['psychology', 'psycholog*']],
+  ['society-politics', ['politics', 'political science', 'sociology', 'polityk*', 'socjolog*']],
+  ['business-economics', ['business', 'economics', 'management', 'ekonomi*', 'biznes*']],
+  ['self-help', ['self help', 'poradnik*', 'rozwoj osobisty']],
+  ['cooking', ['cooking', 'cookery', 'recipes', 'kulinar*', 'przepisy']],
+  ['travel', ['travel', 'voyages and travels', 'podroz*']],
+  ['art', ['art history', 'painting', 'sztuka', 'malarstw*']],
   ['music', ['music', 'muzyka']],
 ];
 
-const keywordPattern = (keyword: string) => new RegExp(`(^| )${keyword}`);
+const keywordPattern = (keyword: string) =>
+  keyword.endsWith('*')
+    ? new RegExp(`(^| )${keyword.slice(0, -1)}`)
+    : new RegExp(`(^| )${keyword}( |$)`);
 
 const BOOK_RULES = BOOK_KEYWORDS.map(
   ([slug, keywords]) => [slug, keywords.map(keywordPattern)] as const,
 );
 
 const slugsOfText = (text: string): readonly BookGenre[] => {
-  const normalised = normaliseGenreText(text);
+  const normalised = normalise(text);
   return BOOK_RULES.filter(([, patterns]) =>
     patterns.some((pattern) => pattern.test(normalised)),
   ).map(([slug]) => slug);
 };
 
 /** Open Library subjects, by keyword rules. */
-const openlibrary: GenreTable = ({ subjects = [] }) => ({
-  slugs: subjects.flatMap(slugsOfText),
-  unmatched: subjects.filter((subject) => !slugsOfText(subject).length),
-});
+const openlibrary: GenreTable = ({ subjects = [] }) => {
+  const read = subjects.map((subject) => ({ subject, slugs: slugsOfText(subject) }));
+  return {
+    slugs: read.flatMap(({ slugs }) => slugs),
+    unmatched: read.filter(({ slugs }) => !slugs.length).map(({ subject }) => subject),
+  };
+};
 
-/** A source without a table yet (BN and e-ISBN gain theirs with their adapters): all unmatched. */
-const noTable: GenreTable = ({ genres = [], styles = [], subjects = [] }) => ({
+/** The table of a source without rules yet (BN and e-ISBN gain theirs with their adapters). */
+const unmapped: GenreTable = ({ genres = [], styles = [], subjects = [] }) => ({
   slugs: [],
   unmatched: [...genres, ...styles, ...subjects],
 });
 
 const TABLES: { readonly [Source in LookupSource]: GenreTable } = {
-  bn: noTable,
-  eisbn: noTable,
+  bn: unmapped,
+  eisbn: unmapped,
   openlibrary,
   discogs,
   musicbrainz,
@@ -348,7 +361,7 @@ const TABLES: { readonly [Source in LookupSource]: GenreTable } = {
  * The Shelvio genre slugs `source`'s hints suggest, each once, in the order first suggested, and
  * the hints no table knows, which are only for the logs.
  */
-export function suggestGenres(source: LookupSource, hints: GenreHints): Mapped {
+export function suggestGenres(source: LookupSource, hints: GenreHints): GenreSuggestion {
   const { slugs, unmatched } = TABLES[source](hints);
   return { slugs: [...new Set(slugs)], unmatched: [...new Set(unmatched)] };
 }

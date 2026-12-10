@@ -1,4 +1,4 @@
-import { normaliseGenreText, suggestGenres } from './genre-suggestions';
+import { suggestGenres } from './genre-suggestions';
 
 describe('suggestGenres', () => {
   describe('Discogs', () => {
@@ -69,6 +69,8 @@ describe('suggestGenres', () => {
       ],
       ['historical fiction, not history', 'Fiction, historical, general', ['historical-fiction']],
       ['nothing from a keyword inside a word', 'Artemis (Imaginary place)', []],
+      ['nothing from a keyword only starting a word', 'Musicals, dramatic works', []],
+      ['a stem through ł and punctuation', 'Podróże — Łódź (Polska)', ['travel']],
     ])('reads %s', (_, subject, slugs) => {
       expect(suggestGenres('openlibrary', { subjects: [subject] }).slugs).toEqual(slugs);
     });
@@ -89,10 +91,4 @@ describe('suggestGenres', () => {
       });
     },
   );
-});
-
-describe('normaliseGenreText', () => {
-  it('lowercases, strips diacritics (ł too) and turns punctuation into single spaces', () => {
-    expect(normaliseGenreText(' Łódź — Powieść, polska (XX w.) ')).toBe('lodz powiesc polska xx w');
-  });
 });
