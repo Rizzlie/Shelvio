@@ -9,14 +9,16 @@ import type {
   OwnershipStatus,
   SearchCandidatesRequest,
 } from '@shelvio/shared/contracts';
-import { ItemStore, LookupStore } from '@shelvio/web/catalog/data-access';
+import { GenreListStore, ItemStore, LookupStore } from '@shelvio/web/catalog/data-access';
 import { injectAnnounceAdded } from '../../add-item-page/announce-added';
 import { ItemFormFields } from '../../item-form/item-form-fields';
 import {
+  type CandidateChoices,
   candidateItemForm,
   emptyItemForm,
   type ItemFormModel,
   itemFormSchema,
+  suggestedGenresOf,
   toCreateItem,
 } from '../../item-form/item-form-model';
 import { injectScrollToFirstError } from '../../item-form/item-form-page';
@@ -36,9 +38,11 @@ const PHONE = '(max-width: 767.98px)';
  * type kept. With no `target`, it asks for one (`noTarget`) instead. "Dodaj ręcznie" hands the
  * page the search that found nothing (`addManually`). The page provides the `LookupStore`.
  * Beside the list the preview always shows a candidate: the first one, until another is chosen.
+ * The genres the full candidate suggests are saved with it, and preselected in the form.
  */
 @Component({
   imports: [CandidatePreview, ItemFormFields, SaveBar, SearchPanel],
+  providers: [GenreListStore],
   selector: 'app-add-from-search',
   templateUrl: './add-from-search.html',
   styleUrl: './add-from-search.scss',
@@ -60,6 +64,7 @@ export class AddFromSearch {
 
   protected readonly lookup = inject(LookupStore);
   private readonly items = inject(ItemStore);
+  private readonly genreList = inject(GenreListStore);
   private readonly announce = injectAnnounceAdded();
   private readonly scrollToFirstError = injectScrollToFirstError();
 
@@ -69,9 +74,24 @@ export class AddFromSearch {
 
   /** The preview's "Zapisz" on its way. */
   protected readonly saving = signal(false);
-  /** Whether the chosen candidate is in full, or can't be had: then it is saved as summarised. */
+  /** The chosen candidate, once it suggests genres: their type's list is then asked for. */
+  private readonly suggesting = computed(() => {
+    const selected = this.lookup.selected();
+    return selected?.suggestedGenres.length ? selected : undefined;
+  });
+  /** The genres the chosen candidate suggests, in their list's order. */
+  protected readonly suggestedGenres = computed(() => {
+    const candidate = this.suggesting();
+    return candidate ? suggestedGenresOf(candidate, this.genreList.genres()) : [];
+  });
+  /**
+   * Whether the chosen candidate is in full, or can't be had: then it is saved as summarised. A
+   * candidate suggesting genres waits for their list too.
+   */
   protected readonly candidateReady = computed(
-    () => this.lookup.selected()?.detail === 'full' || !!this.lookup.candidateError(),
+    () =>
+      (this.lookup.selected()?.detail === 'full' || !!this.lookup.candidateError()) &&
+      (!this.suggesting() || this.genreList.settled()),
   );
 
   readonly unsavedChanges = computed(() => this.editing() && this.candidateForm().dirty());
@@ -84,6 +104,7 @@ export class AddFromSearch {
   );
 
   constructor() {
+    this.genreList.forItemType(computed(() => this.suggesting()?.itemType));
     // On a phone the preview is a screen of its own, so it opens only when a row is chosen.
     effect(() => {
       const [first] = this.lookup.results();
@@ -101,7 +122,7 @@ export class AddFromSearch {
   protected async saveCandidate(candidate: Candidate, status: OwnershipStatus): Promise<void> {
     this.saving.set(true);
     try {
-      await this.create(toCreateItem(candidateItemForm(candidate, status, this.shelf())));
+      await this.create(toCreateItem(candidateItemForm(candidate, this.choices(status))));
     } finally {
       this.saving.set(false);
     }
@@ -109,7 +130,7 @@ export class AddFromSearch {
 
   /** "Edytuj szczegóły": the full form, prefilled from the candidate. */
   protected editCandidate(candidate: Candidate, status: OwnershipStatus): void {
-    this.candidateModel.set(candidateItemForm(candidate, status, this.shelf()));
+    this.candidateModel.set(candidateItemForm(candidate, this.choices(status)));
     this.candidateForm().reset();
     this.editing.set(true);
   }
@@ -119,6 +140,11 @@ export class AddFromSearch {
     event.preventDefault();
     await submit(this.candidateForm, () => this.create(toCreateItem(this.candidateModel())));
     if (this.candidateForm().invalid()) this.scrollToFirstError();
+  }
+
+  /** The status chosen in the preview, the context's shelf and the suggested genres. */
+  private choices(ownershipStatus: OwnershipStatus): CandidateChoices {
+    return { ownershipStatus, shelf: this.shelf(), genres: this.suggestedGenres() };
   }
 
   /** Adds the item, says so, and searches again, empty, with the type kept. */

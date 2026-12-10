@@ -189,7 +189,11 @@
       <div class="organisation">
         <app-shelf-field [shelf]="form().shelf" />
         <app-tags-field [tags]="form().tags" />
-        <app-genres-field [genres]="form().genres" [itemType]="model().itemType" />
+        <app-genres-field
+          [genres]="form().genres"
+          [itemType]="model().itemType"
+          [suggested]="model().suggestedGenres"
+        />
       </div>
     </section>
 

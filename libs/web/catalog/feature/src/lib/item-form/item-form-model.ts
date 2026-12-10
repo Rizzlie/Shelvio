@@ -52,6 +52,8 @@ export interface CommonFormModel {
   credits: CreditFormModel[];
   /** "Gatunki": whole genres, so a retired one an item keeps still shows its name. */
   genres: Genre[];
+  /** The ids of the genres the candidate suggested, which "Gatunki" marks "sugerowany". */
+  suggestedGenres: string[];
   /** "Półka": the shelf's id, `''` for "Bez półki". */
   shelf: string;
   /** "Tagi": whole tags, so the chips show their names. */
@@ -90,6 +92,7 @@ export const emptyItemForm = (
   notes: '',
   credits: [],
   genres: [],
+  suggestedGenres: [],
   shelf,
   tags: [],
   photo: null,
@@ -97,17 +100,28 @@ export const emptyItemForm = (
   ...emptyTypeModels(),
 });
 
+/** What Szukaj's preview chose for a candidate: its status, its shelf, the suggestions kept. */
+export interface CandidateChoices {
+  readonly ownershipStatus: OwnershipStatus;
+  /** The shelf's id, `''` for "Bez półki". */
+  readonly shelf: string;
+  /** The suggested genres the person kept. */
+  readonly genres: readonly Genre[];
+}
+
 /**
  * A new item prefilled from a candidate (Szukaj's preview and "Edytuj szczegóły"): its title, its
- * creators (matched on save) and its type's fields, on the context's shelf. Only the fields go into
- * the form; the source's IDs follow from `fromCandidate` on save.
+ * creators (matched on save) and its type's fields, with what the preview chose: the status, the
+ * shelf and the suggested genres, marked as suggested. Only the fields go into the form; the
+ * source's IDs follow from `fromCandidate` on save.
  */
 export const candidateItemForm = (
   candidate: Candidate,
-  ownershipStatus: OwnershipStatus,
-  shelf = '',
+  { ownershipStatus, shelf, genres }: CandidateChoices,
 ): ItemFormModel => ({
   ...emptyItemForm(candidate.itemType, ownershipStatus, shelf),
+  genres: [...genres],
+  suggestedGenres: genres.map(({ id }) => id),
   title: candidate.title,
   credits: candidateCreditForm(candidate.creators),
   fromCandidate: candidate.ref,
@@ -147,6 +161,7 @@ export const itemFormOf = (item: Item): ItemFormModel => ({
   notes: fromText(item.notes),
   credits: creditFormOf(item.credits),
   genres: [...item.genres],
+  suggestedGenres: [],
   shelf: item.shelf?.id ?? '',
   tags: [...item.tags],
   photo: photoFormOf(item.photo),
@@ -219,3 +234,10 @@ export const toCreateItem = (model: ItemFormModel): CreateItemRequest => ({
   photoImageId: newPhotoId(model.photo),
   fromCandidate: model.fromCandidate || null,
 });
+
+/**
+ * The genres of `list` (one item type's, in its order) that a candidate suggests by slug. A slug
+ * the list doesn't have (a retired genre) suggests nothing.
+ */
+export const suggestedGenresOf = (candidate: Candidate, list: readonly Genre[]): Genre[] =>
+  list.filter(({ slug }) => candidate.suggestedGenres.includes(slug));
