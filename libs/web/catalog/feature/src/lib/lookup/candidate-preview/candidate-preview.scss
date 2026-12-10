@@ -18,8 +18,11 @@
   margin-left: -12px;
 }
 
+/* The picture fills a narrow column but stops growing in a wide one, centred above the title. */
 .cover {
   width: 100%;
+  max-width: 240px;
+  align-self: center;
 }
 
 .heading {
