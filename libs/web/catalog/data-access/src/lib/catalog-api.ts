@@ -22,3 +22,9 @@ export const creatorsUrl = '/api/creators';
 
 /** Genres on the API: each item type's list. */
 export const genresUrl = '/api/genres';
+
+/** Where Szukaj searches the metadata sources. */
+export const lookupSearchUrl = '/api/lookups/search';
+
+/** One candidate, in full, by its reference (`source:sourceId`). */
+export const candidateUrl = (ref: string) => `/api/lookups/candidates/${encodeURIComponent(ref)}`;
