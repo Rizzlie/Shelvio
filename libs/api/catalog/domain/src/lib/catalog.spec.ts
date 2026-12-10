@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { FakeClock } from '@shelvio/api/clock/testing';
 import { Collections } from '@shelvio/api/collections/domain';
 import { genres, items, itemTags, users } from '@shelvio/api/db';
@@ -24,6 +25,7 @@ import { and, eq } from 'drizzle-orm';
 import sharp from 'sharp';
 import type * as z from 'zod';
 import { Catalog } from './catalog';
+import { catalogImageReferences } from './image-references';
 
 /** One credit as a request body carries it. */
 type CreditRequest = z.input<typeof CreditInput>;
@@ -39,7 +41,9 @@ describe('Catalog: items', () => {
     collections = new Collections({ db: database.db, clock });
     media = new Media({
       db: database.db,
-      storage: new InMemoryFileStorage(),
+      storage: new InMemoryFileStorage(clock),
+      clock,
+      imageReferences: catalogImageReferences,
       imageBaseUrl: 'https://img.example.test',
     });
     catalog = new Catalog({
@@ -1395,6 +1399,28 @@ describe('Catalog: items', () => {
       );
     });
 
+    it('refuses a photo the orphan sweep removed after it was checked, creating nothing', async () => {
+      const { actor, collection } = await owner();
+      const item = await create(actor, collection.id, { ...minimalBook, title: 'Bez zdjęcia' });
+      const swept = randomUUID();
+      // The check passed while the image still existed; the sweep removed it before the write.
+      vi.spyOn(media, 'assertOwnPhoto').mockResolvedValue(undefined);
+      try {
+        await expect(
+          create(actor, collection.id, { ...minimalBook, title: 'Odmowa', photoImageId: swept }),
+        ).rejects.toEqual(notLinkable(swept));
+        await expect(catalog.setPhoto(actor, item.id, { imageId: swept })).rejects.toEqual(
+          notLinkable(swept),
+        );
+      } finally {
+        vi.restoreAllMocks();
+      }
+      const titles = (await catalog.listCollectionItems(actor, collection.id)).items.map(
+        ({ title }) => title,
+      );
+      expect(titles).toEqual(['Bez zdjęcia']);
+    });
+
     it('keeps the photo through an edit and a move', async () => {
       const { actor, collection } = await owner();
       const garden = await collections.createCollection(actor, { name: 'Działka' });
@@ -1409,6 +1435,54 @@ describe('Catalog: items', () => {
 
       expect(edited.photo).toEqual(pictureOf(photo));
       expect(moved.photo).toEqual(pictureOf(photo));
+    });
+  });
+
+  describe('catalogImageReferences', () => {
+    const upload = async (actor: Actor) =>
+      (
+        await media.uploadPhoto(
+          actor,
+          await sharp({ create: { width: 60, height: 40, channels: 3, background: '#533' } })
+            .jpeg()
+            .toBuffer(),
+        )
+      ).imageId;
+
+    it('reports covers and photos of every item, deleted items and collections included', async () => {
+      const { actor, collection } = await owner();
+      const [asPhoto, asCover, ofDeletedItem, inDeletedCollection, unlinked, replaced] =
+        await Promise.all(Array.from({ length: 6 }, () => upload(actor)));
+      await create(actor, collection.id, { ...minimalBook, photoImageId: asPhoto });
+      // Covers come from metadata sources (ticket 15); written here directly.
+      const withCover = await create(actor, collection.id, minimalBook);
+      await database.db
+        .update(items)
+        .set({ coverImageId: asCover })
+        .where(eq(items.id, withCover.id));
+      const deleted = await create(actor, collection.id, {
+        ...minimalBook,
+        photoImageId: ofDeletedItem,
+      });
+      await catalog.deleteItem(actor, deleted.id);
+      const inGone = await collections.createCollection(actor, { name: 'Piwnica' });
+      await create(actor, inGone.id, { ...minimalBook, photoImageId: inDeletedCollection });
+      await collections.deleteCollection(actor, inGone.id);
+      const swapped = await create(actor, collection.id, {
+        ...minimalBook,
+        photoImageId: replaced,
+      });
+      await catalog.setPhoto(actor, swapped.id, { imageId: await upload(actor) });
+
+      const all = [asPhoto, asCover, ofDeletedItem, inDeletedCollection, unlinked, replaced];
+      const referenced = await database.db.transaction((tx) =>
+        catalogImageReferences.referencedAmong(all, tx),
+      );
+
+      expect(referenced).toEqual(new Set([asPhoto, asCover, ofDeletedItem, inDeletedCollection]));
+      expect(
+        await database.db.transaction((tx) => catalogImageReferences.referencedAmong([], tx)),
+      ).toEqual(new Set());
     });
   });
 
