@@ -1329,6 +1329,66 @@ describe('catalog', () => {
         await vi.waitFor(() => expect(searchInput()?.value).toBe(''));
         expect(root().querySelector('[role="tablist"]')).not.toBeNull();
       });
+
+      describe('suggested genres', () => {
+        /** Bieguni in full, suggesting two genres of the list and one it no longer has. */
+        const suggesting: Candidate = {
+          ...bieguni('b0000004302511', 2007, 'full'),
+          suggestedGenres: ['fantasy', 'retired-genre', 'crime-thriller'],
+        };
+
+        /** Searches Bieguni, answers it in full with `suggesting` and the book genres' list. */
+        async function findSuggesting() {
+          await openSearch(`/add?collection=${dom.id}`);
+          searchFor('Bieguni');
+          await vi.waitFor(() =>
+            api.expectOne({ method: 'POST', url: '/api/lookups/search' }).flush({
+              candidates: [bieguni('b0000004302511', 2007, 'summary')],
+              sources: [{ source: 'bn', status: 'hit' }],
+            }),
+          );
+          // The app is stable only once both the candidate and the genres' list have answered.
+          await vi.waitFor(() => {
+            harness.fixture.detectChanges();
+            api
+              .expectOne(`/api/lookups/candidates/${encodeURIComponent(suggesting.ref)}`)
+              .flush(suggesting);
+          });
+          await vi.waitFor(() => {
+            harness.fixture.detectChanges();
+            api
+              .expectOne(
+                ({ url, params }) => url === '/api/genres' && params.get('itemType') === 'book',
+              )
+              .flush(bookGenres);
+          });
+          await harness.fixture.whenStable();
+        }
+
+        it('saves the genres the candidate suggests from the preview, in the list order', async () => {
+          await findSuggesting();
+
+          press('Zapisz');
+          const body = await answerCreate(dom, {
+            ...common,
+            itemType: 'book',
+            title: 'Bieguni',
+            book: emptyBook,
+          });
+          expect(body.genreIds).toEqual([crime.id, fantasy.id]);
+        });
+
+        it('preselects them in "Edytuj szczegóły", marked "sugerowany"', async () => {
+          await findSuggesting();
+
+          press('Edytuj szczegóły');
+          await formFilledIn();
+          expect(genreChips()).toEqual([
+            'Kryminał, sensacja, thriller sugerowany',
+            'Fantasy sugerowany',
+          ]);
+        });
+      });
     });
   });
 

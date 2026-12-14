@@ -122,7 +122,8 @@
     "genres": {
       "label": "Gatunki",
       "search": "Szukaj gatunku",
-      "remove": "Usuń gatunek {{ name }}"
+      "remove": "Usuń gatunek {{ name }}",
+      "suggested": "sugerowany"
     },
     "book": {
       "publisher": "Wydawca",

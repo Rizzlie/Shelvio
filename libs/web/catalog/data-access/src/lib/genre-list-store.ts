@@ -30,9 +30,11 @@ export const GenreListStore = signalStore(
     },
     { parse: Genres.parse, defaultValue: [] },
   ),
-  withComputed(({ list, listLoading }) => ({
+  withComputed(({ list, listLoading, listStatus }) => ({
     /** The type's genres, once they have arrived; until then, and on failure, none. */
     genres: computed((): readonly Genre[] => (listLoading() ? [] : list())),
+    /** Whether the asked list has arrived or failed: `genres()` is then all there will be. */
+    settled: computed(() => listStatus() === 'resolved' || listStatus() === 'error'),
   })),
   withMethods((store) => ({
     /** The item type whose list to offer; `undefined` asks nothing. */
