@@ -28,8 +28,9 @@ const vinyl: VinylDetails = {
   barcode: null,
 };
 
-const fields: Pick<Candidate, 'detail' | 'creators' | 'externalIds'> = {
+const fields: Pick<Candidate, 'detail' | 'creators' | 'externalIds' | 'suggestedGenres'> = {
   detail: 'summary',
+  suggestedGenres: [],
   creators: [],
   externalIds: {},
 };

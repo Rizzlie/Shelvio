@@ -5,7 +5,8 @@ import type { MetadataSources } from './metadata-source';
 /*
  * The scripted catalogue behind `LOOKUP_SOURCES=fake` (spec "Metadata Lookup", fake sources):
  * what local work without network and the e2e tests search. Every case the spec lists has its
- * code here; covers join with ticket 15.
+ * code here; covers join with ticket 15. Some records carry their source's genres, which suggest
+ * Shelvio genres: Dune (Science fiction), the Komeda pressings (Jazz), TSA (Metal and Rock).
  */
 
 /** The codes and texts of the catalogue's cases, for tests that search them. */
@@ -24,6 +25,8 @@ export const FAKE_CATALOGUE = {
   vinylBarcode: '5901234123457',
   /** A vinyl text with four Discogs pressings, some without a barcode. */
   vinylQuery: 'Komeda Astigmatic',
+  /** A vinyl text with one Discogs release whose styles suggest two genres, Metal and Rock. */
+  metalQuery: 'TSA Heavy Metal World',
   /** A vinyl barcode only MusicBrainz knows. */
   musicBrainzBarcode: '5907783421345',
   /** An ISBN no source knows. */
@@ -132,6 +135,7 @@ const openlibrary: readonly FakeRecord[] = [
         isbn13: FAKE_CATALOGUE.foreignIsbn,
       },
     ),
+    genreHints: { subjects: ['Science fiction', 'Dune (Imaginary place)', 'Fiction'] },
   },
   {
     candidate: fakeBook(
@@ -148,6 +152,7 @@ const openlibrary: readonly FakeRecord[] = [
         isbn13: FAKE_CATALOGUE.polishIsbn,
       },
     ),
+    genreHints: { subjects: ['Historical fiction', 'Polish fiction'] },
   },
   {
     candidate: fakeBook(
@@ -191,6 +196,7 @@ const astigmatic = (
   ),
   have,
   codes,
+  genreHints: { genres: ['Jazz'], styles: ['Hard Bop', 'Free Jazz'] },
 });
 
 const discogs: readonly FakeRecord[] = [
@@ -252,6 +258,29 @@ const discogs: readonly FakeRecord[] = [
     have: 999,
     codes: [FAKE_CATALOGUE.vinylBarcode],
   },
+  {
+    candidate: fakeVinyl(
+      {
+        ref: 'discogs:2079845',
+        title: 'Heavy Metal World',
+        creators: [{ name: 'TSA', sortName: null, role: 'artist', sourceKey: '434290' }],
+        externalIds: { discogs: { releaseId: 2079845, masterId: 371556 } },
+        discogsReleaseUrl: 'https://www.discogs.com/release/2079845',
+      },
+      {
+        label: 'Polskie Nagrania Muza',
+        catalogueNumber: 'SX 2220',
+        country: 'PL',
+        year: 1984,
+        discCount: 1,
+        size: '12',
+        speed: '33',
+        releaseKind: 'album',
+      },
+    ),
+    have: 210,
+    genreHints: { genres: ['Rock'], styles: ['Heavy Metal', 'Hard Rock'] },
+  },
 ];
 
 const musicbrainz: readonly FakeRecord[] = [
@@ -288,6 +317,7 @@ const musicbrainz: readonly FakeRecord[] = [
         barcode: FAKE_CATALOGUE.musicBrainzBarcode,
       },
     ),
+    genreHints: { genres: ['new wave', 'rock', 'polish'] },
   },
 ];
 

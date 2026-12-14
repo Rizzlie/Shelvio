@@ -44,6 +44,11 @@ const CandidateFields = z.object({
   creators: z.array(CandidateCreator),
   /** The record's IDs at its source, grouped as on an item. */
   externalIds: ExternalIds,
+  /**
+   * The Shelvio genres (slugs, as `Genre.slug`) the source's own genres suggest, which the form
+   * preselects as "sugerowany". Filled on a `full` candidate only; empty on a summary.
+   */
+  suggestedGenres: z.array(z.string()),
 });
 
 /**

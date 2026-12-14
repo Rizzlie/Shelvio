@@ -14,6 +14,7 @@ const summary: Candidate = {
     { name: 'Olga Tokarczuk', sortName: 'Tokarczuk, Olga', role: 'author', sourceKey: null },
   ],
   externalIds: { bn: { recordId: 'b1' } },
+  suggestedGenres: [],
   itemType: 'book',
   book: {
     subtitle: null,
