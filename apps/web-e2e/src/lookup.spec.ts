@@ -127,3 +127,40 @@ test('the owner is told the search is unavailable when every source fails', asyn
   await expect(owner.getByRole('button', { name: 'Spróbuj ponownie' })).toBeVisible();
   await expect(owner.getByRole('button', { name: 'Dodaj ręcznie' })).toBeVisible();
 });
+
+test('the owner saves a record with the genres suggested, one taken off, onto a new shelf', async ({
+  actors,
+}) => {
+  const owner = await actors.login('owner');
+  const collection = uniqueName('Płyty');
+  await createCollection(owner, collection);
+  await openAddItem(owner);
+
+  await owner.getByRole('radio', { name: 'Winyl' }).click();
+  await search(owner, 'TSA Heavy Metal World');
+  await expect(owner.getByText('Znaleziono 1 wynik')).toBeVisible();
+  // On a phone the preview is a screen of its own, opened by choosing the row.
+  await candidates(owner).click();
+  const preview = owner.locator('app-candidate-preview');
+  await expect(preview.getByRole('heading', { name: 'Heavy Metal World' })).toBeVisible();
+  // The source's Heavy Metal and Hard Rock styles suggest Rock and Metal, in the list's order.
+  const suggestions = preview.locator('mat-chip');
+  await expect(suggestions).toHaveText([/Rock\s+sugerowany/, /Metal\s+sugerowany/]);
+  await expect(preview.getByRole('radio', { name: 'Mam' })).toBeChecked();
+  await expect(preview.getByRole('combobox', { name: 'Półka' })).toHaveText('Bez półki');
+
+  await preview.getByRole('button', { name: 'Usuń gatunek Rock' }).click();
+  await expect(suggestions).toHaveText([/Metal\s+sugerowany/]);
+  await preview.getByRole('combobox', { name: 'Półka' }).click();
+  await owner.getByRole('option', { name: 'Nowa półka' }).click();
+  const dialog = owner.getByRole('dialog', { name: 'Nowa półka' });
+  await dialog.getByLabel('Nazwa półki').fill('Metal z PRL');
+  await dialog.getByRole('button', { name: 'Utwórz' }).click();
+  await expect(preview.getByRole('combobox', { name: 'Półka' })).toHaveText('Metal z PRL');
+  await saveAndView(owner, collection);
+
+  await expect(owner.getByRole('heading', { name: 'Heavy Metal World', level: 1 })).toBeVisible();
+  const organisation = owner.locator('section').filter({ hasText: 'Organizacja i klasyfikacja' });
+  await expect(organisation).toContainText('Metal z PRL');
+  await expect(organisation.locator('.genres li')).toHaveText(['Metal']);
+});

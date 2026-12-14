@@ -43,7 +43,7 @@
       hideSingleSelectionIndicator
       aria-labelledby="candidate-status"
       [value]="status()"
-      (change)="status.set($event.value)"
+      (change)="setStatus($event.value)"
     >
       @for (value of statuses; track value) {
       <mat-button-toggle [value]="value">
@@ -54,17 +54,40 @@
     </mat-button-toggle-group>
   </div>
 
+  <app-shelf-field class="shelf" [shelf]="placementForm.shelf" />
+
+  @if (genres().length) {
+  <div class="genres">
+    <span class="label" id="candidate-genres">{{ t('form.genres.label') }}</span>
+    <mat-chip-set aria-labelledby="candidate-genres">
+      @for (genre of genres(); track genre.id) {
+      <mat-chip (removed)="dismiss(genre)">
+        {{ genre.name }}
+        <span class="suggested">{{ t('form.genres.suggested') }}</span>
+        <button
+          matChipRemove
+          type="button"
+          [attr.aria-label]="t('form.genres.remove', { name: genre.name })"
+        >
+          <mat-icon fontIcon="cancel" />
+        </button>
+      </mat-chip>
+      }
+    </mat-chip-set>
+  </div>
+  }
+
   <div class="actions">
     <button
       mat-flat-button
       type="button"
       [disabled]="!ready() || saving()"
-      (click)="saved.emit(status())"
+      (click)="saved.emit(choices())"
     >
       <mat-icon fontIcon="save" />
       {{ t('add.lookup.save') }}
     </button>
-    <button mat-button type="button" [disabled]="!ready()" (click)="edited.emit(status())">
+    <button mat-button type="button" [disabled]="!ready()" (click)="edited.emit(choices())">
       {{ t('add.lookup.edit') }}
     </button>
   </div>
