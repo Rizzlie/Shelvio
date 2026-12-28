@@ -117,6 +117,7 @@ const bookGenres = [crime, scienceFiction, fantasy];
 const salon = { id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4ea0', name: 'Salon' };
 const bedroom = { id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4ea1', name: 'Sypialnia' };
 const gift: Tag = { id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4eb0', name: 'prezent' };
+const forSale: Tag = { id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4eb2', name: 'do-sprzedania' };
 const favourite: Tag = { id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4eb1', name: 'ulubione' };
 /** Dom's shelves and tags as the API lists them. */
 const domShelves: OrganisationList = [
@@ -380,6 +381,58 @@ describe('catalog', () => {
 
   /** Waits for "Odrzucić zmiany?". */
   const asksToDiscard = () => vi.waitFor(() => expect(dialogTitle()).toBe('Odrzucić zmiany?'));
+
+  const tagSearch = () => {
+    const input = root().querySelector<HTMLInputElement>('app-tags-field input');
+    if (!input) throw new Error('No tag search');
+    return input;
+  };
+
+  /** Focuses "Tagi", which asks for the collection's tags, and answers them. */
+  async function openTags(tags: OrganisationList) {
+    tagSearch().focus();
+    tagSearch().dispatchEvent(new Event('focus'));
+    await vi.waitFor(() =>
+      api.expectOne({ method: 'GET', url: `/api/collections/${dom.id}/tags` }).flush(tags),
+    );
+    await harness.fixture.whenStable();
+  }
+
+  async function searchTag(query: string) {
+    tagSearch().value = query;
+    tagSearch().dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+  }
+
+  /** The texts of the open tag autocomplete's options. */
+  const tagOptions = () =>
+    [...document.querySelectorAll('.mat-mdc-autocomplete-panel mat-option')].map((option) =>
+      option.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+
+  const tagChips = () =>
+    [...root().querySelectorAll('app-tags-field mat-chip-row')].map((chip) =>
+      chip.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+
+  /** Asks for the new tag `name` with "Utwórz tag", and hands back the POST to answer. */
+  async function createTag(name: string) {
+    await openTags(domTags);
+    await searchTag(name);
+    await pick('Utwórz tag');
+    return api.expectOne({ method: 'POST', url: `/api/collections/${dom.id}/tags` });
+  }
+
+  /** Answers the list of tags, asked for again after a change. */
+  const answerTags = (tags: OrganisationList) =>
+    vi.waitFor(() =>
+      api.expectOne({ method: 'GET', url: `/api/collections/${dom.id}/tags` }).flush(tags),
+    );
+
+  /** Whether "Zapisz" can be pressed. */
+  const canSave = () =>
+    root().querySelector<HTMLButtonElement>('app-save-bar button[type="submit"]')?.disabled ===
+    false;
 
   const photoField = () => root().querySelector<HTMLElement>('app-photo-field');
   const photoShown = () =>
@@ -933,39 +986,6 @@ describe('catalog', () => {
         await pick(label);
       }
 
-      const tagSearch = () => {
-        const input = root().querySelector<HTMLInputElement>('app-tags-field input');
-        if (!input) throw new Error('No tag search');
-        return input;
-      };
-
-      /** Focuses "Tagi", which asks for the collection's tags, and answers them. */
-      async function openTags(tags: OrganisationList) {
-        tagSearch().focus();
-        tagSearch().dispatchEvent(new Event('focus'));
-        await vi.waitFor(() =>
-          api.expectOne({ method: 'GET', url: `/api/collections/${dom.id}/tags` }).flush(tags),
-        );
-        await harness.fixture.whenStable();
-      }
-
-      async function searchTag(query: string) {
-        tagSearch().value = query;
-        tagSearch().dispatchEvent(new Event('input'));
-        await harness.fixture.whenStable();
-      }
-
-      /** The texts of the open tag autocomplete's options. */
-      const tagOptions = () =>
-        [...document.querySelectorAll('.mat-mdc-autocomplete-panel mat-option')].map((option) =>
-          option.textContent?.replace(/\s+/g, ' ').trim(),
-        );
-
-      const tagChips = () =>
-        [...root().querySelectorAll('app-tags-field mat-chip-row')].map((chip) =>
-          chip.textContent?.replace(/\s+/g, ' ').trim(),
-        );
-
       it('puts the item on a shelf, picks a tag, creates one, and sends their ids', async () => {
         await openAddItem(`/add?collection=${dom.id}`, domShelves);
         expect(shelfShown()).toBe('Bez półki');
@@ -981,7 +1001,6 @@ describe('catalog', () => {
         await pick('Utwórz tag');
         const created = api.expectOne({ method: 'POST', url: `/api/collections/${dom.id}/tags` });
         expect(created.request.body).toEqual({ name: 'do-sprzedania' });
-        const forSale = { id: '01936b4e-5f2a-7c3d-8e9f-0a1b2c3d4eb2', name: 'do-sprzedania' };
         created.flush(forSale);
         await vi.waitFor(() =>
           api
@@ -1003,6 +1022,90 @@ describe('catalog', () => {
           book: emptyBook,
         });
         expect(body).toMatchObject({ shelfId: bedroom.id, tagIds: [favourite.id, forSale.id] });
+      });
+
+      it('saves only once a tag being created is on the item', async () => {
+        await openAddItem(`/add?collection=${dom.id}`, domShelves);
+        await type('Tytuł', 'Bieguni');
+        const created = await createTag('do-sprzedania');
+
+        save();
+        await vi.waitFor(() => expect(canSave()).toBe(false));
+        api.expectNone({ method: 'POST', url: `/api/collections/${dom.id}/items` });
+
+        created.flush(forSale);
+        await answerTags(domTags);
+        const body = await answerCreate(dom, {
+          ...common,
+          itemType: 'book',
+          title: 'Bieguni',
+          book: emptyBook,
+        });
+        expect(body.tagIds).toEqual([forSale.id]);
+      });
+
+      it('does not save when the tag could not be created, and reports why', async () => {
+        const handleError = vi
+          .spyOn(TestBed.inject(ErrorHandler), 'handleError')
+          .mockImplementation(() => undefined);
+        await openAddItem(`/add?collection=${dom.id}`, domShelves);
+        await type('Tytuł', 'Bieguni');
+        const created = await createTag('do-sprzedania');
+        save();
+        await vi.waitFor(() => expect(canSave()).toBe(false));
+
+        created.flush(null, { status: 500, statusText: 'Server Error' });
+
+        await vi.waitFor(() => expect(canSave()).toBe(true));
+        api.expectNone({ method: 'POST', url: `/api/collections/${dom.id}/items` });
+        expect(handleError).toHaveBeenCalledOnce();
+        expect(handleError.mock.calls[0][0]).toMatchObject({ status: 500 });
+        expect(field('Tytuł')?.value).toBe('Bieguni');
+      });
+
+      it('says when someone else added the tag meanwhile, and offers theirs', async () => {
+        await openAddItem(`/add?collection=${dom.id}`, domShelves);
+        await type('Tytuł', 'Bieguni');
+        const created = await createTag('do-sprzedania');
+        save();
+        await vi.waitFor(() => expect(canSave()).toBe(false));
+
+        created.flush(
+          {
+            type: 'about:blank',
+            title: 'Conflict',
+            status: 409,
+            code: 'tag.nameTaken',
+            params: { field: 'name' },
+          },
+          { status: 409, statusText: 'Conflict' },
+        );
+        await answerTags([...domTags, { ...forSale, itemCount: 1 }]);
+
+        await vi.waitFor(() => expect(canSave()).toBe(true));
+        api.expectNone({ method: 'POST', url: `/api/collections/${dom.id}/items` });
+        const refusal = () => root().querySelector('app-tags-field [role="alert"]')?.textContent;
+        expect(refusal()).toBe('Tag o tej nazwie już istnieje w tej kolekcji.');
+        await searchTag('do-s');
+        await pick('do-sprzedania');
+        expect(tagChips()).toEqual(['do-sprzedania']);
+        expect(refusal()).toBeUndefined();
+      });
+
+      it('does not save after leaving the form while the tag was being created', async () => {
+        await openAddItem(`/add?collection=${dom.id}`, domShelves);
+        await type('Tytuł', 'Bieguni');
+        const created = await createTag('do-sprzedania');
+        save();
+        await vi.waitFor(() => expect(canSave()).toBe(false));
+
+        press('Szukaj');
+        await vi.waitFor(() => expect(root().querySelector('app-tags-field')).toBeNull());
+        created.flush(forSale);
+        await answerTags(domTags);
+
+        await harness.fixture.whenStable();
+        api.expectNone({ method: 'POST', url: `/api/collections/${dom.id}/items` });
       });
 
       it('adds a shelf with "+ Nowa półka" and chooses it, telling a taken name', async () => {
@@ -1412,6 +1515,35 @@ describe('catalog', () => {
         });
         await vi.waitFor(() => expect(searchInput()?.value).toBe(''));
         expect(root().querySelector('[role="tablist"]')).not.toBeNull();
+      });
+
+      it('saves the edited candidate only once a tag being created is on it', async () => {
+        await openSearch(`/add?collection=${dom.id}`);
+        searchFor('Bieguni');
+        await answerSearch(
+          {
+            candidates: [bieguni('b0000004302511', 2007, 'summary')],
+            sources: [{ source: 'bn', status: 'hit' }],
+          },
+          bieguni('b0000004302511', 2007, 'full'),
+        );
+        press('Edytuj szczegóły');
+        await formFilledIn();
+        const created = await createTag('do-sprzedania');
+
+        save();
+        await vi.waitFor(() => expect(canSave()).toBe(false));
+        api.expectNone({ method: 'POST', url: `/api/collections/${dom.id}/items` });
+
+        created.flush(forSale);
+        await answerTags(domTags);
+        const body = await answerCreate(dom, {
+          ...common,
+          itemType: 'book',
+          title: 'Bieguni',
+          book: emptyBook,
+        });
+        expect(body.tagIds).toEqual([forSale.id]);
       });
 
       describe('duplicates', () => {
@@ -2346,6 +2478,25 @@ describe('catalog', () => {
         request.flush({ ...saved, genres: [retired] });
       });
       await landsOn(`/items/${saved.id}`);
+    });
+
+    it('saves only once a tag being created is on the item', async () => {
+      await openItemAt(editUrl, saved, domShelves);
+      const created = await createTag('do-sprzedania');
+
+      save();
+      await vi.waitFor(() => expect(canSave()).toBe(false));
+      api.expectNone({ method: 'PUT', url: `/api/items/${saved.id}` });
+
+      created.flush(forSale);
+      await answerTags(domTags);
+      await vi.waitFor(() => {
+        const request = api.expectOne({ method: 'PUT', url: `/api/items/${saved.id}` });
+        expect(request.request.body).toMatchObject({ tagIds: [gift.id, forSale.id] });
+        request.flush({ ...saved, tags: [gift, forSale] });
+      });
+      await landsOn(`/items/${saved.id}`);
+      await answerCollections([dom, plyty]);
     });
 
     it('shows the cover beside the photo, and links a new photo after saving the fields', async () => {

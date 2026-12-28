@@ -8,6 +8,7 @@ import {
   input,
   signal,
   type Type,
+  viewChild,
 } from '@angular/core';
 import { NgComponentOutlet } from '@angular/common';
 import { type FieldTree, FormField } from '@angular/forms/signals';
@@ -186,6 +187,7 @@ export class ItemFormFields {
   /** The section in view, marked in the index. */
   protected readonly current = signal<SectionId>('basics');
 
+  private readonly tagsField = viewChild.required(TagsField);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   constructor() {
@@ -202,6 +204,14 @@ export class ItemFormFields {
       this.host.nativeElement.querySelectorAll('section').forEach((s) => observer.observe(s));
       destroyRef.onDestroy(() => observer.disconnect());
     });
+  }
+
+  /**
+   * Waits for what the fields still have on its way (a tag being created) and tells whether the
+   * form may be saved. Every page's "Zapisz" asks before it reads the form.
+   */
+  settled(): Promise<boolean> {
+    return this.tagsField().settled();
   }
 
   protected goTo(id: SectionId): void {

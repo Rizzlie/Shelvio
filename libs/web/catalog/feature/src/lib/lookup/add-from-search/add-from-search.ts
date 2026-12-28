@@ -1,5 +1,15 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, computed, effect, inject, input, model, output, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  model,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { form, submit } from '@angular/forms/signals';
 import type {
@@ -68,6 +78,7 @@ export class AddFromSearch {
   private readonly genreList = inject(GenreListStore);
   private readonly announce = injectAnnounceAdded();
   private readonly scrollToFirstError = injectScrollToFirstError();
+  private readonly fields = viewChild.required(ItemFormFields);
 
   /** "Edytuj szczegóły": the form prefilled from the chosen candidate. */
   private readonly candidateModel = signal<ItemFormModel>(emptyItemForm('book', 'owned'));
@@ -142,7 +153,10 @@ export class AddFromSearch {
   /** "Zapisz" in the prefilled form. */
   protected async saveEdited(event: Event): Promise<void> {
     event.preventDefault();
-    await submit(this.candidateForm, () => this.create(toCreateItem(this.candidateModel())));
+    await submit(this.candidateForm, async () => {
+      if (!(await this.fields().settled())) return;
+      await this.create(toCreateItem(this.candidateModel()));
+    });
     if (this.candidateForm().invalid()) this.scrollToFirstError();
   }
 

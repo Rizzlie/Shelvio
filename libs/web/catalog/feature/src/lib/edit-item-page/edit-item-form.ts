@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, linkedSignal, output } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, output, viewChild } from '@angular/core';
 import { disabled, form, submit } from '@angular/forms/signals';
 import { TranslocoDirective } from '@jsverse/transloco';
 import type { Item } from '@shelvio/shared/contracts';
@@ -33,6 +33,7 @@ export class EditItemForm implements HasUnsavedChanges {
 
   private readonly store = inject(ItemStore);
   private readonly scrollToFirstError = injectScrollToFirstError();
+  private readonly fields = viewChild.required(ItemFormFields);
 
   private readonly model = linkedSignal(() => itemFormOf(this.item()));
   protected readonly itemForm = form(this.model, (path) => {
@@ -50,6 +51,7 @@ export class EditItemForm implements HasUnsavedChanges {
   protected async save(event: Event): Promise<void> {
     event.preventDefault();
     await submit(this.itemForm, async () => {
+      if (!(await this.fields().settled())) return;
       const model = this.model();
       const change = photoChange(this.item().photo, model.photo);
       const item = await this.savePhoto(change, await this.store.update(toUpdateItem(model)));
