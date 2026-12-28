@@ -3,6 +3,7 @@ import { NotFound } from '@shelvio/api/errors';
 import type { Actor } from '@shelvio/api/identity/domain';
 import {
   type Candidate,
+  type CandidateCover,
   type CandidateSearch,
   LookupSource,
   parseCandidateRef,
@@ -10,6 +11,8 @@ import {
   type SourceStatus,
 } from '@shelvio/shared/contracts';
 import { AnswerCache } from './answer-cache';
+import { type CoverOrigins, isAtOrigin } from './cover-origins';
+import { codeOf, type CoverStep, planCover } from './cover-plan';
 import { suggestGenres } from './genre-suggestions';
 import type {
   MetadataSources,
@@ -20,11 +23,14 @@ import type {
 } from './metadata-source';
 import { type PlanStep, planSearch, type SearchPlan } from './routing';
 import { SearchLimit } from './search-limit';
-import { SEARCH_BUDGET_MS } from './source-policies';
+import { COVER_BUDGET_MS, SEARCH_BUDGET_MS } from './source-policies';
 import { SourceSkipped, ThrottledSource } from './throttled-source';
 import { withDeadline } from './timing';
 
-/** Where Metadata Lookup reports what the operator should know about: unmapped source genres. */
+/**
+ * Where Metadata Lookup reports what the operator should know about: unmapped source genres and
+ * refused cover URLs.
+ */
 export interface LookupLogger {
   log(message: string): void;
 }
@@ -34,7 +40,9 @@ export interface LookupDependencies {
   sources: MetadataSources;
   /** Paces the sources, ages the cache and counts searches; tests move it. */
   clock: Clock;
-  /** Where unmapped source genres go. */
+  /** Per source, where its covers may be: the live ones, or the e2e fixture server. */
+  coverOrigins: CoverOrigins;
+  /** Where unmapped source genres and refused cover URLs go. */
   logger: LookupLogger;
 }
 
@@ -102,6 +110,47 @@ export class Lookup {
       );
     }
     return { ...record.candidate, suggestedGenres: [...slugs] };
+  }
+
+  /**
+   * Where the candidate's cover is, or `null`: the first of `planCover`'s sources to have one. A
+   * source that fails or is skipped counts as having none, and so do all those left after
+   * `COVER_BUDGET_MS`. A URL outside its source's `coverOrigins` is refused and logged. `NotFound`
+   * for an unknown candidate; one no recent search found is read from its source, whose failure is
+   * thrown.
+   */
+  async findCover(ref: string): Promise<CandidateCover> {
+    const candidate = this.answers.found(ref) ?? (await this.getCandidate(ref));
+    return withDeadline(COVER_BUDGET_MS, async (budget) => {
+      for (const step of planCover(candidate)) {
+        const cover = await this.coverAt(step, budget).catch(() => null);
+        if (cover) return cover;
+      }
+      return null;
+    });
+  }
+
+  /** One source's cover, if it has the edition and the URL is where that source's covers are. */
+  private async coverAt(step: CoverStep, budget: AbortSignal): Promise<CandidateCover> {
+    const { source } = step;
+    const sourceId =
+      'sourceId' in step ? step.sourceId : await this.recordWith(source, step.code, budget);
+    if (!sourceId) return null;
+    const cover = await this.ask(source, { operation: 'findCover', input: sourceId }, budget);
+    if (!cover || isAtOrigin(this.deps.coverOrigins[source], cover.url)) return cover;
+    this.deps.logger.log(`Refused a cover from ${source} outside its origins: ${cover.url}`);
+    return null;
+  }
+
+  /** The source's first record of exactly this ISBN-13 or barcode. */
+  private async recordWith(
+    source: LookupSource,
+    code: string,
+    budget: AbortSignal,
+  ): Promise<string | undefined> {
+    const results = await this.ask(source, { operation: 'searchByCode', input: code }, budget);
+    const match = results.find(({ candidate }) => codeOf(candidate) === code);
+    return match && parseCandidateRef(match.candidate.ref)?.sourceId;
   }
 
   /** The source's answer: a recent one from the cache, else a fresh one, asked at its pace. */

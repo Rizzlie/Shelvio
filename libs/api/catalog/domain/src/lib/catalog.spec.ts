@@ -5,7 +5,7 @@ import { genres, items, itemTags, users } from '@shelvio/api/db';
 import { useTestDatabase } from '@shelvio/api/db/testing';
 import { Conflict, NotFound, ValidationFailed } from '@shelvio/api/errors';
 import type { Actor } from '@shelvio/api/identity/domain';
-import { fakeSources, Lookup } from '@shelvio/api/lookup/domain';
+import { COVER_ORIGINS, fakeSources, Lookup } from '@shelvio/api/lookup/domain';
 import { Media } from '@shelvio/api/media/domain';
 import { InMemoryFileStorage } from '@shelvio/api/media/domain/testing';
 import {
@@ -51,7 +51,12 @@ describe('Catalog: items', () => {
       collections,
       clock,
       media,
-      lookup: new Lookup({ sources: fakeSources(), clock, logger: { log: () => undefined } }),
+      lookup: new Lookup({
+        sources: fakeSources(),
+        clock,
+        coverOrigins: COVER_ORIGINS,
+        logger: { log: () => undefined },
+      }),
     });
   });
 

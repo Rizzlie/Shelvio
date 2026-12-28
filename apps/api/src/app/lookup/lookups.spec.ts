@@ -1,7 +1,8 @@
 import { useTestDatabase } from '@shelvio/api/db/testing';
-import { FAKE_CATALOGUE } from '@shelvio/api/lookup/domain';
+import { COVER_ORIGINS, FAKE_CATALOGUE, fakeSources } from '@shelvio/api/lookup/domain';
 import {
   Candidate,
+  CandidateCover,
   CandidateSearch,
   Collection,
   Item,
@@ -9,8 +10,11 @@ import {
 } from '@shelvio/shared/contracts';
 import { signedIn } from '../../testing/signed-in';
 import { TestApp, startTestApp, testConfig } from '../../testing/test-app';
+import { ALLOWED_COVER_ORIGINS, METADATA_SOURCES } from './lookup.wiring';
 
 const APP_ORIGIN = 'https://app.shelvio.test';
+/** Where the fake sources' covers are. */
+const COVERS = 'https://covers.shelvio.test';
 
 describe('lookups over HTTP', () => {
   const database = useTestDatabase();
@@ -21,7 +25,12 @@ describe('lookups over HTTP', () => {
   beforeAll(async () => {
     const config = { DATABASE_URL: database.url, APP_ORIGIN };
     [fake, real] = await Promise.all([
-      startTestApp(testConfig({ ...config, LOOKUP_SOURCES: 'fake' })),
+      startTestApp(testConfig({ ...config, LOOKUP_SOURCES: 'fake' }), {
+        providers: [
+          { provide: METADATA_SOURCES, useValue: fakeSources({ coverOrigin: COVERS }) },
+          { provide: ALLOWED_COVER_ORIGINS, useValue: { ...COVER_ORIGINS, eisbn: [COVERS] } },
+        ],
+      }),
       startTestApp(testConfig(config)),
     ]);
     ({ cookie } = await signedIn(database.db, 'ala'));
@@ -68,6 +77,23 @@ describe('lookups over HTTP', () => {
     expect(Candidate.parse(await read.json())).toMatchObject({
       ref: candidates[0].ref,
       detail: 'full',
+    });
+  });
+
+  it('answers where the cover of a candidate is, and null for one without', async () => {
+    const withCover = await call(fake, 'GET', '/lookups/candidates/bn:b0000006108474/cover');
+    expect(withCover.status).toBe(200);
+    expect(CandidateCover.parse(await withCover.json())).toEqual({
+      url: `${COVERS}/ksiegi-jakubowe.jpg`,
+    });
+
+    const without = await call(fake, 'GET', '/lookups/candidates/discogs:2079845/cover');
+    expect(without.status).toBe(200);
+    expect(CandidateCover.parse(await without.json())).toBeNull();
+
+    expect(await problem(await call(fake, 'GET', '/lookups/candidates/bn:b404/cover'))).toEqual({
+      status: 404,
+      code: 'common.notFound',
     });
   });
 

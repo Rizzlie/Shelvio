@@ -1,6 +1,12 @@
 import type { Clock } from '@shelvio/api/clock';
 import type { Config } from '@shelvio/api/config';
-import { fakeSources, type MetadataSource, type MetadataSources } from '@shelvio/api/lookup/domain';
+import {
+  COVER_ORIGINS,
+  type CoverOrigins,
+  fakeSources,
+  type MetadataSource,
+  type MetadataSources,
+} from '@shelvio/api/lookup/domain';
 import { LookupModule } from '@shelvio/api/lookup/feature';
 import type { LookupSource } from '@shelvio/shared/contracts';
 import { APP_CONFIG } from '../app-config';
@@ -42,9 +48,22 @@ export const metadataSourcesProvider = {
   useFactory: (config: Config): MetadataSources => SOURCES[config.LOOKUP_SOURCES](),
 };
 
-/** Metadata Lookup, wired to the chosen sources, behind Identity's session guard. */
+/** Injection token for where covers may be fetched from ({@link CoverOrigins}). */
+export const ALLOWED_COVER_ORIGINS = Symbol('ALLOWED_COVER_ORIGINS');
+
+/** The live sources' origins, whatever `LOOKUP_SOURCES`: only the e2e entrypoint replaces them. */
+export const coverOriginsProvider = { provide: ALLOWED_COVER_ORIGINS, useValue: COVER_ORIGINS };
+
+/**
+ * Metadata Lookup, wired to the chosen sources and cover origins, behind Identity's session
+ * guard.
+ */
 export const lookupModule = LookupModule.forRootAsync({
   imports: [identityModule],
-  inject: [METADATA_SOURCES, CLOCK],
-  useFactory: (sources: MetadataSources, clock: Clock) => ({ sources, clock }),
+  inject: [METADATA_SOURCES, ALLOWED_COVER_ORIGINS, CLOCK],
+  useFactory: (sources: MetadataSources, coverOrigins: CoverOrigins, clock: Clock) => ({
+    sources,
+    coverOrigins,
+    clock,
+  }),
 });

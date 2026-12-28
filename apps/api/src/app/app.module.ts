@@ -16,7 +16,13 @@ import { ProblemDetailsFilter } from './http/problem-details.filter';
 import { googleOidcProvider, identityModule } from './identity/identity.wiring';
 import { DailyJobsRunner, dailyJobsProvider } from './jobs/daily-jobs';
 import { loggerOptions } from './logging/logger-options';
-import { lookupModule, METADATA_SOURCES, metadataSourcesProvider } from './lookup/lookup.wiring';
+import {
+  ALLOWED_COVER_ORIGINS,
+  coverOriginsProvider,
+  lookupModule,
+  METADATA_SOURCES,
+  metadataSourcesProvider,
+} from './lookup/lookup.wiring';
 import { FILE_STORAGE, fileStorageProvider, mediaModule } from './media/media.wiring';
 
 export interface AppModuleOptions {
@@ -54,12 +60,20 @@ export class AppModule {
         googleOidcProvider,
         fileStorageProvider,
         metadataSourcesProvider,
+        coverOriginsProvider,
         ...(dailyJobs ? [dailyJobsProvider, DailyJobsRunner] : []),
         { provide: APP_FILTER, useClass: ProblemDetailsFilter },
         { provide: APP_GUARD, useClass: OriginGuard },
         { provide: APP_PIPE, useClass: ContractValidationPipe },
       ],
-      exports: [APP_CONFIG, CLOCK, googleOidcProvider.provide, FILE_STORAGE, METADATA_SOURCES],
+      exports: [
+        APP_CONFIG,
+        CLOCK,
+        googleOidcProvider.provide,
+        FILE_STORAGE,
+        METADATA_SOURCES,
+        ALLOWED_COVER_ORIGINS,
+      ],
       controllers: [AppController, HealthController],
     };
   }

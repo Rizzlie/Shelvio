@@ -1111,6 +1111,7 @@ describe('catalog', () => {
         externalIds: { discogs: { releaseId: 1563251, masterId: null } },
         suggestedGenres: [],
         discogsReleaseUrl: 'https://www.discogs.com/release/1563251',
+        discogsImageUrl: null,
         vinyl: {
           ...emptyVinyl,
           label: 'Polskie Nagrania Muza',

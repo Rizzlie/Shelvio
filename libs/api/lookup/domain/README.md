@@ -4,10 +4,11 @@
 
 ## Operations
 
-`new Lookup({ sources, clock, logger })`, where `sources` holds one `MetadataSource` per `LookupSource` (`bn`, `eisbn`, `openlibrary`, `discogs`, `musicbrainz`). Lookups need authentication only, no collection permission.
+`new Lookup({ sources, clock, coverOrigins, logger })`, where `sources` holds one `MetadataSource` per `LookupSource` (`bn`, `eisbn`, `openlibrary`, `discogs`, `musicbrainz`). Lookups need authentication only, no collection permission.
 
 - `searchCandidates(actor, { itemType?, code } | { itemType, query })` → `CandidateSearch`: `summary` candidates and, in the order asked, each source's status (`hit`, `miss`, `failed`, `skipped`). A source that throws or takes too long is `failed`, one that wasn't asked is `skipped`, and the search carries on without it. The web app shows "not found" when there are no candidates and some source said `miss`, and "unavailable" when none did (`searchOutcome`).
 - `getCandidate(ref)` → the `full` candidate behind `ref` (`source:sourceId`), with `suggestedGenres`: the Shelvio genre slugs its source's genres map to (see below). `NotFound('common.notFound')` for a string that isn't a reference or a record its source doesn't have; a failing or skipped source throws its error.
+- `findCover(ref)` → `CandidateCover` (`{ url } | null`): where the candidate's cover is at its source, for the picker to show and for Media to copy on save. See "Covers".
 
 ## Routing (`routing.ts`)
 
@@ -24,6 +25,12 @@
 ## Sources
 
 `MetadataSource` is the seam: `searchByCode`, `searchByText` (answering `SourceResult`s: a `summary` candidate and Discogs' "have"), `getCandidate`, `findCover`. Each gets its input and a `SourceCall`: a `signal` to pass to `fetch`, and `reportRemaining` for a remaining-count header. A 429 or 503 with a `Retry-After` is thrown as `SourceBusy(retryAfterMs)`. One adapter per source parses that source's answers into the shared `Candidate` (tickets 16–20). `getCandidate` answers a `FullRecord`: the candidate and its `genreHints`, the source's own genre names.
+
+## Covers (`cover-plan.ts`, `cover-origins.ts`)
+
+Not every source has covers that may be stored (ADR-0004), so `planCover` names the ones to ask, until one has it: for a Polish ISBN e-ISBN, then Open Library; for any other Open Library; for a vinyl record MusicBrainz, which leads to the Cover Art Archive. The candidate's own source is asked by its record, another one finds the edition by the ISBN-13 or barcode first. A candidate a recent search found isn't read again for this. A source that fails counts as having no cover, and the whole takes at most 12 s (`COVER_BUDGET_MS`).
+
+`COVER_ORIGINS` lists, per source, the origins its covers may come from, redirects included (`https://*.archive.org` is every host under a domain). `findCover` refuses and logs any other URL, and Media checks every redirect against the same list, so a source can't point the server at another host (SSRF). BN has no covers and Discogs' may not be stored, so both lists are empty: a Discogs candidate carries its live picture (`discogsImageUrl`) for the picker only. The e2e entrypoint alone replaces the list, with its loopback fixture server.
 
 ## Throttling and timeouts (`throttled-source.ts`)
 
@@ -54,8 +61,8 @@ One person may search 30 times in any minute (`SEARCHES_PER_PERSON`), answers fr
 
 `suggestGenres(source, hints)` maps a record's genre hints onto Shelvio genre slugs with in-code tables (map ticket 06): Discogs genres by exact name, a deciding style replacing the broad genre (Rock + Heavy Metal → `metal`; `rock` kept only beside a plainly rock style such as Hard Rock; "Folk, World, & Country" without a deciding style → `folk`); MusicBrainz genres by exact name; Open Library subjects by keyword rules over normalised text (lowercase, no diacritics; whole words, or a stem such as `fantast*` starting a word). BN and e-ISBN gain their tables with their adapters. Unmatched values are dropped and logged through `logger.log`; source genre names never leave the module.
 
-`FakeSource` answers from a scripted list of `FakeRecord`s (built with `fakeBook` and `fakeVinyl`), failing on chosen inputs or always, slowly, as a 429 with a `Retry-After`, or reporting how many requests are left (`FakeBehaviour`). Tests use it directly. `fakeSources()` is the scripted catalogue behind `LOOKUP_SOURCES=fake`, with a code or text for every case the spec lists (`FAKE_CATALOGUE`: a Polish ISBN in BN, two BN printings, an e-ISBN-only ISBN, a foreign ISBN in Open Library, a book text, a vinyl barcode with several pressings and a near match, a vinyl text, a metal record whose styles suggest two genres, a MusicBrainz-only barcode, codes nobody knows, and inputs every source fails on). A `FakeRecord` may carry `genreHints`, its source's genres by their own names.
+`FakeSource` answers from a scripted list of `FakeRecord`s (built with `fakeBook` and `fakeVinyl`), failing on chosen inputs or always, slowly, as a 429 with a `Retry-After`, or reporting how many requests are left (`FakeBehaviour`). Tests use it directly. `fakeSources()` is the scripted catalogue behind `LOOKUP_SOURCES=fake`, with a code or text for every case the spec lists (`FAKE_CATALOGUE`: a Polish ISBN in BN, two BN printings, an e-ISBN-only ISBN, a foreign ISBN in Open Library, a book text, a vinyl barcode with several pressings and a near match, a vinyl text, a metal record whose styles suggest two genres, a MusicBrainz-only barcode, codes nobody knows, and inputs every source fails on). A `FakeRecord` may carry `genreHints`, its source's genres by their own names, and a `cover`. `fakeSources({ coverOrigin })` gives three records covers on the e2e fixture server, one of which never answers; without an origin none has one.
 
 ## Tests
 
-`lookup.spec.ts` runs the operations over fake sources: routing for every kind of input, stopping at the first hit, two BN printings, text ordering and the ISBN collapse, the exact barcode filter and "have" ordering, the MusicBrainz fallback, the statuses, and the genres a full candidate suggests. `resilience.spec.ts` runs them on Vitest's fake time: the cache, waiting and skipping by rate, the remaining count, benching, timeouts, the 12 s budget and the limit per person. `genre-suggestions.spec.ts` covers the mapping tables: Discogs' deciding styles, MusicBrainz names, Open Library keyword rules and unmatched values dropped. Run `nx test api-lookup-domain`.
+`lookup.spec.ts` runs the operations over fake sources: routing for every kind of input, stopping at the first hit, two BN printings, text ordering and the ISBN collapse, the exact barcode filter and "have" ordering, the MusicBrainz fallback, the statuses, the genres a full candidate suggests, and which source's cover is found. `cover-origins.spec.ts` covers what the origins let through. `resilience.spec.ts` runs them on Vitest's fake time: the cache, waiting and skipping by rate, the remaining count, benching, timeouts, the 12 s budget and the limit per person. `genre-suggestions.spec.ts` covers the mapping tables: Discogs' deciding styles, MusicBrainz names, Open Library keyword rules and unmatched values dropped. Run `nx test api-lookup-domain`.

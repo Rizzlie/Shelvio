@@ -1,5 +1,5 @@
 import type { Clock } from '@shelvio/api/clock';
-import type { LookupSource } from '@shelvio/shared/contracts';
+import type { Candidate, LookupSource } from '@shelvio/shared/contracts';
 import type { SourceAnswers, SourceOperation, SourceRequest } from './metadata-source';
 
 /** How long an answer is kept: minutes only (ADR-0004). */
@@ -20,8 +20,14 @@ const NORMALISE = {
   findCover: asIs,
 } as const satisfies Record<SourceOperation, (input: string) => string>;
 
+type Answer = SourceAnswers[SourceOperation];
+
+/** Only searches answer a list. */
+const isSearchAnswer = (answer: Answer): answer is SourceAnswers['searchByCode'] =>
+  Array.isArray(answer);
+
 interface Entry {
-  readonly answer: SourceAnswers[SourceOperation];
+  readonly answer: Answer;
   readonly expiresAt: number;
 }
 
@@ -51,6 +57,16 @@ export class AnswerCache {
     const answer = await ask();
     this.put(key, { answer, expiresAt: this.now() + CACHE_TTL_MS });
     return answer;
+  }
+
+  /** The candidate behind `ref` as a kept search answered it, so its source isn't asked again. */
+  found(ref: string): Candidate | undefined {
+    for (const { answer, expiresAt } of this.entries.values()) {
+      if (!isSearchAnswer(answer) || expiresAt <= this.now()) continue;
+      const result = answer.find(({ candidate }) => candidate.ref === ref);
+      if (result) return result.candidate;
+    }
+    return undefined;
   }
 
   /** Puts an entry last, as the one just used, and drops the first when there are too many. */

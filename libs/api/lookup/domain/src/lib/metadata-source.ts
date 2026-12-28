@@ -25,7 +25,7 @@ export interface SourceAnswers {
   searchByText: readonly SourceResult[];
   /** One of its records in full, by its source ID, or `null` when it has no such record. */
   getCandidate: FullRecord | null;
-  /** Where the record's cover may be fetched from, or `null` when it has none (ticket 15). */
+  /** Where the record's cover is, at one of the source's `CoverOrigins`, or `null` for none. */
   findCover: { url: string } | null;
 }
 export type SourceOperation = keyof SourceAnswers;

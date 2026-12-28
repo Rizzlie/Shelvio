@@ -4,7 +4,7 @@ import { Collections } from '@shelvio/api/collections/domain';
 import { users } from '@shelvio/api/db';
 import { useTestDatabase } from '@shelvio/api/db/testing';
 import type { Actor } from '@shelvio/api/identity/domain';
-import { FakeSource, Lookup } from '@shelvio/api/lookup/domain';
+import { COVER_ORIGINS, FakeSource, Lookup } from '@shelvio/api/lookup/domain';
 import { Media } from '@shelvio/api/media/domain';
 import { InMemoryFileStorage } from '@shelvio/api/media/domain/testing';
 import { CreateItem, type CreateItemRequest } from '@shelvio/shared/contracts';
@@ -65,6 +65,7 @@ describe('Catalog: findDuplicates', () => {
           musicbrainz: empty,
         },
         clock,
+        coverOrigins: COVER_ORIGINS,
         logger: { log: () => undefined },
       }),
     });

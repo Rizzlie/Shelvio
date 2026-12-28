@@ -64,6 +64,7 @@ describe('candidateRow', () => {
       title: 'Astigmatic',
       itemType: 'vinyl',
       discogsReleaseUrl: 'https://www.discogs.com/release/9183326',
+      discogsImageUrl: null,
       creators: [
         { name: 'Krzysztof Komeda Quintet', sortName: null, role: 'artist', sourceKey: '1' },
       ],
@@ -100,6 +101,7 @@ describe('candidateRow', () => {
       title: 'Nowe sytuacje',
       itemType: 'vinyl',
       discogsReleaseUrl: null,
+      discogsImageUrl: null,
       vinyl: { ...vinyl, catalogueNumber: 'PNCD 001' },
     };
     expect(candidateRow(candidate)).toEqual({
