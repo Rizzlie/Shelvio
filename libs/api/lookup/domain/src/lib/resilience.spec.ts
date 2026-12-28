@@ -1,4 +1,5 @@
 import { systemClock } from '@shelvio/api/clock';
+import { NotFound } from '@shelvio/api/errors';
 import {
   type CandidateSearch,
   LookupSource,
@@ -49,6 +50,14 @@ const vinyl = (query: string): SearchCandidatesRequest => ({ itemType: 'vinyl', 
 const statuses = ({ sources }: CandidateSearch) =>
   sources.map(({ source, status }) => `${source} ${status}`);
 
+let records = 0;
+/** Asks `source` for a record nobody asked for before, so the cache can't answer. */
+const readFrom = (lookup: Lookup, source: LookupSource) =>
+  lookup.getCandidate(`${source}:unknown-${++records}`).catch((error: unknown) => {
+    if (error instanceof NotFound) return 'missing';
+    throw error;
+  });
+
 /** Whether `work` has settled, once everything due by now has run. */
 async function settled(work: Promise<unknown>): Promise<boolean> {
   let done = false;
@@ -66,10 +75,94 @@ describe('Lookup under load and outages', () => {
     vi.useRealTimers();
   });
 
+  describe('the cache', () => {
+    const MINUTE = 60_000;
+
+    it('answers the same search again without asking the source, for 10 minutes', async () => {
+      const { lookup, sources } = lookupWith();
+      const asked = vi.spyOn(sources.bn, 'searchByCode');
+      const first = await search(lookup, isbn(POLISH));
+
+      await vi.advanceTimersByTimeAsync(10 * MINUTE - 1);
+      // The same ISBN, typed another way.
+      expect(await search(lookup, isbn('978-83-08-04918-1'))).toEqual(first);
+      expect(asked).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await search(lookup, isbn(POLISH))).toEqual(first);
+      expect(asked).toHaveBeenCalledTimes(2);
+    });
+
+    it('takes a text in another case and spacing as the same search', async () => {
+      const { lookup, sources } = lookupWith();
+      const asked = vi.spyOn(sources.discogs, 'searchByText');
+
+      await search(lookup, vinyl('Krzysztof  Astigmatic'));
+      await search(lookup, vinyl('krzysztof astigmatic'));
+      await search(lookup, vinyl('astigmatic'));
+
+      expect(asked).toHaveBeenCalledTimes(2);
+    });
+
+    it('remembers a miss, of a search and of a record', async () => {
+      const { lookup, sources } = lookupWith();
+      const searched = vi.spyOn(sources.bn, 'searchByCode');
+      const read = vi.spyOn(sources.bn, 'getCandidate');
+
+      for (let round = 0; round < 2; round++) {
+        expect(statuses(await search(lookup, isbn('9788308123454')))[0]).toBe('bn miss');
+        await expect(lookup.getCandidate('bn:b404')).rejects.toBeInstanceOf(NotFound);
+      }
+
+      expect(searched).toHaveBeenCalledTimes(1);
+      expect(read).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks again after a failure', async () => {
+      const { lookup, sources } = lookupWith();
+      vi.spyOn(sources.discogs, 'searchByText').mockRejectedValueOnce(new Error('down'));
+
+      expect(statuses(await search(lookup, vinyl('Astigmatic')))[0]).toBe('discogs failed');
+      expect(statuses(await search(lookup, vinyl('Astigmatic')))).toEqual(['discogs hit']);
+    });
+
+    it('reads a candidate once for the preview and the save, even from a benched source', async () => {
+      const { lookup, sources } = lookupWith({ discogs: { on: ['tłok'], retryAfterMs: MINUTE } });
+      const asked = vi.spyOn(sources.discogs, 'getCandidate');
+      const previewed = await lookup.getCandidate('discogs:1');
+      await search(lookup, vinyl('tłok'));
+
+      expect(await lookup.getCandidate('discogs:1')).toEqual(previewed);
+      expect(asked).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the 1000 answers used last', async () => {
+      const { lookup, sources } = lookupWith();
+      const asked = vi.spyOn(sources.openlibrary, 'getCandidate');
+      const read = async (id: string) => {
+        await lookup.getCandidate(`openlibrary:${id}`).catch(() => undefined);
+        await vi.advanceTimersByTimeAsync(400);
+      };
+      const timesAsked = (id: string) => asked.mock.calls.filter(([input]) => input === id).length;
+
+      await read('first');
+      await read('second');
+      for (let index = 0; index < 998; index++) await read(`OL${index}M`);
+      // Used again, so "second" is now the oldest, and one more answer pushes it out.
+      await read('first');
+      await read('one-more');
+      await read('first');
+      await read('second');
+
+      expect(timesAsked('first')).toBe(1);
+      expect(timesAsked('second')).toBe(2);
+    });
+  });
+
   describe('the limiter', () => {
     it('makes a request over the rate wait for its turn, then asks', async () => {
       const { lookup } = lookupWith();
-      await Promise.all([search(lookup, isbn(POLISH)), search(lookup, isbn(POLISH))]);
+      await Promise.all([readFrom(lookup, 'bn'), readFrom(lookup, 'bn')]);
 
       // BN takes two a second: the third waits for the next second.
       const third = search(lookup, isbn(POLISH));
@@ -82,20 +175,20 @@ describe('Lookup under load and outages', () => {
 
     it('skips a source whose turn is over two seconds away, and asks the next one', async () => {
       const { lookup } = lookupWith();
-      const waiting = Array.from({ length: 6 }, () => search(lookup, isbn(POLISH)));
+      const waiting = Array.from({ length: 6 }, () => readFrom(lookup, 'bn'));
 
       const skipped = search(lookup, isbn(POLISH));
       expect(await settled(skipped)).toBe(true);
       expect(statuses(await skipped)).toEqual(['bn skipped', 'eisbn hit']);
 
       await vi.advanceTimersByTimeAsync(2000);
-      expect((await Promise.all(waiting)).map(statuses)).toEqual(Array(6).fill(['bn hit']));
+      expect(await Promise.all(waiting)).toEqual(Array(6).fill('missing'));
     });
 
     it('takes 60 Discogs requests in any minute, reading candidates included', async () => {
       const { lookup } = lookupWith();
-      await Promise.all(Array.from({ length: 59 }, () => search(lookup, vinyl('Astigmatic'))));
-      await lookup.getCandidate('discogs:1');
+      await Promise.all(Array.from({ length: 59 }, () => readFrom(lookup, 'discogs')));
+      expect(statuses(await search(lookup, vinyl('Astigmat')))).toEqual(['discogs hit']);
 
       expect(statuses(await search(lookup, vinyl('Astigmatic')))).toEqual([
         'discogs skipped',
@@ -110,7 +203,7 @@ describe('Lookup under load and outages', () => {
     it('believes a source that says fewer requests are left', async () => {
       // As after a restart: Discogs still counts what the last process asked.
       const { lookup } = lookupWith({ discogs: { remaining: 0 } });
-      await search(lookup, vinyl('Astigmatic'));
+      await readFrom(lookup, 'discogs');
 
       expect(statuses(await search(lookup, vinyl('Astigmatic')))[0]).toBe('discogs skipped');
 

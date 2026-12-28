@@ -8,8 +8,15 @@ import {
   type SearchCandidates,
   type SourceStatus,
 } from '@shelvio/shared/contracts';
+import { AnswerCache } from './answer-cache';
 import { suggestGenres } from './genre-suggestions';
-import type { MetadataSources, SourceResult } from './metadata-source';
+import type {
+  MetadataSources,
+  SourceAnswers,
+  SourceOperation,
+  SourceRequest,
+  SourceResult,
+} from './metadata-source';
 import { type PlanStep, planSearch, type SearchPlan } from './routing';
 import { SEARCH_BUDGET_MS } from './source-policies';
 import { SourceSkipped, ThrottledSource } from './throttled-source';
@@ -23,7 +30,7 @@ export interface LookupLogger {
 export interface LookupDependencies {
   /** One adapter per source: the real ones, or the fakes (`LOOKUP_SOURCES`). */
   sources: MetadataSources;
-  /** Paces the sources; tests move it. */
+  /** Paces the sources and ages the cache; tests move it. */
   clock: Clock;
   /** Where unmapped source genres go. */
   logger: LookupLogger;
@@ -40,12 +47,16 @@ const notFound = () => new NotFound('common.notFound');
 /**
  * The Metadata Lookup module's domain operations (ADR-0001), HTTP-agnostic; the REST adapter
  * lives in `@shelvio/api/lookup/feature`. Lookups need no collection permission: anyone signed in
- * may search. Candidates are prefills only (ADR-0004): nothing here is stored.
+ * may search. Candidates are prefills only (ADR-0004): answers are kept in memory for minutes and
+ * never stored.
  */
 export class Lookup {
   private readonly sources: Readonly<Record<LookupSource, ThrottledSource>>;
 
+  private readonly answers: AnswerCache;
+
   constructor(private readonly deps: LookupDependencies) {
+    this.answers = new AnswerCache(deps.clock);
     this.sources = Object.fromEntries(
       LookupSource.options.map((name) => [
         name,
@@ -73,7 +84,7 @@ export class Lookup {
   async getCandidate(ref: string): Promise<Candidate> {
     const parsed = parseCandidateRef(ref);
     if (!parsed) throw notFound();
-    const record = await this.sources[parsed.source].ask({
+    const record = await this.ask(parsed.source, {
       operation: 'getCandidate',
       input: parsed.sourceId,
     });
@@ -85,6 +96,15 @@ export class Lookup {
       );
     }
     return { ...record.candidate, suggestedGenres: [...slugs] };
+  }
+
+  /** The source's answer: a recent one from the cache, else a fresh one, asked at its pace. */
+  private ask<Operation extends SourceOperation>(
+    source: LookupSource,
+    request: SourceRequest<Operation>,
+    budget?: AbortSignal,
+  ): Promise<SourceAnswers[Operation]> {
+    return this.answers.remember(source, request, () => this.sources[source].ask(request, budget));
   }
 
   /** Runs a plan's steps, all of them within `budget`. */
@@ -114,7 +134,7 @@ export class Lookup {
     budget: AbortSignal,
   ): Promise<StepOutcome> {
     try {
-      const results = keep(await this.sources[source].ask(request, budget));
+      const results = keep(await this.ask(source, request, budget));
       return { status: results.length ? 'hit' : 'miss', results };
     } catch (error) {
       return { status: error instanceof SourceSkipped ? 'skipped' : 'failed', results: [] };
