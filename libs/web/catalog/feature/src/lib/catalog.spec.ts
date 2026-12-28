@@ -595,6 +595,30 @@ describe('catalog', () => {
       );
     });
 
+    it('says when the person has the book, once its ISBN is valid, and no longer once it goes', async () => {
+      duplicates = { 'isbn13=9788370541538': [duplicateIn('owned')] };
+      await openAddItem(`/add?collection=${dom.id}`);
+
+      await type('ISBN', '83-7054-153');
+      expect(duplicateChecks).toEqual([]);
+      await type('ISBN', '83-7054-153-4');
+      expect(duplicateNotice()).toEqual({
+        text: 'Masz już tę pozycję w kolekcji Dom Zobacz',
+        href: `/items/${common.id}`,
+      });
+
+      // The ISBN typed for a book says nothing about a record.
+      await (await toggle('Winyl')).check();
+      expect(duplicateNotice()).toBeNull();
+      await (await toggle('Książka')).check();
+      expect(duplicateNotice()).not.toBeNull();
+
+      await type('ISBN', '');
+      expect(duplicateNotice()).toBeNull();
+      // Asked once more after the switch, never for a part of an ISBN.
+      expect(new Set(duplicateChecks)).toEqual(new Set(['isbn13=9788370541538']));
+    });
+
     it('numbers the sections in the index and ticks each one filled in without errors', async () => {
       await openAddItem(`/add?collection=${dom.id}`);
       const index = () =>
@@ -1409,6 +1433,22 @@ describe('catalog', () => {
           },
         );
 
+        it('says so in "Edytuj szczegóły" too, by the candidate’s release', async () => {
+          duplicates = { 'discogsReleaseId=1563251': [duplicateIn('owned')] };
+          await openSearch(`/add?collection=${plyty.id}&itemType=vinyl`);
+          searchFor('Komeda Astigmatic');
+          await answerSearch(
+            { candidates: [astigmatic], sources: [{ source: 'discogs', status: 'hit' }] },
+            { ...astigmatic, detail: 'full' },
+          );
+          press('Edytuj szczegóły');
+          await formFilledIn();
+
+          await vi.waitFor(() =>
+            expect(duplicateNotice()?.text).toBe('Masz już tę pozycję w kolekcji Dom Zobacz'),
+          );
+        });
+
         it('says nothing about a book the person has not got', async () => {
           await previewBieguni();
 
@@ -2198,6 +2238,31 @@ describe('catalog', () => {
       await answerCollections([dom, plyty]);
       expect(await overlay.getAllHarnesses(MatDialogHarness)).toEqual([]);
       api.expectNone({ method: 'GET', url: `/api/items/${saved.id}` });
+    });
+
+    it('checks for other copies of the edition, leaving out the item itself', async () => {
+      const query = `isbn13=9788370541538&excludeItemId=${saved.id}`;
+      duplicates = { [query]: [{ ...duplicateIn('wanted'), itemId: gift.id }] };
+      await openItemAt(editUrl, saved);
+
+      expect(duplicateChecks).toEqual([query]);
+      expect(duplicateNotice()).toEqual({
+        text: 'Ta pozycja jest na liście życzeń w kolekcji Dom Zobacz',
+        href: `/items/${gift.id}`,
+      });
+    });
+
+    it('checks a saved record by its release, leaving out the item itself', async () => {
+      await openItemAt(editUrl, {
+        ...common,
+        itemType: 'vinyl',
+        title: 'Astigmatic',
+        externalIds: { discogs: { releaseId: 1563251, masterId: null } },
+        vinyl: emptyVinyl,
+      });
+
+      expect(duplicateChecks).toEqual([`discogsReleaseId=1563251&excludeItemId=${saved.id}`]);
+      expect(duplicateNotice()).toBeNull();
     });
 
     it('brings back a wanted item’s kept price and date when it is switched to Mam', async () => {

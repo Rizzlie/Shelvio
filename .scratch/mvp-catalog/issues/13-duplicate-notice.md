@@ -4,11 +4,11 @@
 
 **Blocked by:** 11 (Lookup tracer: Szukaj with fake sources).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `findDuplicates(actor, { isbn13 | discogsReleaseId | musicbrainzReleaseId }, excludeItemId?)` → `GET /duplicates`: non-deleted items in non-deleted collections from `listCollectionsWhere(actor, 'item:edit')`; books by ISBN-13, vinyl by Discogs or MusicBrainz release ID; never by title or vinyl barcode.
-- [ ] Preview notice: owned match first, "Masz już tę pozycję w kolekcji …", else wanted match, "Ta pozycja jest na liście życzeń w kolekcji …", each with "Zobacz" to that item.
-- [ ] Full form (add and edit): the same check once a valid ISBN is entered (excluding the edited item), and for items prefilled from a candidate by its release IDs.
-- [ ] Never blocks saving.
-- [ ] Domain tests: ISBN and release matches, owned-before-wanted ordering available to the UI, deleted items and deleted collections excluded, `excludeItemId`, another user's items not matched, titles and barcodes ignored.
-- [ ] E2E: adding the same ISBN twice shows the notice, and the second save still succeeds.
+- [x] `findDuplicates(actor, { isbn13 | discogsReleaseId | musicbrainzReleaseId }, excludeItemId?)` → `GET /duplicates`: non-deleted items in non-deleted collections from `listCollectionsWhere(actor, 'item:edit')`; books by ISBN-13, vinyl by Discogs or MusicBrainz release ID; never by title or vinyl barcode.
+- [x] Preview notice: owned match first, "Masz już tę pozycję w kolekcji …", else wanted match, "Ta pozycja jest na liście życzeń w kolekcji …", each with "Zobacz" to that item.
+- [x] Full form (add and edit): the same check once a valid ISBN is entered (excluding the edited item), and for items prefilled from a candidate by its release IDs.
+- [x] Never blocks saving.
+- [x] Domain tests: ISBN and release matches, owned-before-wanted ordering available to the UI, deleted items and deleted collections excluded, `excludeItemId`, another user's items not matched, titles and barcodes ignored.
+- [x] E2E: adding the same ISBN twice shows the notice, and the second save still succeeds.

@@ -1,6 +1,6 @@
 @if (editing()) {
 <form (submit)="saveEdited($event)">
-  <app-item-form-fields [form]="candidateForm" />
+  <app-item-form-fields [form]="candidateForm" [externalIds]="candidateIds()" />
   <app-save-bar [form]="candidateForm" (cancelled)="editing.set(false)" />
 </form>
 } @else {

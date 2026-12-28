@@ -34,6 +34,8 @@ export interface ItemTypeForm<T extends ItemType, M> {
   readonly schema: (path: SchemaPathTree<M>) => void;
   /** The type's part of the request, from what the form holds. */
   readonly toRequest: (model: M) => ItemTypeRequest<T>;
+  /** The ISBN-13 the fields hold, `null` without a valid one; for a type that has ISBNs. */
+  readonly isbn13?: (model: M) => string | null;
   /** The type's fields holding a saved item's details, for "Edytuj pozycję". */
   readonly fromDetails: (details: SavedDetails<T>) => M;
   /** The type's fields in the "Szczegóły" section. */

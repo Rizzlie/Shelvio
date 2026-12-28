@@ -4,6 +4,13 @@ import { expect, test } from './fixtures';
 import { addByHand, saveAndView } from './item-form';
 import { itemAction } from './item-page';
 
+/** A valid ISBN-13 no other test uses: the tests of one run share the owner's collections. */
+function uniqueIsbn(): string {
+  const twelve = `978${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
+  const sum = [...twelve].reduce((total, digit, i) => total + Number(digit) * (i % 2 ? 3 : 1), 0);
+  return `${twelve}${(10 - (sum % 10)) % 10}`;
+}
+
 /** Adds a book by hand to the collection on screen and opens its page. */
 async function addBook(page: Page, collection: string, title: string) {
   await addByHand(page);
@@ -120,4 +127,36 @@ test('the owner marks a wanted book owned with a price and sees it on its page',
   await owner.reload();
   await expect(owner.locator('section.card')).toContainText('54,90 zł');
   await expect(owner.getByRole('button', { name: 'Mam to' })).toHaveCount(0);
+});
+
+test('the owner is told an ISBN is already in a collection, and still adds it again', async ({
+  actors,
+}) => {
+  const owner = await actors.login('owner');
+  const collection = uniqueName('Półka');
+  const collectionUrl = await createCollection(owner, collection);
+  const isbn = uniqueIsbn();
+  const notice = owner.getByText(`Masz już tę pozycję w kolekcji ${collection}`);
+
+  await addByHand(owner);
+  await owner.getByLabel('Tytuł', { exact: true }).fill('Solaris');
+  await owner.getByLabel('ISBN', { exact: true }).fill(isbn);
+  await owner.getByRole('button', { name: 'Zapisz' }).click();
+  await expect(owner.getByText(`Dodano do kolekcji ${collection}`)).toBeVisible();
+  await expect(owner.getByLabel('Tytuł', { exact: true })).toHaveValue('');
+  await expect(notice).toHaveCount(0);
+
+  await owner.getByLabel('Tytuł', { exact: true }).fill('Solaris (drugi egzemplarz)');
+  await owner.getByLabel('ISBN', { exact: true }).fill(isbn);
+  await expect(notice).toBeVisible();
+  await saveAndView(owner, collection);
+  await expect(
+    owner.getByRole('heading', { name: 'Solaris (drugi egzemplarz)', level: 1 }),
+  ).toBeVisible();
+
+  await owner.goto(collectionUrl);
+  await expect(owner.locator('ul.items .name')).toHaveText([
+    'Solaris (drugi egzemplarz)',
+    'Solaris',
+  ]);
 });
