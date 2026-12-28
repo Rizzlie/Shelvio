@@ -5,7 +5,7 @@ import type { MetadataSources } from './metadata-source';
 /*
  * The scripted catalogue behind `LOOKUP_SOURCES=fake` (spec "Metadata Lookup", fake sources):
  * what local work without network and the e2e tests search. Every case the spec lists has its
- * code here; covers join with ticket 15. Some records carry their source's genres, which suggest
+ * code here. Some records carry their source's genres, which suggest
  * Shelvio genres: Dune (Science fiction), the Komeda pressings (Jazz), TSA (Metal and Rock).
  */
 
@@ -326,11 +326,36 @@ const failures = {
   on: [FAKE_CATALOGUE.failingIsbn, FAKE_CATALOGUE.failingBarcode, FAKE_CATALOGUE.failingQuery],
 };
 
+/**
+ * The records with a cover, by reference: its path on the e2e fixture server, which never answers
+ * `/never.jpg`. "Księgi Jakubowe" from BN gets e-ISBN's.
+ */
+const COVER_PATHS: Readonly<Record<string, string>> = {
+  [`eisbn:${FAKE_CATALOGUE.polishIsbn}`]: '/ksiegi-jakubowe.jpg',
+  [`eisbn:${FAKE_CATALOGUE.eIsbnOnlyIsbn}`]: '/never.jpg',
+  'openlibrary:OL26242482M': '/dune.jpg',
+};
+
+export interface FakeSourcesOptions {
+  /** The origin of the server with the records' covers; without one, no record has a cover. */
+  readonly coverOrigin?: string;
+}
+
 /** The scripted catalogue, one fake per source: what `LOOKUP_SOURCES=fake` wires. */
-export const fakeSources = (): MetadataSources => ({
-  bn: new FakeSource(bn, failures),
-  eisbn: new FakeSource(eisbn, failures),
-  openlibrary: new FakeSource(openlibrary, failures),
-  discogs: new FakeSource(discogs, failures),
-  musicbrainz: new FakeSource(musicbrainz, failures),
-});
+export function fakeSources({ coverOrigin }: FakeSourcesOptions = {}): MetadataSources {
+  const source = (records: readonly FakeRecord[]) =>
+    new FakeSource(
+      records.map((record) => {
+        const path = COVER_PATHS[record.candidate.ref];
+        return coverOrigin && path ? { ...record, cover: `${coverOrigin}${path}` } : record;
+      }),
+      failures,
+    );
+  return {
+    bn: source(bn),
+    eisbn: source(eisbn),
+    openlibrary: source(openlibrary),
+    discogs: source(discogs),
+    musicbrainz: source(musicbrainz),
+  };
+}

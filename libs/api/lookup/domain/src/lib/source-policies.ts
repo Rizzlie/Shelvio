@@ -23,3 +23,6 @@ export const MAX_WAIT_MS = 2000;
 
 /** The longest a whole search takes, whatever its sources do. */
 export const SEARCH_BUDGET_MS = 12_000;
+
+/** The longest looking for one cover takes, whatever its sources do. */
+export const COVER_BUDGET_MS = 12_000;

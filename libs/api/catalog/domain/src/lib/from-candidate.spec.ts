@@ -5,6 +5,7 @@ import { useTestDatabase } from '@shelvio/api/db/testing';
 import { ValidationFailed } from '@shelvio/api/errors';
 import type { Actor } from '@shelvio/api/identity/domain';
 import {
+  COVER_ORIGINS,
   type FakeRecord,
   FakeSource,
   fakeBook,
@@ -55,6 +56,7 @@ describe('Catalog: saving from a candidate', () => {
         musicbrainz: source('musicbrainz'),
       },
       clock,
+      coverOrigins: COVER_ORIGINS,
       logger: { log: () => undefined },
     });
     const media = new Media({

@@ -62,6 +62,11 @@ export const Candidate = z.discriminatedUnion('itemType', [
     vinyl: VinylDetails,
     /** The release's page on Discogs, which "Data provided by Discogs." links to. */
     discogsReleaseUrl: z.url().nullable(),
+    /**
+     * The release's picture at Discogs, `null` from any other source. Shown live while choosing a
+     * candidate and never stored (ADR-0004).
+     */
+    discogsImageUrl: z.url().nullable(),
   }),
 ]);
 export type Candidate = z.infer<typeof Candidate>;
@@ -102,6 +107,14 @@ export type CandidateSearch = z.infer<typeof CandidateSearch>;
 /** `GET /api/lookups/candidates/{ref}`. */
 export const CandidateParams = z.object({ ref: CandidateRef });
 export type CandidateParams = z.infer<typeof CandidateParams>;
+
+/**
+ * The answer to `GET /api/lookups/candidates/{ref}/cover`: where the candidate's cover is at its
+ * source, for the browser to load while choosing, or `null` when no source has one. Saving copies
+ * the cover from the reference; the web app never sends this URL back.
+ */
+export const CandidateCover = z.object({ url: z.url() }).nullable();
+export type CandidateCover = z.infer<typeof CandidateCover>;
 
 /**
  * What a search came to, for the page: candidates `found`; `notFound` when there are none and some

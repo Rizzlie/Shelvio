@@ -74,7 +74,7 @@ const byText = (source: LookupSource, query: string, keep: PlanStep['keep']): Pl
 });
 
 /** A Polish ISBN (978-83…, or 83… as ISBN-10). */
-const isPolish = (isbn13: string) => isbn13.startsWith('97883');
+export const isPolish = (isbn13: string) => isbn13.startsWith('97883');
 
 /**
  * Polish ISBNs: BN, then e-ISBN, then Open Library; others: Open Library, then BN. The first

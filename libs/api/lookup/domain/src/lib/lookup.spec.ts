@@ -8,6 +8,7 @@ import {
   type SearchCandidatesRequest,
   searchOutcome,
 } from '@shelvio/shared/contracts';
+import { COVER_ORIGINS } from './cover-origins';
 import { type FakeRecord, FakeSource, fakeBook, fakeVinyl } from './fake-source';
 import { Lookup } from './lookup';
 import type { MetadataSources } from './metadata-source';
@@ -26,6 +27,7 @@ function lookupWith(script: Script, logged: string[] = []): Lookup {
   return new Lookup({
     sources,
     clock: systemClock,
+    coverOrigins: COVER_ORIGINS,
     logger: { log: (message) => logged.push(message) },
   });
 }
@@ -334,6 +336,111 @@ describe('Lookup', () => {
 
       expect((await lookup.getCandidate('bn:b1')).suggestedGenres).toEqual([]);
       expect(logged).toEqual([]);
+    });
+  });
+
+  describe('findCover', () => {
+    const E_ISBN_COVER = 'https://e-isbn.pl/IsbnWeb/record/show_cover.jpg?picture_id=1';
+    const OPEN_LIBRARY_COVER = 'https://covers.openlibrary.org/b/id/1-L.jpg';
+    const ARCHIVE_COVER = 'https://coverartarchive.org/release/mb-1/front-1200';
+    const BARCODE = '5901234123457';
+    const withCover = (record: FakeRecord, cover: string): FakeRecord => ({ ...record, cover });
+    const eisbn = withCover(book(`eisbn:${POLISH}`, POLISH), E_ISBN_COVER);
+    const openlibrary = (isbn13: string | null) =>
+      withCover(book('openlibrary:OL1M', isbn13), OPEN_LIBRARY_COVER);
+
+    it.each<[string, string, Script, string | null]>([
+      [
+        'a Polish book from e-ISBN before Open Library',
+        'bn:b1',
+        { bn: [book('bn:b1', POLISH)], eisbn: [eisbn], openlibrary: [openlibrary(POLISH)] },
+        E_ISBN_COVER,
+      ],
+      [
+        'a Polish book e-ISBN has no cover of from Open Library',
+        `eisbn:${POLISH}`,
+        { eisbn: [book(`eisbn:${POLISH}`, POLISH)], openlibrary: [openlibrary(POLISH)] },
+        OPEN_LIBRARY_COVER,
+      ],
+      [
+        'a book from the next source when one fails',
+        'bn:b1',
+        { bn: [book('bn:b1', POLISH)], eisbn: FAILS_ALWAYS, openlibrary: [openlibrary(POLISH)] },
+        OPEN_LIBRARY_COVER,
+      ],
+      [
+        'a book without an ISBN from its own record',
+        'openlibrary:OL1M',
+        { openlibrary: [openlibrary(null)] },
+        OPEN_LIBRARY_COVER,
+      ],
+      [
+        'a Discogs pressing from the Cover Art Archive, by its barcode',
+        'discogs:1',
+        {
+          discogs: [pressing('discogs:1', BARCODE, 1)],
+          musicbrainz: [
+            withCover(
+              { ...pressing('musicbrainz:near', '5901234123464', 0), codes: [BARCODE] },
+              'https://coverartarchive.org/release/near/front-1200',
+            ),
+            withCover(pressing('musicbrainz:mb-1', BARCODE, 0), ARCHIVE_COVER),
+          ],
+        },
+        ARCHIVE_COVER,
+      ],
+      [
+        'nothing for a BN book without an ISBN',
+        'bn:b1',
+        { bn: [book('bn:b1', null)], eisbn: [eisbn], openlibrary: [openlibrary(POLISH)] },
+        null,
+      ],
+      ['nothing when no source has one', 'bn:b1', { bn: [book('bn:b1', POLISH)] }, null],
+    ])('finds the cover of %s', async (_, ref, script, url) => {
+      expect(await lookupWith(script).findCover(ref)).toEqual(url && { url });
+    });
+
+    it("never gives Discogs' own picture, which may not be stored", async () => {
+      const image = 'https://i.discogs.com/picture.jpeg';
+      const record: FakeRecord = {
+        candidate: fakeVinyl(
+          { ref: 'discogs:1', title: 'Astigmatic', discogsImageUrl: image },
+          { barcode: BARCODE },
+        ),
+        cover: image,
+      };
+
+      expect(await lookupWith({ discogs: [record] }).findCover('discogs:1')).toBeNull();
+    });
+
+    it('refuses a URL outside its source’s origins, logs it, and asks the next source', async () => {
+      const logged: string[] = [];
+      const lookup = lookupWith(
+        {
+          eisbn: [withCover(book(`eisbn:${POLISH}`, POLISH), 'http://127.0.0.1:9000/x.jpg')],
+          openlibrary: [openlibrary(POLISH)],
+        },
+        logged,
+      );
+
+      expect(await lookup.findCover(`eisbn:${POLISH}`)).toEqual({ url: OPEN_LIBRARY_COVER });
+      expect(logged).toEqual([
+        'Refused a cover from eisbn outside its origins: http://127.0.0.1:9000/x.jpg',
+      ]);
+    });
+
+    it('does not read a candidate again that a search has just found', async () => {
+      const bn = new FakeSource([book('bn:b1', POLISH)]);
+      const read = vi.spyOn(bn, 'getCandidate');
+      const lookup = lookupWith({ bn, eisbn: [eisbn] });
+      await search(lookup, { itemType: 'book', code: POLISH });
+
+      expect(await lookup.findCover('bn:b1')).toEqual({ url: E_ISBN_COVER });
+      expect(read).not.toHaveBeenCalled();
+    });
+
+    it('is NotFound for an unknown candidate', async () => {
+      await expect(lookupWith({}).findCover('bn:missing')).rejects.toBeInstanceOf(NotFound);
     });
   });
 });

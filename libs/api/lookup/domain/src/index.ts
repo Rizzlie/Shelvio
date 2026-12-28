@@ -1,3 +1,4 @@
+export * from './lib/cover-origins';
 export * from './lib/fake-catalogue';
 export * from './lib/fake-source';
 export type { GenreHints } from './lib/genre-suggestions';

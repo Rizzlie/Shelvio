@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Res, UseGuards } from '@nestjs/common';
 import { type Actor, CurrentActor, SessionGuard } from '@shelvio/api/auth';
 import { Lookup } from '@shelvio/api/lookup/domain';
 import {
@@ -7,6 +7,7 @@ import {
   type CandidateSearch,
   SearchCandidates,
 } from '@shelvio/shared/contracts';
+import type { Response } from 'express';
 import { createZodDto } from 'nestjs-zod';
 import type * as z from 'zod';
 
@@ -42,5 +43,15 @@ export class LookupsController {
   @Get('candidates/:ref')
   candidate(@Param() { ref }: CandidateParamsDto): Promise<Candidate> {
     return this.lookup.getCandidate(ref);
+  }
+
+  /**
+   * Where the candidate's cover is at its source (`CandidateCover`), `null` when it has none; 404
+   * `common.notFound` for an unknown candidate. Written as JSON here, since Nest answers a returned
+   * `null` with an empty body.
+   */
+  @Get('candidates/:ref/cover')
+  async cover(@Param() { ref }: CandidateParamsDto, @Res() response: Response): Promise<void> {
+    response.json(await this.lookup.findCover(ref));
   }
 }

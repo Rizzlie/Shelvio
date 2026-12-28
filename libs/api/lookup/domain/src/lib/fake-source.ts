@@ -20,6 +20,8 @@ export interface FakeRecord {
    * barcode.
    */
   readonly codes?: readonly string[];
+  /** Where its cover is; none by default. */
+  readonly cover?: string;
   /** The source's genres for it, by their own names; none by default. */
   readonly genreHints?: GenreHints;
 }
@@ -91,9 +93,7 @@ export class FakeSource implements MetadataSource {
 
   async getCandidate(sourceId: string, call: SourceCall): Promise<FullRecord | null> {
     await this.behave(sourceId, call);
-    const record = this.records.find(
-      ({ candidate }) => parseCandidateRef(candidate.ref)?.sourceId === sourceId,
-    );
+    const record = this.record(sourceId);
     return record
       ? { candidate: { ...record.candidate, detail: 'full' }, genreHints: record.genreHints ?? {} }
       : null;
@@ -101,7 +101,14 @@ export class FakeSource implements MetadataSource {
 
   async findCover(sourceId: string, call: SourceCall): Promise<{ url: string } | null> {
     await this.behave(sourceId, call);
-    return null;
+    const url = this.record(sourceId)?.cover;
+    return url ? { url } : null;
+  }
+
+  private record(sourceId: string): FakeRecord | undefined {
+    return this.records.find(
+      ({ candidate }) => parseCandidateRef(candidate.ref)?.sourceId === sourceId,
+    );
   }
 
   /** Takes its time, reports what is left, and fails when told to. */
@@ -171,7 +178,11 @@ export const fakeVinyl = (
     creators = [],
     externalIds = {},
     discogsReleaseUrl = null,
-  }: FakeCandidateFields & { readonly discogsReleaseUrl?: string | null },
+    discogsImageUrl = null,
+  }: FakeCandidateFields & {
+    readonly discogsReleaseUrl?: string | null;
+    readonly discogsImageUrl?: string | null;
+  },
   vinyl: FakeVinylFields = {},
 ): Candidate => ({
   ref,
@@ -183,6 +194,7 @@ export const fakeVinyl = (
   suggestedGenres: [],
   itemType: 'vinyl',
   discogsReleaseUrl,
+  discogsImageUrl,
   vinyl: {
     label: null,
     catalogueNumber: null,

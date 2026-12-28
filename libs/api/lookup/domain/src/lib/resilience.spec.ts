@@ -8,6 +8,7 @@ import {
   type SearchCandidatesRequest,
   searchOutcome,
 } from '@shelvio/shared/contracts';
+import { COVER_ORIGINS } from './cover-origins';
 import { type FakeBehaviour, FakeSource, fakeBook, fakeVinyl } from './fake-source';
 import { Lookup } from './lookup';
 import { type MetadataSources, SourceBusy } from './metadata-source';
@@ -38,7 +39,12 @@ function lookupWith(behaviour: Partial<Record<LookupSource, FakeBehaviour>> = {}
       new FakeSource([{ candidate: RECORDS[source] }], behaviour[source]),
     ]),
   ) as unknown as MetadataSources;
-  const lookup = new Lookup({ sources, clock: systemClock, logger: { log: () => undefined } });
+  const lookup = new Lookup({
+    sources,
+    clock: systemClock,
+    coverOrigins: COVER_ORIGINS,
+    logger: { log: () => undefined },
+  });
   return { lookup, sources };
 }
 
@@ -353,5 +359,18 @@ describe('Lookup under load and outages', () => {
       expect(statuses(await found)).toEqual(['bn failed', 'openlibrary hit']);
       expect((await found).candidates).toHaveLength(1);
     });
+  });
+
+  it('gives up looking for a cover after 12 seconds, as having none', async () => {
+    const slow = { delayMs: 60_000 };
+    const { lookup } = lookupWith({ eisbn: slow, openlibrary: slow });
+    await search(lookup, isbn(POLISH));
+
+    const cover = lookup.findCover('bn:b1');
+    await vi.advanceTimersByTimeAsync(11_999);
+    expect(await settled(cover)).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(await cover).toBeNull();
   });
 });
