@@ -81,7 +81,11 @@
         [attr.aria-pressed]="row.candidate.ref === lookup.selectedRef()"
         (click)="lookup.select(row.candidate.ref)"
       >
-        <app-item-picture [itemType]="row.candidate.itemType" [title]="row.candidate.title" />
+        <app-item-picture
+          [itemType]="row.candidate.itemType"
+          [title]="row.candidate.title"
+          [sourceUrl]="lookup.pictures().get(row.candidate.ref) ?? null"
+        />
         <span class="text">
           <span class="heading">
             <span class="title">{{ row.candidate.title }}</span>&ngsp; @if (row.year) {

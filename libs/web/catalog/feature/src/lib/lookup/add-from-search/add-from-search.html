@@ -1,6 +1,10 @@
 @if (editing()) {
 <form (submit)="saveEdited($event)">
-  <app-item-form-fields [form]="candidateForm" [externalIds]="candidateIds()" />
+  <app-item-form-fields
+    [form]="candidateForm"
+    [externalIds]="candidateIds()"
+    [coverUrl]="candidateCover()"
+  />
   <app-save-bar [form]="candidateForm" (cancelled)="editing.set(false)" />
 </form>
 } @else {
@@ -9,6 +13,7 @@
   @if (lookup.selected(); as candidate) {
   <app-candidate-preview
     [candidate]="candidate"
+    [picture]="lookup.pictures().get(candidate.ref) ?? null"
     [ownershipStatus]="ownershipStatus()"
     [shelf]="shelf()"
     [collection]="target()"

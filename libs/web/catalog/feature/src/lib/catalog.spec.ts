@@ -1111,7 +1111,7 @@ describe('catalog', () => {
         externalIds: { discogs: { releaseId: 1563251, masterId: null } },
         suggestedGenres: [],
         discogsReleaseUrl: 'https://www.discogs.com/release/1563251',
-        discogsImageUrl: null,
+        discogsImageUrl: 'https://i.discogs.com/astigmatic.jpg',
         vinyl: {
           ...emptyVinyl,
           label: 'Polskie Nagrania Muza',
@@ -1134,10 +1134,28 @@ describe('catalog', () => {
         input.form?.requestSubmit();
       }
 
+      /** Where candidates' covers are, by reference; the others have none. */
+      let covers: Partial<Record<string, string>>;
+      beforeEach(() => (covers = {}));
+
+      /** Answers where the cover of each candidate is, from `covers`. */
+      async function answerCovers(candidates: readonly Candidate[]) {
+        for (const candidate of candidates) {
+          if (candidate.itemType === 'vinyl' && candidate.discogsImageUrl) continue;
+          const url = covers[candidate.ref];
+          await vi.waitFor(() => {
+            harness.fixture.detectChanges();
+            api
+              .expectOne(`/api/lookups/candidates/${encodeURIComponent(candidate.ref)}/cover`)
+              .flush(url ? { url } : null);
+          });
+        }
+      }
+
       /**
-       * Answers the search with `answer`, then the preview's request for the first candidate, which
-       * it shows until another is chosen, with `first` (the summary by default); hands back what
-       * was asked.
+       * Answers the search with `answer`, its covers, then the preview's request for the first
+       * candidate, which it shows until another is chosen, with `first` (the summary by default);
+       * hands back what was asked.
        */
       async function answerSearch(
         answer: CandidateSearch,
@@ -1149,6 +1167,7 @@ describe('catalog', () => {
           body = request.request.body as SearchCandidatesRequest;
           request.flush(answer);
         });
+        await answerCovers(answer.candidates);
         if (first) {
           harness.fixture.detectChanges();
           await answerCandidate(first);
@@ -1263,6 +1282,45 @@ describe('catalog', () => {
         expect(text()).toContain('Wpisz kod z okładki');
       });
 
+      it('shows covers in the rows, the preview and "Edytuj szczegóły", never sending them', async () => {
+        const url = 'https://covers.example.test/bieguni.jpg';
+        covers = { 'bn:b0000004302511': url };
+        /** The pictures under `selector`, by their address; `undefined` is a placeholder only. */
+        const pictures = (selector: string) =>
+          [...root().querySelectorAll(`${selector} app-item-picture`)].map((picture) =>
+            picture.querySelector('img')?.getAttribute('src'),
+          );
+        await openSearch(`/add?collection=${dom.id}`);
+        searchFor('Bieguni');
+        await answerSearch(
+          {
+            candidates: [
+              bieguni('b0000004302511', 2007, 'summary'),
+              bieguni('b0000007744120', 2018, 'summary'),
+            ],
+            sources: [{ source: 'bn', status: 'hit' }],
+          },
+          bieguni('b0000004302511', 2007, 'full'),
+        );
+        expect(pictures('app-search-panel')).toEqual([url, undefined]);
+        expect(pictures('app-candidate-preview')).toEqual([url]);
+
+        press('Edytuj szczegóły');
+        await formFilledIn();
+        expect(root().querySelector('app-photo-field figcaption')?.textContent).toBe('Okładka');
+        expect(pictures('app-photo-field')).toEqual([url]);
+
+        press('Zapisz');
+        const body = await answerCreate(dom, {
+          ...common,
+          itemType: 'book',
+          title: 'Bieguni',
+          book: emptyBook,
+        });
+        expect(body.fromCandidate).toBe('bn:b0000004302511');
+        expect(JSON.stringify(body)).not.toContain(url);
+      });
+
       it('refuses a book code that is not an ISBN without asking the sources', async () => {
         await openSearch(`/add?collection=${dom.id}`);
         searchFor('978-83-08-03944-2');
@@ -1284,6 +1342,8 @@ describe('catalog', () => {
         expect(rows()).toEqual([
           'Astigmatic 1966 Discogs Krzysztof Komeda Quintet Polskie Nagrania Muza · XL 0298 · Polska Data provided by Discogs.',
         ]);
+        const picture = root().querySelector('app-search-panel app-item-picture img');
+        expect(picture?.getAttribute('src')).toBe('https://i.discogs.com/astigmatic.jpg');
         const attribution = root().querySelector('app-search-panel a.attribution');
         expect(attribution?.getAttribute('href')).toBe('https://www.discogs.com/release/1563251');
       });
@@ -1465,6 +1525,8 @@ describe('catalog', () => {
           );
           press('Edytuj szczegóły');
           await formFilledIn();
+          // Discogs' picture is for choosing only: it isn't the cover saving would copy.
+          expect(root().querySelector('app-photo-field img')).toBeNull();
 
           await vi.waitFor(() =>
             expect(duplicateNotice()?.text).toBe('Masz już tę pozycję w kolekcji Dom Zobacz'),
@@ -1511,6 +1573,7 @@ describe('catalog', () => {
               sources: [{ source: 'bn', status: 'hit' }],
             }),
           );
+          await answerCovers([suggesting]);
           // The app is stable only once both the candidate and the genres' list have answered.
           await vi.waitFor(() => {
             harness.fixture.detectChanges();

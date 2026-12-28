@@ -29,9 +29,9 @@ const invalidIsbn = (body: SearchCandidatesRequest): boolean =>
 
 /**
  * Szukaj (UI brief 3.4): the Typ toggle and one input, searched on Enter or "Szukaj" only, then
- * "Znaleziono N wyników" in one card, then the candidates, each with a placeholder picture, its
- * title with year and source chips, its creators and what tells editions apart (`candidateRow`);
- * under a Discogs candidate, "Data provided by Discogs." links to its release. Its host is
+ * "Znaleziono N wyników" in one card, then the candidates, each with its picture (a placeholder
+ * until one is found), its title with year and source chips, its creators and what tells editions
+ * apart (`candidateRow`); under a Discogs candidate, "Data provided by Discogs." links to its release. Its host is
  * `display: contents`, so the card, the outcome and the list sit in its parent's grid (rows 1–3).
  * A row selects the candidate in the `LookupStore` its page provides. With nothing found it says
  * so, offering "Dodaj ręcznie" (`addManually`, with what was searched), and when the sources

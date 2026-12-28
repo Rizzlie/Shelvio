@@ -56,6 +56,8 @@ const STACKED: ReadonlySet<string> = new Set([marker('item.format', undefined, '
 })
 export class CandidatePreview {
   readonly candidate = input.required<Candidate>();
+  /** Where its picture is at its source, once found. */
+  readonly picture = input<string | null>(null);
   /** Mam / Chcę mieć as the page opened with it. */
   readonly ownershipStatus = input.required<OwnershipStatus>();
   /** The shelf the page's context gives, `''` for "Bez półki". */

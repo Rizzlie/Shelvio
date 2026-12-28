@@ -76,6 +76,11 @@ export class AddFromSearch {
   /** The source IDs of the chosen candidate, which the form prefilled from it checks. */
   protected readonly candidateIds = computed(() => this.lookup.selected()?.externalIds ?? {});
 
+  /** The cover saving the chosen candidate copies, as far as it is found; never Discogs' picture. */
+  protected readonly candidateCover = computed(
+    () => this.lookup.covers().get(this.lookup.selectedRef() ?? '') ?? null,
+  );
+
   /** The preview's "Zapisz" on its way. */
   protected readonly saving = signal(false);
   /** The chosen candidate, once it suggests genres: their type's list is then asked for. */

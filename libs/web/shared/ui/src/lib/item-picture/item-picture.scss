@@ -27,6 +27,11 @@ img {
   object-fit: contain;
 }
 
+/* A source's picture still on its way: the placeholder shows. */
+img[hidden] {
+  display: none;
+}
+
 :host(.large) img {
   height: auto;
 }

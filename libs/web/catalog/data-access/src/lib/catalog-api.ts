@@ -31,6 +31,9 @@ export const lookupSearchUrl = '/api/lookups/search';
 /** One candidate, in full, by its reference (`source:sourceId`). */
 export const candidateUrl = (ref: string) => `/api/lookups/candidates/${encodeURIComponent(ref)}`;
 
+/** Where a candidate's cover is at its source. */
+export const candidateCoverUrl = (ref: string) => `${candidateUrl(ref)}/cover`;
+
 /** The person's items of one edition, by its IDs. */
 export const duplicatesUrl = (query: DuplicatesQuery) =>
   `/api/duplicates?${new URLSearchParams(
