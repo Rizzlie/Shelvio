@@ -4,7 +4,12 @@
     {{ t('add.lookup.back') }}
   </button>
 
-  <app-item-picture class="cover" [itemType]="candidate().itemType" [title]="candidate().title" />
+  <app-item-picture
+    class="cover"
+    [itemType]="candidate().itemType"
+    [title]="candidate().title"
+    [sourceUrl]="picture()"
+  />
 
   <div class="heading">
     <h2>{{ candidate().title }}</h2>

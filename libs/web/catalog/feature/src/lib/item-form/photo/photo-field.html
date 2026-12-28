@@ -1,9 +1,14 @@
 <ng-container *transloco="let t; prefix: 'catalog'">
   <div class="slots">
-    @if (cover(); as cover) {
+    @if (cover() || coverUrl()) {
     <figure class="control">
       <figcaption class="label">{{ t('form.photo.cover') }}</figcaption>
-      <app-item-picture [itemType]="itemType()" [title]="title()" [cover]="cover" />
+      <app-item-picture
+        [itemType]="itemType()"
+        [title]="title()"
+        [cover]="cover()"
+        [sourceUrl]="coverUrl()"
+      />
     </figure>
     }
 

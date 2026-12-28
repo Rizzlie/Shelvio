@@ -1,4 +1,4 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, input, linkedSignal } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
@@ -20,6 +20,8 @@ export type PictureSize = 'thumb' | 'large';
 /**
  * An item's picture: the cover, else the photo, else the placeholder (the type icon and the
  * title) in its type's fixed area. Pass only `photo` to show the photo whatever the cover.
+ * `sourceUrl` is a candidate's picture, still at its metadata source: it takes the placeholder's
+ * place once it has loaded, and never if it can't.
  */
 @Component({
   imports: [MatIcon, TranslocoPipe],
@@ -33,6 +35,7 @@ export class ItemPicture {
   readonly title = input.required<string>();
   readonly cover = input<Picture | null>(null);
   readonly photo = input<Picture | null>(null);
+  readonly sourceUrl = input<string | null>(null);
   readonly size = input<PictureSize>('thumb');
 
   /** What is shown, and what the screen reader hears it is. */
@@ -41,6 +44,12 @@ export class ItemPicture {
     if (cover) return { picture: cover, label: marker('shared.picture.cover') };
     const photo = this.photo();
     return photo ? { picture: photo, label: marker('shared.picture.photo') } : undefined;
+  });
+
+  /** Whether the picture at `sourceUrl` has loaded; each URL starts over. */
+  protected readonly sourceLoaded = linkedSignal<string | null, boolean>({
+    source: this.sourceUrl,
+    computation: () => false,
   });
 
   protected readonly url = computed(() => {
@@ -53,5 +62,6 @@ export class ItemPicture {
     this.size() === 'large' && this.shown() ? 'large' : this.itemType(),
   );
 
+  protected readonly coverLabel = marker('shared.picture.cover');
   protected readonly icons = TYPE_ICONS;
 }

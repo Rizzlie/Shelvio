@@ -122,8 +122,10 @@ const STARS = [1, 2, 3, 4, 5] as const;
 })
 export class ItemFormFields {
   readonly form = input.required<FieldTree<ItemFormModel>>();
-  /** The item's cover from its code lookup, shown read-only beside the photo. */
+  /** The item's stored cover, shown read-only beside the photo. */
   readonly cover = input<Picture | null>(null);
+  /** Where the cover of the candidate the form was prefilled from is, which saving copies. */
+  readonly coverUrl = input<string | null>(null);
   /** The source IDs of the candidate the form was prefilled from, or of the saved item. */
   readonly externalIds = input<ExternalIds>({});
   /** The id of the item being edited, which is no duplicate of itself. */

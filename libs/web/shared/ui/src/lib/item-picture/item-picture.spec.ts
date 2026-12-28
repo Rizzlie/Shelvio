@@ -23,12 +23,13 @@ describe('ItemPicture', () => {
     itemType?: 'book' | 'vinyl';
     cover?: Picture | null;
     photo?: Picture | null;
+    sourceUrl?: string | null;
     size?: PictureSize;
   }) {
     const fixture = TestBed.createComponent(ItemPicture);
     fixture.componentRef.setInput('itemType', inputs.itemType ?? 'book');
     fixture.componentRef.setInput('title', 'Solaris');
-    for (const name of ['cover', 'photo', 'size'] as const) {
+    for (const name of ['cover', 'photo', 'sourceUrl', 'size'] as const) {
       if (inputs[name] !== undefined) fixture.componentRef.setInput(name, inputs[name]);
     }
     fixture.detectChanges();
@@ -68,6 +69,47 @@ describe('ItemPicture', () => {
     await vi.waitFor(() => {
       fixture.detectChanges();
       expect(host.querySelector('img')?.getAttribute('alt')).toBe('Zdjęcie: Solaris');
+    });
+  });
+
+  describe('a picture still at its source', () => {
+    const sourceUrl = 'https://covers.example.test/1-L.jpg';
+
+    it('takes the placeholder’s place once it has loaded, without telling the source where', async () => {
+      const { fixture, host } = render({ sourceUrl });
+      const image = host.querySelector('img');
+      expect(image?.getAttribute('src')).toBe(sourceUrl);
+      expect(image?.getAttribute('referrerpolicy')).toBe('no-referrer');
+      expect(image?.hidden).toBe(true);
+      expect(host.querySelector('.placeholder')).not.toBeNull();
+
+      image?.dispatchEvent(new Event('load'));
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(image?.getAttribute('alt')).toBe('Okładka: Solaris');
+      });
+
+      expect(image?.hidden).toBe(false);
+      expect(host.querySelector('.placeholder')).toBeNull();
+    });
+
+    it('leaves the placeholder when it can’t be loaded, or is replaced by one still loading', () => {
+      const { fixture, host } = render({ sourceUrl });
+      host.querySelector('img')?.dispatchEvent(new Event('error'));
+      fixture.detectChanges();
+      expect(host.querySelector('.placeholder')).not.toBeNull();
+
+      host.querySelector('img')?.dispatchEvent(new Event('load'));
+      fixture.componentRef.setInput('sourceUrl', 'https://covers.example.test/2-L.jpg');
+      fixture.detectChanges();
+      expect(host.querySelector('.placeholder')).not.toBeNull();
+    });
+
+    it('gives way to a stored cover', () => {
+      const { host } = render({ cover, sourceUrl });
+
+      expect(host.querySelectorAll('img')).toHaveLength(1);
+      expect(host.querySelector('img')?.getAttribute('src')).toBe(cover.thumbUrl);
     });
   });
 

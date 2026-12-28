@@ -15,7 +15,8 @@ import { formErrorKey } from '../../labels';
 import { type PhotoFormModel, shownPhoto } from './photo-form';
 
 /**
- * "Zdjęcie" (UI brief 3.5 section 7): the read-only "Okładka" when the item has a cover, and one
+ * "Zdjęcie" (UI brief 3.5 section 7): the read-only "Okładka" when the item has a cover
+ * or saving it will copy one, and one
  * slot for the person's photo. An empty slot takes a file dropped on it or chosen with "Wybierz
  * plik" ("Zrób zdjęcie / wybierz z galerii" on a phone, where the picker offers the camera); a
  * full one shows the photo with "Zmień" and "Usuń". A chosen file is uploaded at once
@@ -34,6 +35,8 @@ import { type PhotoFormModel, shownPhoto } from './photo-form';
 export class PhotoField {
   readonly photo = input.required<FieldTree<PhotoFormModel>>();
   readonly cover = input<Picture | null>(null);
+  /** Where the cover still is at its source, for an item not saved yet. */
+  readonly coverUrl = input<string | null>(null);
   readonly itemType = input.required<ItemType>();
   readonly title = input.required<string>();
 
