@@ -6,6 +6,7 @@ import {
   MODULE_OPTIONS_TOKEN,
 } from './catalog-module-options';
 import { CreatorsController } from './creators.controller';
+import { DuplicatesController } from './duplicates.controller';
 import { GenresController } from './genres.controller';
 import { CollectionItemsController, ItemsController } from './items.controller';
 import {
@@ -16,7 +17,7 @@ import {
 } from './organisation.controller';
 
 /**
- * The Catalog module for Nest: the item, creator, genre, shelf and tag routes. The app passes in the database and Collections &
+ * The Catalog module for Nest: the item, creator, duplicate, genre, shelf and tag routes. The app passes in the database and Collections &
  * Access, and imports the Identity module through `forRootAsync({ imports })` for the session
  * guard.
  */
@@ -25,6 +26,7 @@ import {
     CollectionItemsController,
     ItemsController,
     CreatorsController,
+    DuplicatesController,
     GenresController,
     CollectionShelvesController,
     ShelvesController,
