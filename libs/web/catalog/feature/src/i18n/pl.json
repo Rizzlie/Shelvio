@@ -69,6 +69,11 @@
       "edit": "Edytuj szczegóły"
     }
   },
+  "duplicate": {
+    "owned": "Masz już tę pozycję w kolekcji {{ name }}",
+    "wanted": "Ta pozycja jest na liście życzeń w kolekcji {{ name }}",
+    "view": "Zobacz"
+  },
   "sources": {
     "bn": "Biblioteka Narodowa",
     "eisbn": "e-ISBN",

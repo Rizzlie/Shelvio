@@ -8,6 +8,8 @@ import { TranslocoDirective } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
 import { type Candidate, type Genre, OwnershipStatus } from '@shelvio/shared/contracts';
 import { ItemPicture } from '@shelvio/web/shared/ui';
+import { DuplicateNotice } from '../../duplicate-notice/duplicate-notice';
+import { editionIds } from '../../duplicate-notice/edition-ids';
 import type { CandidateChoices } from '../../item-form/item-form-model';
 import { ShelfField } from '../../item-form/organisation/shelf-field';
 import { editionRows } from '../../item-page/edition-rows';
@@ -27,7 +29,7 @@ const STACKED: ReadonlySet<string> = new Set([marker('item.format', undefined, '
 /**
  * Szukaj's preview of the chosen candidate (UI brief 3.4), a narrow column beside the list on a
  * desktop and its own screen on a phone, with "Wróć do wyników" (`back`): the picture on top, the
- * title, the creators with their roles, the key edition fields in a card, "Status pozycji" (Mam /
+ * title, the creators with their roles, a notice when the person has or wants the edition, the key edition fields in a card, "Status pozycji" (Mam /
  * Chcę mieć), "Półka" (with "Bez półki" and "+ Nowa półka"), the suggested genres as "sugerowany"
  * chips with ✕, then "Zapisz" (`saved`) and under it "Edytuj szczegóły" (`edited`), each with what
  * was chosen. Both wait for the full candidate (`ready`). The status and the shelf start from the
@@ -36,6 +38,7 @@ const STACKED: ReadonlySet<string> = new Set([marker('item.format', undefined, '
  */
 @Component({
   imports: [
+    DuplicateNotice,
     ItemPicture,
     MatButton,
     MatButtonToggle,
@@ -111,6 +114,14 @@ export class CandidatePreview {
   protected readonly edition = computed(() =>
     editionRows(this.candidate()).map((row) => ({ ...row, stacked: STACKED.has(row.label) })),
   );
+  /** What tells whether the person already has or wants this edition. */
+  protected readonly duplicateQuery = computed(() => {
+    const candidate = this.candidate();
+    return editionIds(
+      candidate.itemType === 'book' ? candidate.book.isbn13 : null,
+      candidate.externalIds,
+    );
+  });
   protected readonly discogsUrl = computed(() => {
     const candidate = this.candidate();
     return candidate.itemType === 'vinyl' ? candidate.discogsReleaseUrl : null;

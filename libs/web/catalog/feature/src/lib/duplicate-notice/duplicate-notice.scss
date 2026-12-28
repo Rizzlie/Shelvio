@@ -1,0 +1,33 @@
+:host {
+  display: contents;
+}
+
+/* The live region stays in the page so the notice is announced; empty, it adds no gap. */
+.region:empty {
+  position: absolute;
+}
+
+.notice {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--mat-sys-corner-small);
+  background: color-mix(in srgb, var(--shelvio-warning) 14%, var(--mat-sys-surface));
+  font: var(--mat-sys-body-medium);
+  overflow-wrap: anywhere;
+  color: var(--mat-sys-on-surface);
+}
+
+.notice mat-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
+  color: var(--shelvio-warning);
+}
+
+.notice a {
+  font-weight: 600;
+  color: var(--shelvio-warning);
+}
