@@ -39,6 +39,7 @@ import { BOOK_DETAILS } from './details/book-details';
 import type { ItemDetails, PreparedDetails } from './details/item-type-details';
 import { VINYL_DETAILS } from './details/vinyl-details';
 import { findDuplicates } from './duplicates';
+import { copyCover } from './cover';
 import { type CandidateReader, fromCandidate } from './from-candidate';
 import { checkGenres, listGenres, loadGenres, writeGenres } from './genres';
 import {
@@ -60,9 +61,9 @@ export interface CatalogDependencies {
   collections: Collections;
   /** When an item was deleted. */
   clock: Clock;
-  /** Checks photos before they are linked, and gives the URLs of covers and photos. */
+  /** Checks photos before they are linked, stores covers, and gives the URLs of both. */
   media: Media;
-  /** Reads the candidate an item is saved from again, for its source IDs. */
+  /** Reads the candidate an item is saved from again, for its source IDs and its cover. */
   lookup: CandidateReader;
 }
 
@@ -198,8 +199,8 @@ export class Catalog {
    * ones; see `checkCredits` for what is refused, `checkGenres` for genres and
    * `checkOrganisation` for the shelf and tags. `photoImageId` links a photo the actor uploaded
    * that no other item has (`image.notLinkable` otherwise). `fromCandidate` names the candidate the
-   * item was prefilled from: see `fromCandidate` for the IDs it stores and `resolveCredits` for its
-   * creators.
+   * item was prefilled from: see `fromCandidate` for the IDs it stores, `resolveCredits` for its
+   * creators and `copyCover` for its cover.
    */
   async createItem(actor: Actor, collectionId: string, input: CreateItem): Promise<Item> {
     await this.deps.collections.assertCan(actor, collectionId, 'item:edit');
@@ -207,8 +208,9 @@ export class Catalog {
     checkCredits(input.itemType, input.credits);
     const { photoImageId } = input;
     if (photoImageId !== null) await this.deps.media.assertOwnPhoto(actor, photoImageId);
-    // Read before the transaction: a source's answer never holds the database.
+    // Both before the transaction: a source's answer never holds the database.
     const candidate = await fromCandidate(this.deps.lookup, input.itemType, input.fromCandidate);
+    const coverImageId = await copyCover(this.deps, input.fromCandidate);
 
     const id = await this.deps.db.transaction(async (tx) => {
       await checkGenres(tx, input.itemType, input.genreIds);
@@ -221,6 +223,7 @@ export class Catalog {
             ...itemColumns(input, details, credits),
             collectionId,
             itemType: input.itemType,
+            coverImageId,
             photoImageId,
             createdByUserId: actor.userId,
             updatedByUserId: actor.userId,

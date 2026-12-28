@@ -13,8 +13,8 @@ import { validate as isUuid } from 'uuid';
  * candidate, never field values (ADR-0004).
  */
 
-/** What Catalog asks Metadata Lookup: the full candidate behind a reference. */
-export type CandidateReader = Pick<Lookup, 'getCandidate'>;
+/** What Catalog asks Metadata Lookup: the full candidate behind a reference, and its cover. */
+export type CandidateReader = Pick<Lookup, 'getCandidate' | 'findCover'>;
 
 /** The external-ID columns of the details tables, as a create writes them. */
 export interface SourceIdColumns {
@@ -107,7 +107,7 @@ const invalid = () => new ValidationFailed('common.invalid', { field: 'fromCandi
  * read, the item is saved with the ref's own ID only.
  */
 export async function fromCandidate(
-  reader: CandidateReader,
+  reader: Pick<CandidateReader, 'getCandidate'>,
   itemType: ItemType,
   ref: string | null,
 ): Promise<FromCandidate> {
