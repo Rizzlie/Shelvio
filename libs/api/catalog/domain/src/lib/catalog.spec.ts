@@ -1460,7 +1460,7 @@ describe('Catalog: items', () => {
       const [asPhoto, asCover, ofDeletedItem, inDeletedCollection, unlinked, replaced] =
         await Promise.all(Array.from({ length: 6 }, () => upload(actor)));
       await create(actor, collection.id, { ...minimalBook, photoImageId: asPhoto });
-      // Covers come from metadata sources (ticket 15); written here directly.
+      // Covers come from metadata sources (from-candidate.spec.ts); written here directly.
       const withCover = await create(actor, collection.id, minimalBook);
       await database.db
         .update(items)

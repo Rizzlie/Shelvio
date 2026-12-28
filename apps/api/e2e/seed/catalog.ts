@@ -21,6 +21,7 @@ const NO_FILES: FileStorage = {
 /** The seed saves nothing from a candidate; anything asking for one is a mistake. */
 const NO_LOOKUPS: CatalogDependencies['lookup'] = {
   getCandidate: () => Promise.reject(new Error('The seed reads no candidates')),
+  findCover: () => Promise.reject(new Error('The seed reads no candidates')),
 };
 
 /** The items "Dom" starts with, none with an image; `shelf` and `tags` name the seeded ones. */

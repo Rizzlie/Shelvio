@@ -1,3 +1,6 @@
+import { once } from 'node:events';
+import { createServer, type RequestListener } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { FakeClock } from '@shelvio/api/clock/testing';
 import { Collections } from '@shelvio/api/collections/domain';
 import { creators, users } from '@shelvio/api/db';
@@ -6,15 +9,17 @@ import { ValidationFailed } from '@shelvio/api/errors';
 import type { Actor } from '@shelvio/api/identity/domain';
 import {
   COVER_ORIGINS,
+  type CoverOrigins,
   type FakeRecord,
   FakeSource,
   fakeBook,
   fakeVinyl,
+  isAtOrigin,
   Lookup,
   type MetadataSources,
 } from '@shelvio/api/lookup/domain';
 import { Media } from '@shelvio/api/media/domain';
-import { InMemoryFileStorage } from '@shelvio/api/media/domain/testing';
+import { InMemoryFileStorage, InMemoryImageReferences } from '@shelvio/api/media/domain/testing';
 import {
   type CandidateCreator,
   CreateItem,
@@ -23,6 +28,7 @@ import {
   type Item,
 } from '@shelvio/shared/contracts';
 import { eq, inArray } from 'drizzle-orm';
+import sharp from 'sharp';
 import type * as z from 'zod';
 import { Catalog } from './catalog';
 import { creatorSearchText } from './search-text';
@@ -39,12 +45,20 @@ describe('Catalog: saving from a candidate', () => {
   const database = useTestDatabase();
   const clock = new FakeClock('2026-12-08T10:00:00Z');
   let collections: Collections;
+  /** Where covers may come from, and the files stored of them. */
+  let coverOrigins: CoverOrigins;
+  let storage: InMemoryFileStorage;
 
   beforeAll(() => {
     collections = new Collections({ db: database.db, clock });
   });
 
-  /** A Catalog whose lookups answer from these records, per source; Discogs fails if asked. */
+  beforeEach(() => {
+    coverOrigins = COVER_ORIGINS;
+    storage = new InMemoryFileStorage();
+  });
+
+  /** A Catalog whose lookups answer from these records, per source; Discogs fails without any. */
   function catalogWith(records: Partial<Record<keyof MetadataSources, FakeRecord[]>>): Catalog {
     const source = (name: keyof MetadataSources) => new FakeSource(records[name] ?? []);
     const lookup = new Lookup({
@@ -52,17 +66,19 @@ describe('Catalog: saving from a candidate', () => {
         bn: source('bn'),
         eisbn: source('eisbn'),
         openlibrary: source('openlibrary'),
-        discogs: new FakeSource([], { always: true }),
+        discogs: records.discogs ? source('discogs') : new FakeSource([], { always: true }),
         musicbrainz: source('musicbrainz'),
       },
       clock,
-      coverOrigins: COVER_ORIGINS,
+      coverOrigins,
       logger: { log: () => undefined },
     });
     const media = new Media({
       db: database.db,
-      storage: new InMemoryFileStorage(),
-      isCoverUrl: () => false,
+      storage,
+      clock,
+      imageReferences: new InMemoryImageReferences(),
+      isCoverUrl: (url) => isAtOrigin(Object.values(coverOrigins).flat(), url),
       imageBaseUrl: 'https://img.example.test',
     });
     return new Catalog({ db: database.db, collections, clock, media, lookup });
@@ -190,6 +206,135 @@ describe('Catalog: saving from a candidate', () => {
           fromCandidate: ref,
         }),
       ).rejects.toEqual(new ValidationFailed('common.invalid', { field: 'fromCandidate' }));
+    });
+  });
+
+  describe('cover', () => {
+    const cleanups: (() => unknown)[] = [];
+    afterEach(async () => {
+      vi.restoreAllMocks();
+      for (const cleanup of cleanups.splice(0)) await cleanup();
+    });
+
+    /** A server on loopback with covers, allowed for every source; the paths asked for. */
+    async function serveCovers(listener: RequestListener) {
+      const asked: (string | undefined)[] = [];
+      const server = createServer((request, response) => {
+        asked.push(request.url);
+        listener(request, response);
+      }).listen(0, '127.0.0.1');
+      await once(server, 'listening');
+      cleanups.push(() => {
+        server.closeAllConnections();
+        server.close();
+      });
+      const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+      coverOrigins = {
+        bn: [origin],
+        eisbn: [origin],
+        openlibrary: [origin],
+        discogs: [origin],
+        musicbrainz: [origin],
+      };
+      return { origin, asked };
+    }
+
+    const jpeg = (width: number, height: number) =>
+      sharp({ create: { width, height, channels: 3, background: '#533' } })
+        .jpeg()
+        .toBuffer();
+
+    const dune = (cover: string): FakeRecord => ({
+      candidate: fakeBook({ ref: 'openlibrary:OL1M', title: 'Dune' }, { isbn13: '9780441013593' }),
+      cover,
+    });
+
+    const saveDune = (cover: string) =>
+      save(catalogWith({ openlibrary: [dune(cover)] }), {
+        itemType: 'book',
+        title: 'Diuna',
+        ownershipStatus: 'owned',
+        book: {},
+        fromCandidate: 'openlibrary:OL1M',
+      });
+
+    const expectNoCover = (item: Item) => {
+      expect(item).toMatchObject({ title: 'Diuna', cover: null });
+      expect(item.externalIds.openLibrary?.editionId).toBe('OL1M');
+      expect(storage.objects.size).toBe(0);
+    };
+
+    it("copies the candidate's cover to the item", async () => {
+      const bytes = await jpeg(300, 450);
+      const { origin } = await serveCovers((_, response) => response.end(bytes));
+
+      const item = await saveDune(`${origin}/dune.jpg`);
+
+      expect(item.cover).toMatchObject({ width: 300, height: 450 });
+      expect(item.cover?.largeUrl).toMatch(/^https:\/\/img\.example\.test\//);
+      expect(item.photo).toBeNull();
+      expect(storage.objects.size).toBe(2);
+    });
+
+    it.each<[string, RequestListener]>([
+      ['the source has lost it', (_, response) => response.writeHead(404).end()],
+      ['the connection breaks', (_, response) => response.destroy()],
+      ['it is not a picture', (_, response) => response.end('<html></html>')],
+    ])('saves without a cover when %s', async (_, listener) => {
+      const { origin, asked } = await serveCovers(listener);
+
+      expectNoCover(await saveDune(`${origin}/dune.jpg`));
+
+      expect(asked).toEqual(['/dune.jpg']);
+    });
+
+    it('saves without a cover that has not come after 10 seconds', async () => {
+      coverOrigins = { ...COVER_ORIGINS, openlibrary: ['https://covers.example.test'] };
+      const fetched = vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation(() => new Promise<Response>(() => undefined));
+      // Only the timeouts are faked, so the database still answers.
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      cleanups.push(() => vi.useRealTimers());
+
+      const saved = saveDune('https://covers.example.test/never.jpg');
+      while (!fetched.mock.calls.length) await new Promise((resolve) => setImmediate(resolve));
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      expectNoCover(await saved);
+      expect(fetched).toHaveBeenCalledTimes(1);
+    });
+
+    it("never asks a host outside the sources' own", async () => {
+      const { origin, asked } = await serveCovers((_, response) => response.end('secret'));
+      coverOrigins = COVER_ORIGINS;
+
+      expectNoCover(await saveDune(`${origin}/dune.jpg`));
+
+      expect(asked).toEqual([]);
+    });
+
+    it("never stores Discogs' own picture", async () => {
+      const { origin, asked } = await serveCovers((_, response) => response.end());
+      const picture = `${origin}/discogs.jpg`;
+      const candidate = fakeVinyl(
+        { ref: 'discogs:249504', title: 'Astigmatic', discogsImageUrl: picture },
+        { barcode: '5901234123457' },
+      );
+      const catalog = catalogWith({ discogs: [{ candidate, cover: picture }] });
+
+      const item = await save(catalog, {
+        itemType: 'vinyl',
+        title: 'Astigmatic',
+        ownershipStatus: 'owned',
+        vinyl: {},
+        fromCandidate: 'discogs:249504',
+      });
+
+      expect(item.externalIds.discogs?.releaseId).toBe(249504);
+      expect(item.cover).toBeNull();
+      expect(asked).toEqual([]);
+      expect(storage.objects.size).toBe(0);
     });
   });
 
