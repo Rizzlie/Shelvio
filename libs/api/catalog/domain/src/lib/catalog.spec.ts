@@ -51,7 +51,7 @@ describe('Catalog: items', () => {
       collections,
       clock,
       media,
-      lookup: new Lookup({ sources: fakeSources(), logger: { log: () => undefined } }),
+      lookup: new Lookup({ sources: fakeSources(), clock, logger: { log: () => undefined } }),
     });
   });
 

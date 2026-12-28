@@ -1,3 +1,4 @@
+import { systemClock } from '@shelvio/api/clock';
 import {
   Candidate,
   CandidateSearch,
@@ -9,7 +10,16 @@ import { FAKE_CATALOGUE, fakeSources } from './fake-catalogue';
 import { Lookup } from './lookup';
 
 describe('the fake catalogue', () => {
-  const lookup = new Lookup({ sources: fakeSources(), logger: { log: () => undefined } });
+  let lookup: Lookup;
+
+  // A fresh one each time, so no test waits for the sources' rates.
+  beforeEach(() => {
+    lookup = new Lookup({
+      sources: fakeSources(),
+      clock: systemClock,
+      logger: { log: () => undefined },
+    });
+  });
 
   const search = async (body: SearchCandidatesRequest) =>
     CandidateSearch.parse(await lookup.searchCandidates(SearchCandidates.parse(body)));

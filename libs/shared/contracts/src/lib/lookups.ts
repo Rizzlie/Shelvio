@@ -85,9 +85,9 @@ export type SearchCandidatesRequest = z.input<typeof SearchCandidates>;
 export type SearchCandidates = z.output<typeof SearchCandidates>;
 
 /**
- * What a source answered: `hit` (candidates), `miss` (none), `failed` (an error or no answer) or
- * `skipped` (not asked: rate-limited or benched after failing, once the limiter of ticket 14 is
- * in).
+ * What a source answered: `hit` (candidates), `miss` (none), `failed` (an error or no answer
+ * in time) or `skipped` (not asked: over its rate, benched after a `Retry-After`, or the search
+ * ran out of time).
  */
 export const SourceStatus = z.enum(['hit', 'miss', 'failed', 'skipped']);
 export type SourceStatus = z.infer<typeof SourceStatus>;

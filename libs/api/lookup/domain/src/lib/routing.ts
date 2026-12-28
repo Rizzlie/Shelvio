@@ -6,7 +6,7 @@ import {
   normaliseIsbn,
   type SearchCandidates,
 } from '@shelvio/shared/contracts';
-import type { MetadataSource, SourceResult } from './metadata-source';
+import type { SourceRequest, SourceResult } from './metadata-source';
 
 /*
  * Which sources a search asks, in what order, and how their records become the list (ticket 22,
@@ -16,7 +16,7 @@ import type { MetadataSource, SourceResult } from './metadata-source';
 /** One source a plan asks, and how its records are kept. */
 export interface PlanStep {
   readonly source: LookupSource;
-  readonly ask: (source: MetadataSource) => Promise<readonly SourceResult[]>;
+  readonly request: SourceRequest<'searchByCode' | 'searchByText'>;
   /** The records that count, in order: a hit is a step with some left. */
   readonly keep: (results: readonly SourceResult[]) => readonly SourceResult[];
 }
@@ -63,13 +63,13 @@ const exactBarcode =
 
 const byCode = (source: LookupSource, code: string, keep: PlanStep['keep'] = all): PlanStep => ({
   source,
-  ask: (adapter) => adapter.searchByCode(code),
+  request: { operation: 'searchByCode', input: code },
   keep,
 });
 
 const byText = (source: LookupSource, query: string, keep: PlanStep['keep']): PlanStep => ({
   source,
-  ask: (adapter) => adapter.searchByText(query),
+  request: { operation: 'searchByText', input: query },
   keep,
 });
 

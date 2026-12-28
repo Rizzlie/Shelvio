@@ -1,8 +1,10 @@
+import type { Clock } from '@shelvio/api/clock';
 import type { Config } from '@shelvio/api/config';
 import { fakeSources, type MetadataSource, type MetadataSources } from '@shelvio/api/lookup/domain';
 import { LookupModule } from '@shelvio/api/lookup/feature';
 import type { LookupSource } from '@shelvio/shared/contracts';
 import { APP_CONFIG } from '../app-config';
+import { CLOCK } from '../clock';
 import { identityModule } from '../identity/identity.wiring';
 
 /** Injection token for Metadata Lookup's {@link MetadataSources}. */
@@ -43,6 +45,6 @@ export const metadataSourcesProvider = {
 /** Metadata Lookup, wired to the chosen sources, behind Identity's session guard. */
 export const lookupModule = LookupModule.forRootAsync({
   imports: [identityModule],
-  inject: [METADATA_SOURCES],
-  useFactory: (sources: MetadataSources) => ({ sources }),
+  inject: [METADATA_SOURCES, CLOCK],
+  useFactory: (sources: MetadataSources, clock: Clock) => ({ sources, clock }),
 });
