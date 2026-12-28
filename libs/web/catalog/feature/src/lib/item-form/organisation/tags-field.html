@@ -36,5 +36,8 @@
         }
       </mat-autocomplete>
     </mat-form-field>
+    @if (error(); as key) {
+    <span class="error" role="alert">{{ key | transloco }}</span>
+    }
   </div>
 </ng-container>

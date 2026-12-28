@@ -76,6 +76,7 @@ export class AddItemPage implements HasUnsavedChanges {
   private readonly announce = injectAnnounceAdded();
   private readonly scrollToFirstError = injectScrollToFirstError();
   private readonly search = viewChild(AddFromSearch);
+  private readonly fields = viewChild.required(ItemFormFields);
 
   protected readonly targets = this.collections.addTargets;
   protected readonly tabs = TABS;
@@ -124,7 +125,7 @@ export class AddItemPage implements HasUnsavedChanges {
     event.preventDefault();
     this.askForTarget();
     await submit(this.itemForm, async () => {
-      if (!this.target()) return;
+      if (!this.target() || !(await this.fields().settled())) return;
       this.announce(await this.items.create(this.target(), toCreateItem(this.model())));
       this.startOver();
     });
