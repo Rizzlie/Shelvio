@@ -3,8 +3,14 @@ import type { Clock } from '@shelvio/api/clock';
 import { type Database, images } from '@shelvio/api/db';
 import { TooLarge, ValidationFailed } from '@shelvio/api/errors';
 import type { Actor } from '@shelvio/api/identity/domain';
-import { PHOTO_LIMITS, type Picture, type UploadedPhoto } from '@shelvio/shared/contracts';
+import {
+  type ImageKind,
+  PHOTO_LIMITS,
+  type Picture,
+  type UploadedPhoto,
+} from '@shelvio/shared/contracts';
 import { and, eq, inArray } from 'drizzle-orm';
+import { downloadCover, type IsCoverUrl } from './cover-download';
 import type { FileStorage } from './file-storage';
 import type { ImageReferences } from './image-references';
 import { type OrphanImageSweepResult, sweepOrphanImages } from './orphan-image-sweep';
@@ -18,6 +24,8 @@ export interface MediaDependencies {
   clock: Clock;
   /** Which images Catalog's items point at, for the orphan sweep; the app wires Catalog's. */
   imageReferences: ImageReferences;
+  /** Which URLs covers may be fetched from, redirects included; the app wires Lookup's. */
+  isCoverUrl: IsCoverUrl;
   /** `IMAGE_BASE_URL`: the public origin (and path) the bucket serves its objects under. */
   imageBaseUrl: string;
 }
@@ -44,13 +52,35 @@ export class Media {
 
   /**
    * Stores a photo the actor uploaded, not linked to any item yet: `image.tooLarge` over
-   * `PHOTO_LIMITS.maxBytes`, otherwise see `makeVariants` for what is refused and how the
-   * variants are made. The original file is not kept.
+   * `PHOTO_LIMITS.maxBytes`, otherwise see `store`.
    */
   async uploadPhoto(actor: Actor, bytes: Uint8Array): Promise<UploadedPhoto> {
     if (bytes.byteLength > PHOTO_LIMITS.maxBytes) {
       throw new TooLarge('image.tooLarge', { maxBytes: PHOTO_LIMITS.maxBytes });
     }
+    const image = await this.store(bytes, { kind: 'photo', createdByUserId: actor.userId });
+    return { imageId: image.id, ...this.toPicture(image) };
+  }
+
+  /**
+   * Copies a source's cover (ADR-0004) from where Metadata Lookup found it, once: the id of the
+   * new `cover` image, not linked to any item yet and nobody's upload. See `downloadCover` for how
+   * it is fetched and `store` for what else is refused; any failure throws, and the caller goes on
+   * without a cover.
+   */
+  async storeCoverFromUrl(url: string): Promise<string> {
+    const bytes = await downloadCover(url, this.deps.isCoverUrl);
+    return (await this.store(bytes, { kind: 'cover', createdByUserId: null })).id;
+  }
+
+  /**
+   * Stores an image as its variants and its row. See `makeVariants` for what is refused and how
+   * the variants are made. The original file is not kept.
+   */
+  private async store(
+    bytes: Uint8Array,
+    origin: { kind: ImageKind; createdByUserId: string | null },
+  ): Promise<ImageRow> {
     const { thumb, large } = await makeVariants(bytes);
     const keys = { thumb: freshKey(), large: freshKey() };
     await Promise.all([
@@ -61,17 +91,16 @@ export class Media {
     const [image] = await this.deps.db
       .insert(images)
       .values({
-        kind: 'photo',
+        ...origin,
         thumbKey: keys.thumb,
         thumbWidth: thumb.width,
         thumbHeight: thumb.height,
         largeKey: keys.large,
         largeWidth: large.width,
         largeHeight: large.height,
-        createdByUserId: actor.userId,
       })
       .returning();
-    return { imageId: image.id, ...this.toPicture(image) };
+    return image;
   }
 
   /**

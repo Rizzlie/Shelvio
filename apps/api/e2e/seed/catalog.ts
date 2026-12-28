@@ -70,6 +70,7 @@ export async function seedCatalog(tx: Database): Promise<void> {
     storage: NO_FILES,
     clock: systemClock,
     imageReferences: catalogImageReferences,
+    isCoverUrl: () => false,
     imageBaseUrl: 'https://seed.invalid',
   });
   const catalog = new Catalog({

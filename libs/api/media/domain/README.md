@@ -6,7 +6,7 @@ Media owns the `images` table in `@shelvio/api/db` and the files in the bucket. 
 
 ## Operations
 
-`new Media({ db, storage, clock, imageReferences, imageBaseUrl })`. `clock` decides when an unlinked image is old enough for the orphan sweep; `imageReferences` is Catalog's answer to which images items point at (see "Orphan-image sweep").
+`new Media({ db, storage, clock, imageReferences, isCoverUrl, imageBaseUrl })`. `clock` decides when an unlinked image is old enough for the orphan sweep; `imageReferences` is Catalog's answer to which images items point at (see "Orphan-image sweep"); `isCoverUrl` says which URLs covers may be fetched from, which the app answers with Metadata Lookup's cover origins.
 
 - `uploadPhoto(actor, bytes)` → `UploadedPhoto` (`{ imageId, thumbUrl, largeUrl, width, height }`). Any signed-in person may upload; the photo belongs to no item until Catalog links it. In order, it refuses:
   - a file over `PHOTO_LIMITS.maxBytes` (10 MB): `TooLarge('image.tooLarge', { maxBytes })`, before reading it;
@@ -15,6 +15,7 @@ Media owns the `images` table in `@shelvio/api/db` and the files in the bucket. 
 
   Then it turns the image upright from its EXIF orientation and writes two WebP variants with `sharp`: `thumb`, 480 px on the longer side, and `large`, 1200 px (`IMAGE_VARIANT_SIZES`; a smaller image is not enlarged). sharp keeps no metadata unless asked, so EXIF (GPS included), ICC and XMP are gone. Each variant gets a fresh random key (128 bits, base64url, `.webp`), never a UUIDv7 and never reused. The original is not kept. The `images` row records the kind (`photo`), both keys and sizes, and the uploader.
 
+- `storeCoverFromUrl(url)` → the new image's id. Copies a source's cover (ADR-0004), made into variants like a photo, as a `cover` image nobody uploaded, so nobody can link it as a photo. The file is fetched once (`cover-download.ts`): within 10 s, at most 10 MB read and 5 redirects followed, each URL checked by `isCoverUrl` before it is requested, so no source can point the server elsewhere (SSRF). Any failure throws; Catalog then saves the item without a cover.
 - `assertOwnPhoto(actor, imageId)`. `ValidationFailed('image.notLinkable', { imageId })` unless the image is a photo the actor uploaded. Whether another item has it is Catalog's to check.
 - `pictures(ids)` → `Map<imageId, Picture>`. The URLs (`IMAGE_BASE_URL` + key) and the `large` variant's size of the given images; `null`s and unknown ids are left out.
 - `sweepOrphanImages()` → `{ images, strayObjects }`. The daily orphan-image job; see below.
@@ -41,4 +42,4 @@ An object that is already gone is no error, so a run that stopped halfway is fin
 
 ## Tests
 
-`media.spec.ts` runs the operations against a real Postgres (Testcontainers) with the in-memory storage, on images made by sharp in the test: variant sizes, the three types, orientation and metadata, fresh keys and every refusal. `orphan-image-sweep.spec.ts` runs the sweep the same way, with a fake clock and `InMemoryImageReferences` (from `@shelvio/api/media/domain/testing`) standing in for Catalog; Catalog's own spec covers `catalogImageReferences`. `s3-file-storage.spec.ts` runs the S3 adapter against a MinIO container (the image `compose.yaml` pins). Run `nx test api-media-domain` with Docker running.
+`media.spec.ts` runs the operations against a real Postgres (Testcontainers) with the in-memory storage, on images made by sharp in the test: variant sizes, the three types, orientation and metadata, fresh keys and every refusal; covers come from a server on loopback. `orphan-image-sweep.spec.ts` runs the sweep the same way, with a fake clock and `InMemoryImageReferences` (from `@shelvio/api/media/domain/testing`) standing in for Catalog; Catalog's own spec covers `catalogImageReferences`. `s3-file-storage.spec.ts` runs the S3 adapter against a MinIO container (the image `compose.yaml` pins). Run `nx test api-media-domain` with Docker running.

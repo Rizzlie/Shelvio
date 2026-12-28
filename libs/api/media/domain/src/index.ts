@@ -1,3 +1,4 @@
+export type { IsCoverUrl } from './lib/cover-download';
 export * from './lib/file-storage';
 export type { ImageReferences, Transaction } from './lib/image-references';
 export * from './lib/media';

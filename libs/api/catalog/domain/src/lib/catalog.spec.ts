@@ -44,6 +44,7 @@ describe('Catalog: items', () => {
       storage: new InMemoryFileStorage(clock),
       clock,
       imageReferences: catalogImageReferences,
+      isCoverUrl: () => false,
       imageBaseUrl: 'https://img.example.test',
     });
     catalog = new Catalog({

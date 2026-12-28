@@ -62,6 +62,7 @@ describe('Catalog: saving from a candidate', () => {
     const media = new Media({
       db: database.db,
       storage: new InMemoryFileStorage(),
+      isCoverUrl: () => false,
       imageBaseUrl: 'https://img.example.test',
     });
     return new Catalog({ db: database.db, collections, clock, media, lookup });
