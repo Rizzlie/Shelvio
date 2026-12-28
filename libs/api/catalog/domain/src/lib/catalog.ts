@@ -10,6 +10,8 @@ import {
   type CollectionItemsPage,
   type CreateItem,
   type Creator,
+  type Duplicate,
+  type EditionIds,
   type Genre,
   type Item,
   type ItemType,
@@ -36,6 +38,7 @@ import {
 import { BOOK_DETAILS } from './details/book-details';
 import type { ItemDetails, PreparedDetails } from './details/item-type-details';
 import { VINYL_DETAILS } from './details/vinyl-details';
+import { findDuplicates } from './duplicates';
 import { type CandidateReader, fromCandidate } from './from-candidate';
 import { checkGenres, listGenres, loadGenres, writeGenres } from './genres';
 import {
@@ -423,6 +426,21 @@ export class Catalog {
       })),
       nextCursor: rows.length > COLLECTION_ITEMS_PAGE_SIZE ? page[page.length - 1].id : null,
     };
+  }
+
+  /**
+   * The items the actor already has or wants that are the same edition: a book by its ISBN-13, a
+   * record by its Discogs or MusicBrainz release, whatever the title or the barcode. Looked for
+   * where the actor may edit items (`item:edit`), owned items first; `excludeItemId` leaves out
+   * the item being edited.
+   */
+  async findDuplicates(
+    actor: Actor,
+    ids: EditionIds,
+    excludeItemId?: string,
+  ): Promise<Duplicate[]> {
+    const collections = await this.deps.collections.listCollectionsWhere(actor, 'item:edit');
+    return findDuplicates(this.deps.db, collections, ids, excludeItemId);
   }
 
   /**
