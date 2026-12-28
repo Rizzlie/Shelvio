@@ -64,6 +64,7 @@ describe('Catalog: findDuplicates', () => {
           discogs: empty,
           musicbrainz: empty,
         },
+        clock,
         logger: { log: () => undefined },
       }),
     });

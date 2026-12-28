@@ -1,6 +1,13 @@
 import { type Candidate, parseCandidateRef } from '@shelvio/shared/contracts';
 import type { GenreHints } from './genre-suggestions';
-import type { FullRecord, MetadataSource, SourceResult } from './metadata-source';
+import {
+  type FullRecord,
+  type MetadataSource,
+  SourceBusy,
+  type SourceCall,
+  type SourceResult,
+} from './metadata-source';
+import { sleep } from './timing';
 
 /** One record a fake source holds: its full candidate and what finds it. */
 export interface FakeRecord {
@@ -17,12 +24,18 @@ export interface FakeRecord {
   readonly genreHints?: GenreHints;
 }
 
-/** What makes a fake source fail, as an outage would. */
-export interface FakeFailures {
+/** How a fake source behaves: its outages, its slowness and its rate limiting. */
+export interface FakeBehaviour {
   /** Codes and texts (as typed, compared folded) it fails on. */
   readonly on?: readonly string[];
   /** Fails on everything. */
   readonly always?: boolean;
+  /** Fails as a 429 with this `Retry-After`, rather than as an outage. */
+  readonly retryAfterMs?: number;
+  /** How long it takes to answer or fail; over its timeout, it never does. */
+  readonly delayMs?: number;
+  /** How many requests it says are left, as Discogs' remaining-count header does. */
+  readonly remaining?: number;
 }
 
 /** Lowercase without diacritics, so "lodz" finds "Łódź". */
@@ -60,24 +73,24 @@ const summary = ({ candidate, have }: FakeRecord): SourceResult => ({
 export class FakeSource implements MetadataSource {
   constructor(
     private readonly records: readonly FakeRecord[],
-    private readonly failures: FakeFailures = {},
+    private readonly behaviour: FakeBehaviour = {},
   ) {}
 
-  async searchByCode(code: string): Promise<readonly SourceResult[]> {
-    this.failOn(code);
+  async searchByCode(code: string, call: SourceCall): Promise<readonly SourceResult[]> {
+    await this.behave(code, call);
     return this.records.filter((record) => ownCodes(record).includes(code)).map(summary);
   }
 
-  async searchByText(query: string): Promise<readonly SourceResult[]> {
-    this.failOn(query);
+  async searchByText(query: string, call: SourceCall): Promise<readonly SourceResult[]> {
+    await this.behave(query, call);
     const words = fold(query).split(/\s+/);
     return this.records
       .filter((record) => words.every((word) => searchable(record).includes(word)))
       .map(summary);
   }
 
-  async getCandidate(sourceId: string): Promise<FullRecord | null> {
-    this.failOn(sourceId);
+  async getCandidate(sourceId: string, call: SourceCall): Promise<FullRecord | null> {
+    await this.behave(sourceId, call);
     const record = this.records.find(
       ({ candidate }) => parseCandidateRef(candidate.ref)?.sourceId === sourceId,
     );
@@ -86,15 +99,20 @@ export class FakeSource implements MetadataSource {
       : null;
   }
 
-  async findCover(sourceId: string): Promise<{ url: string } | null> {
-    this.failOn(sourceId);
+  async findCover(sourceId: string, call: SourceCall): Promise<{ url: string } | null> {
+    await this.behave(sourceId, call);
     return null;
   }
 
-  private failOn(input: string): void {
-    const { on = [], always = false } = this.failures;
+  /** Takes its time, reports what is left, and fails when told to. */
+  private async behave(input: string, { signal, reportRemaining }: SourceCall): Promise<void> {
+    const { on = [], always = false, retryAfterMs, delayMs, remaining } = this.behaviour;
+    if (delayMs) await sleep(delayMs, signal);
+    if (remaining !== undefined) reportRemaining(remaining);
     if (always || on.some((failing) => fold(failing) === fold(input))) {
-      throw new Error(`Fake source failed for "${input}"`);
+      throw retryAfterMs === undefined
+        ? new Error(`Fake source failed for "${input}"`)
+        : new SourceBusy(retryAfterMs);
     }
   }
 }

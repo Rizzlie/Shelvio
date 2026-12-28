@@ -1,14 +1,19 @@
+import type { Clock } from '@shelvio/api/clock';
 import { NotFound } from '@shelvio/api/errors';
 import {
   type Candidate,
   type CandidateSearch,
+  LookupSource,
   parseCandidateRef,
   type SearchCandidates,
   type SourceStatus,
 } from '@shelvio/shared/contracts';
 import { suggestGenres } from './genre-suggestions';
 import type { MetadataSources, SourceResult } from './metadata-source';
-import { type PlanStep, planSearch } from './routing';
+import { type PlanStep, planSearch, type SearchPlan } from './routing';
+import { SEARCH_BUDGET_MS } from './source-policies';
+import { SourceSkipped, ThrottledSource } from './throttled-source';
+import { withDeadline } from './timing';
 
 /** Where Metadata Lookup reports what the operator should know about: unmapped source genres. */
 export interface LookupLogger {
@@ -18,6 +23,8 @@ export interface LookupLogger {
 export interface LookupDependencies {
   /** One adapter per source: the real ones, or the fakes (`LOOKUP_SOURCES`). */
   sources: MetadataSources;
+  /** Paces the sources; tests move it. */
+  clock: Clock;
   /** Where unmapped source genres go. */
   logger: LookupLogger;
 }
@@ -36,43 +43,40 @@ const notFound = () => new NotFound('common.notFound');
  * may search. Candidates are prefills only (ADR-0004): nothing here is stored.
  */
 export class Lookup {
-  constructor(private readonly deps: LookupDependencies) {}
+  private readonly sources: Readonly<Record<LookupSource, ThrottledSource>>;
+
+  constructor(private readonly deps: LookupDependencies) {
+    this.sources = Object.fromEntries(
+      LookupSource.options.map((name) => [
+        name,
+        new ThrottledSource(name, deps.sources[name], deps.clock),
+      ]),
+    ) as Record<LookupSource, ThrottledSource>;
+  }
 
   /**
    * Summary candidates for a code or a text, routed as `planSearch` says, with what each source
-   * asked answered. A source that throws is `failed` and the search carries on without it; a
-   * book code that isn't an ISBN is `lookup.invalidIsbn`.
+   * asked answered. A source that throws or takes too long is `failed`, one not asked (over its
+   * rate, benched, or no time left) is `skipped`, and the search carries on without it. Answers
+   * within `SEARCH_BUDGET_MS`. A book code that isn't an ISBN is `lookup.invalidIsbn`.
    */
   async searchCandidates(input: SearchCandidates): Promise<CandidateSearch> {
     const plan = planSearch(input);
-    if (plan.mode === 'parallel') {
-      const outcomes = await Promise.all(plan.steps.map((step) => this.run(step)));
-      return {
-        candidates: plan.arrange(outcomes.flatMap(({ results }) => candidatesOf(results))),
-        sources: plan.steps.map(({ source }, index) => ({
-          source,
-          status: outcomes[index].status,
-        })),
-      };
-    }
-    const sources: CandidateSearch['sources'] = [];
-    for (const step of plan.steps) {
-      const { status, results } = await this.run(step);
-      sources.push({ source: step.source, status });
-      if (status === 'hit') return { candidates: candidatesOf(results), sources };
-    }
-    return { candidates: [], sources };
+    return withDeadline(SEARCH_BUDGET_MS, (budget) => this.follow(plan, budget));
   }
 
   /**
    * The full candidate behind a reference, with the Shelvio genres its source's genres suggest;
    * `NotFound` for a reference that isn't one or a record its source doesn't have. A source that
-   * fails throws its error. Source genres no table knows are dropped and logged.
+   * fails or is skipped throws its error. Source genres no table knows are dropped and logged.
    */
   async getCandidate(ref: string): Promise<Candidate> {
     const parsed = parseCandidateRef(ref);
     if (!parsed) throw notFound();
-    const record = await this.deps.sources[parsed.source].getCandidate(parsed.sourceId);
+    const record = await this.sources[parsed.source].ask({
+      operation: 'getCandidate',
+      input: parsed.sourceId,
+    });
     if (!record) throw notFound();
     const { slugs, unmatched } = suggestGenres(parsed.source, record.genreHints);
     if (unmatched.length) {
@@ -83,13 +87,37 @@ export class Lookup {
     return { ...record.candidate, suggestedGenres: [...slugs] };
   }
 
-  /** Asks one source; its records as the step keeps them, or `failed` when it throws. */
-  private async run({ source, ask, keep }: PlanStep): Promise<StepOutcome> {
+  /** Runs a plan's steps, all of them within `budget`. */
+  private async follow(plan: SearchPlan, budget: AbortSignal): Promise<CandidateSearch> {
+    if (plan.mode === 'parallel') {
+      const outcomes = await Promise.all(plan.steps.map((step) => this.run(step, budget)));
+      return {
+        candidates: plan.arrange(outcomes.flatMap(({ results }) => candidatesOf(results))),
+        sources: plan.steps.map(({ source }, index) => ({
+          source,
+          status: outcomes[index].status,
+        })),
+      };
+    }
+    const sources: CandidateSearch['sources'] = [];
+    for (const step of plan.steps) {
+      const { status, results } = await this.run(step, budget);
+      sources.push({ source: step.source, status });
+      if (status === 'hit') return { candidates: candidatesOf(results), sources };
+    }
+    return { candidates: [], sources };
+  }
+
+  /** Asks one source; its records as the step keeps them, or why there are none. */
+  private async run(
+    { source, request, keep }: PlanStep,
+    budget: AbortSignal,
+  ): Promise<StepOutcome> {
     try {
-      const results = keep(await ask(this.deps.sources[source]));
+      const results = keep(await this.sources[source].ask(request, budget));
       return { status: results.length ? 'hit' : 'miss', results };
-    } catch {
-      return { status: 'failed', results: [] };
+    } catch (error) {
+      return { status: error instanceof SourceSkipped ? 'skipped' : 'failed', results: [] };
     }
   }
 }

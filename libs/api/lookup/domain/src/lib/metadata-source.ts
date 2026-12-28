@@ -17,22 +17,63 @@ export interface FullRecord {
   readonly genreHints: GenreHints;
 }
 
+/** What each of a source's operations answers. */
+export interface SourceAnswers {
+  /** Records for an ISBN-13 (book sources) or a barcode's digits (vinyl sources). */
+  searchByCode: readonly SourceResult[];
+  /** Records for a title, a creator, a catalogue number: whatever the person typed. */
+  searchByText: readonly SourceResult[];
+  /** One of its records in full, by its source ID, or `null` when it has no such record. */
+  getCandidate: FullRecord | null;
+  /** Where the record's cover may be fetched from, or `null` when it has none (ticket 15). */
+  findCover: { url: string } | null;
+}
+export type SourceOperation = keyof SourceAnswers;
+
+/** One question to a source, as data. */
+export interface SourceRequest<Operation extends SourceOperation = SourceOperation> {
+  readonly operation: Operation;
+  /** The code, the text or the source ID. */
+  readonly input: string;
+}
+
+/** What a source is given with each request. */
+export interface SourceCall {
+  /** Aborts when the request's time is up: pass it to `fetch`. */
+  readonly signal: AbortSignal;
+  /**
+   * Reports how many requests the source says are left (`X-Discogs-Ratelimit-Remaining`): a
+   * whole number, so report nothing when the header is missing or unreadable.
+   */
+  readonly reportRemaining: (requests: number) => void;
+}
+
+/**
+ * A source's 429 or 503 with a `Retry-After`, seconds or a date, turned into milliseconds: it is
+ * left alone for that long. Without a readable one, throw an ordinary error.
+ */
+export class SourceBusy extends Error {
+  override readonly name = 'SourceBusy';
+
+  constructor(readonly retryAfterMs: number) {
+    super(`Busy for ${retryAfterMs} ms`);
+  }
+}
+
 /**
  * The seam to one metadata source (ADR-0001): one adapter per source, which parses the source's
- * answers (MARC, ONIX, JSON) into the shared `Candidate`. A source that can't answer throws; the
- * orchestrator reports it `failed` and carries on with the others. Fakes implement it too
- * (`FakeSource`, `fakeSources`), so tests and e2e never call live services.
+ * answers (MARC, ONIX, JSON) into the shared `Candidate`. A source that can't answer throws
+ * (`SourceBusy` when it says when to come back); the orchestrator reports it `failed` and carries
+ * on with the others. Rates, timeouts and benching are not the adapter's concern
+ * (`ThrottledSource`). Fakes implement it too (`FakeSource`, `fakeSources`), so tests and e2e
+ * never call live services.
  */
-export interface MetadataSource {
-  /** Records for an ISBN-13 (book sources) or a barcode's digits (vinyl sources). */
-  searchByCode(code: string): Promise<readonly SourceResult[]>;
-  /** Records for a title, a creator, a catalogue number: whatever the person typed. */
-  searchByText(query: string): Promise<readonly SourceResult[]>;
-  /** One of its records in full, or `null` when it has no such record. */
-  getCandidate(sourceId: string): Promise<FullRecord | null>;
-  /** Where the record's cover may be fetched from, or `null` when it has none (ticket 15). */
-  findCover(sourceId: string): Promise<{ url: string } | null>;
-}
+export type MetadataSource = {
+  readonly [Operation in SourceOperation]: (
+    input: string,
+    call: SourceCall,
+  ) => Promise<SourceAnswers[Operation]>;
+};
 
 /** Every source, each behind its adapter: the real ones, or the fakes. */
 export type MetadataSources = { readonly [Source in LookupSource]: MetadataSource };

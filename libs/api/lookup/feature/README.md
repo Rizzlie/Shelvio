@@ -2,7 +2,7 @@
 
 `@shelvio/api/lookup/feature` (`scope:api`, `type:feature`): the Metadata Lookup module's Nest module and its thin controller over `@shelvio/api/lookup/domain`.
 
-`LookupModule.forRootAsync({ imports, useFactory })` takes the metadata sources and exports `Lookup` for Catalog. The API app wires it in `apps/api/src/app/lookup/lookup.wiring.ts`, where the sources are the `METADATA_SOURCES` provider, chosen by `LOOKUP_SOURCES`: `fake` is the scripted catalogue (`fakeSources`; refused when `NODE_ENV=production`, always set by the e2e entrypoint), `real` the live adapters, each a placeholder that fails until its ticket (16–20) builds it.
+`LookupModule.forRootAsync({ imports, useFactory })` takes the metadata sources and the clock, and exports `Lookup` for Catalog. The API app wires it in `apps/api/src/app/lookup/lookup.wiring.ts`, where the sources are the `METADATA_SOURCES` provider, chosen by `LOOKUP_SOURCES`: `fake` is the scripted catalogue (`fakeSources`; refused when `NODE_ENV=production`, always set by the e2e entrypoint), `real` the live adapters, each a placeholder that fails until its ticket (16–20) builds it.
 
 ## Routes (under `/api`, behind `SessionGuard`)
 

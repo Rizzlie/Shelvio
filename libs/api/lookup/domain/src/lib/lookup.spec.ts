@@ -1,3 +1,4 @@
+import { systemClock } from '@shelvio/api/clock';
 import { NotFound, ValidationFailed } from '@shelvio/api/errors';
 import {
   type Candidate,
@@ -22,7 +23,11 @@ function lookupWith(script: Script, logged: string[] = []): Lookup {
       return [source, entry instanceof FakeSource ? entry : new FakeSource(entry)];
     }),
   ) as unknown as MetadataSources;
-  return new Lookup({ sources, logger: { log: (message) => logged.push(message) } });
+  return new Lookup({
+    sources,
+    clock: systemClock,
+    logger: { log: (message) => logged.push(message) },
+  });
 }
 
 /** Searches with a request body, parsed by the contract as the API would. */
