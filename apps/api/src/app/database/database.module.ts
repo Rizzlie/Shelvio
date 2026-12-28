@@ -26,6 +26,10 @@ const logger = new Logger('Database');
             `Idle database connection lost (${error.code ?? 'unknown'}): ${error.message}`,
           );
         });
+        // A client in use has no listener of the pool's, so losing its connection between two queries
+        // of a transaction would kill the process too. The next query on it rejects, and the pool
+        // discards it on release: nothing is left to do here.
+        pool.on('connect', (client) => client.on('error', () => undefined));
         return pool;
       },
     },
