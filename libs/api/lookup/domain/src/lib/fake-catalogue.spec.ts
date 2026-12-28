@@ -22,7 +22,9 @@ describe('the fake catalogue', () => {
   });
 
   const search = async (body: SearchCandidatesRequest) =>
-    CandidateSearch.parse(await lookup.searchCandidates(SearchCandidates.parse(body)));
+    CandidateSearch.parse(
+      await lookup.searchCandidates({ userId: 'ala' }, SearchCandidates.parse(body)),
+    );
 
   it.each([
     ['a Polish ISBN found in BN', { itemType: 'book', code: FAKE_CATALOGUE.polishIsbn }, 1],

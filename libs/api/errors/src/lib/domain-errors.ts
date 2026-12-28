@@ -43,3 +43,8 @@ export class Unauthenticated extends DomainError {
 export class TooLarge extends DomainError {
   override readonly name = 'TooLarge';
 }
+
+/** The actor does this too often: allowed again in a while. */
+export class TooManyRequests extends DomainError {
+  override readonly name = 'TooManyRequests';
+}

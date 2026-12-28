@@ -119,6 +119,20 @@ describe('lookups over HTTP', () => {
     ).toMatchObject({ status: 400, code: 'request.invalid' });
   });
 
+  it('answers 429 lookup.tooManySearches to a person over 30 searches a minute', async () => {
+    const { cookie: eager } = await signedIn(database.db, 'eager');
+    const search = (as: string) =>
+      call(fake, 'POST', '/lookups/search', { code: FAKE_CATALOGUE.polishIsbn }, as);
+    const allowed = await Promise.all(Array.from({ length: 30 }, () => search(eager)));
+    expect(allowed.map(({ status }) => status)).toEqual(Array(30).fill(200));
+
+    expect(await problem(await search(eager))).toEqual({
+      status: 429,
+      code: 'lookup.tooManySearches',
+    });
+    expect((await search(cookie)).status).toBe(200);
+  });
+
   it('answers 401 without a session', async () => {
     const response = await call(fake, 'POST', '/lookups/search', { code: '1' }, '');
 

@@ -32,7 +32,7 @@ function lookupWith(script: Script, logged: string[] = []): Lookup {
 
 /** Searches with a request body, parsed by the contract as the API would. */
 const search = (lookup: Lookup, body: SearchCandidatesRequest) =>
-  lookup.searchCandidates(SearchCandidates.parse(body));
+  lookup.searchCandidates({ userId: 'ala' }, SearchCandidates.parse(body));
 
 const refs = ({ candidates }: CandidateSearch) => candidates.map(({ ref }) => ref);
 

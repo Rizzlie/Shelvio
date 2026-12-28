@@ -6,9 +6,9 @@
 
 ## Routes (under `/api`, behind `SessionGuard`)
 
-| Route                           | What it does                                                                                                                                              |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /lookups/search`          | `SearchCandidates` (`{ itemType?, code }` or `{ itemType, query }`) → 200 `CandidateSearch`. 400 `lookup.invalidIsbn` for a book code that isn't an ISBN. |
-| `GET /lookups/candidates/{ref}` | The full `Candidate` behind `ref` (`source:sourceId`). 404 `common.notFound` for a record the source doesn't have.                                        |
+| Route                           | What it does                                                                                                                                                                                                                 |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /lookups/search`          | `SearchCandidates` (`{ itemType?, code }` or `{ itemType, query }`) → 200 `CandidateSearch`. 400 `lookup.invalidIsbn` for a book code that isn't an ISBN; 429 `lookup.tooManySearches` over 30 searches a minute per person. |
+| `GET /lookups/candidates/{ref}` | The full `Candidate` behind `ref` (`source:sourceId`). 404 `common.notFound` for a record the source doesn't have.                                                                                                           |
 
 Without a session both are 401. The HTTP behaviour is tested in the API app (`apps/api/src/app/lookup/lookups.spec.ts`), on an in-process Nest app with the fake and the real sources.

@@ -60,6 +60,7 @@
       "unavailable": "Wyszukiwanie jest chwilowo niedostępne",
       "unavailableHint": "Źródła danych nie odpowiadają. Spróbuj za chwilę albo dodaj pozycję ręcznie.",
       "invalidIsbn": "Ten ISBN jest nieprawidłowy. Sprawdź cyfry.",
+      "tooManySearches": "Zbyt wiele wyszukiwań, spróbuj za chwilę.",
       "retry": "Spróbuj ponownie",
       "addManually": "Dodaj ręcznie",
       "discogs": "Data provided by Discogs.",

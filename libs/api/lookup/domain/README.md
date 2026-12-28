@@ -6,7 +6,7 @@
 
 `new Lookup({ sources, clock, logger })`, where `sources` holds one `MetadataSource` per `LookupSource` (`bn`, `eisbn`, `openlibrary`, `discogs`, `musicbrainz`). Lookups need authentication only, no collection permission.
 
-- `searchCandidates({ itemType?, code } | { itemType, query })` → `CandidateSearch`: `summary` candidates and, in the order asked, each source's status (`hit`, `miss`, `failed`, `skipped`). A source that throws or takes too long is `failed`, one that wasn't asked is `skipped`, and the search carries on without it. The web app shows "not found" when there are no candidates and some source said `miss`, and "unavailable" when none did (`searchOutcome`).
+- `searchCandidates(actor, { itemType?, code } | { itemType, query })` → `CandidateSearch`: `summary` candidates and, in the order asked, each source's status (`hit`, `miss`, `failed`, `skipped`). A source that throws or takes too long is `failed`, one that wasn't asked is `skipped`, and the search carries on without it. The web app shows "not found" when there are no candidates and some source said `miss`, and "unavailable" when none did (`searchOutcome`).
 - `getCandidate(ref)` → the `full` candidate behind `ref` (`source:sourceId`), with `suggestedGenres`: the Shelvio genre slugs its source's genres map to (see below). `NotFound('common.notFound')` for a string that isn't a reference or a record its source doesn't have; a failing or skipped source throws its error.
 
 ## Routing (`routing.ts`)
@@ -42,6 +42,10 @@
 - **Benching**: after `SourceBusy` the source isn't asked until its `Retry-After` has passed. A request within 2 s of that moment waits for it; any other is `skipped`, and so is one that was already waiting for an earlier turn.
 - **Budget**: a whole search answers within 12 s (`SEARCH_BUDGET_MS`): the source being asked then is `failed`, those after it `skipped`. Nothing is retried.
 
+## Limit per person (`search-limit.ts`)
+
+One person may search 30 times in any minute (`SEARCHES_PER_PERSON`), answers from the cache included; then `TooManyRequests('lookup.tooManySearches')`. A refused search, one with an invalid ISBN and reading a candidate don't count.
+
 ## Cache (`answer-cache.ts`)
 
 `AnswerCache` keeps what the sources answered for 10 minutes, at most 1000 answers (the one used longest ago goes first), in process memory and shared by everyone. The key is source, operation and normalised input: `bn:searchByCode:9788308049181`; a text ignores case and spacing. Misses are kept, failures and skips are not. A kept answer costs none of the source's rate and is given even while the source is benched, so saving an item reads the previewed candidate from here.
@@ -54,4 +58,4 @@
 
 ## Tests
 
-`lookup.spec.ts` runs the operations over fake sources: routing for every kind of input, stopping at the first hit, two BN printings, text ordering and the ISBN collapse, the exact barcode filter and "have" ordering, the MusicBrainz fallback, the statuses, and the genres a full candidate suggests. `resilience.spec.ts` runs them on Vitest's fake time: the cache, waiting and skipping by rate, the remaining count, benching, timeouts and the 12 s budget. `genre-suggestions.spec.ts` covers the mapping tables: Discogs' deciding styles, MusicBrainz names, Open Library keyword rules and unmatched values dropped. Run `nx test api-lookup-domain`.
+`lookup.spec.ts` runs the operations over fake sources: routing for every kind of input, stopping at the first hit, two BN printings, text ordering and the ISBN collapse, the exact barcode filter and "have" ordering, the MusicBrainz fallback, the statuses, and the genres a full candidate suggests. `resilience.spec.ts` runs them on Vitest's fake time: the cache, waiting and skipping by rate, the remaining count, benching, timeouts, the 12 s budget and the limit per person. `genre-suggestions.spec.ts` covers the mapping tables: Discogs' deciding styles, MusicBrainz names, Open Library keyword rules and unmatched values dropped. Run `nx test api-lookup-domain`.

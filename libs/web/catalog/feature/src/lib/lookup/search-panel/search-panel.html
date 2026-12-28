@@ -36,6 +36,8 @@
       <p class="count">{{ t('add.lookup.found', { count: rows().length }) }}</p>
       } @case ('invalidIsbn') {
       <p class="error">{{ t('add.lookup.invalidIsbn') }}</p>
+      } @case ('tooManySearches') {
+      <p class="error">{{ t('add.lookup.tooManySearches') }}</p>
       } }
     </div>
   </form>

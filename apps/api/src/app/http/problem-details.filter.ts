@@ -13,6 +13,7 @@ import {
   Forbidden,
   NotFound,
   TooLarge,
+  TooManyRequests,
   Unauthenticated,
   ValidationFailed,
 } from '@shelvio/api/errors';
@@ -26,6 +27,7 @@ const DOMAIN_ERROR_STATUS: [new (...args: never[]) => DomainError, HttpStatus][]
   [ValidationFailed, HttpStatus.BAD_REQUEST],
   [Unauthenticated, HttpStatus.UNAUTHORIZED],
   [TooLarge, HttpStatus.PAYLOAD_TOO_LARGE],
+  [TooManyRequests, HttpStatus.TOO_MANY_REQUESTS],
 ];
 
 interface Failure {

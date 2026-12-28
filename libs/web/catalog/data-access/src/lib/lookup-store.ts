@@ -3,6 +3,7 @@ import { patchState, signalStore, withComputed, withMethods, withState } from '@
 import {
   Candidate,
   CandidateSearch,
+  type ErrorCode,
   type SearchCandidatesRequest,
   searchOutcome,
 } from '@shelvio/shared/contracts';
@@ -13,10 +14,17 @@ import { candidateUrl, lookupSearchUrl } from './catalog-api';
 /**
  * Where a search stands: nothing asked (`idle`), on its way (`searching`), candidates `found`,
  * `notFound` (no candidates, some source said it has none), `unavailable` (no candidates and no
- * source could say: never shown as "not found"), or `invalidIsbn` (refused by the API).
+ * source could say: never shown as "not found"), or refused by the API: `invalidIsbn`, or
+ * `tooManySearches` when the person searched too often.
  */
 export type SearchState =
-  'idle' | 'searching' | 'found' | 'notFound' | 'unavailable' | 'invalidIsbn';
+  'idle' | 'searching' | 'found' | 'notFound' | 'unavailable' | 'invalidIsbn' | 'tooManySearches';
+
+/** What the API's refusals read as; any other failure is `unavailable`. */
+const REFUSALS: Partial<Record<ErrorCode, SearchState>> = {
+  'lookup.invalidIsbn': 'invalidIsbn',
+  'lookup.tooManySearches': 'tooManySearches',
+};
 
 /**
  * Szukaj's search and its chosen candidate (ADR 0006): provide it in the view that searches.
@@ -59,7 +67,8 @@ export const LookupStore = signalStore(
         if (answerLoading()) return 'searching';
         const error = answerError();
         if (error) {
-          return problemOf(error)?.code === 'lookup.invalidIsbn' ? 'invalidIsbn' : 'unavailable';
+          const code = problemOf(error)?.code;
+          return (code && REFUSALS[code]) ?? 'unavailable';
         }
         const found = answer();
         return found ? searchOutcome(found) : 'searching';
