@@ -27,12 +27,16 @@ import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { marker } from '@jsverse/transloco-keys-manager/marker';
 import {
+  type DuplicatesQuery,
+  type ExternalIds,
   ITEM_LIMITS,
   ItemType,
   OwnershipStatus,
   type Picture,
   Priority,
 } from '@shelvio/shared/contracts';
+import { DuplicateNotice } from '../duplicate-notice/duplicate-notice';
+import { editionIds } from '../duplicate-notice/edition-ids';
 import {
   CONSUMED_KEYS,
   formErrorKey,
@@ -49,7 +53,7 @@ import { ShelfField } from './organisation/shelf-field';
 import { TagsField } from './organisation/tags-field';
 import { PhotoField } from './photo/photo-field';
 import { shownPhoto } from './photo/photo-form';
-import { ITEM_TYPE_FORMS } from './item-type-forms';
+import { ITEM_TYPE_FORMS, typeIsbn13 } from './item-type-forms';
 
 /** The form's sections, in order, as the sticky index lists them (UI brief 3.5). */
 const SECTIONS = [
@@ -77,7 +81,8 @@ const STARS = [1, 2, 3, 4, 5] as const;
  * The item form's sections over a form built from `ItemFormModel` and `itemFormSchema`: one
  * scrolling page with a sticky section index on wide screens that marks the section in view.
  * Each item type's own fields come from `ITEM_TYPE_FORMS`, shown in Podstawowe (when the type
- * has any there) and Szczegóły. Typ shows only while the form's schema lets it change (it
+ * has any there) and Szczegóły, which also says when the person already has or wants the edition,
+ * by the ISBN typed or the releases in `externalIds`. Typ shows only while the form's schema lets it change (it
  * doesn't in "Edytuj pozycję"); switching it resets credit roles the new type doesn't credit
  * and clears the genres, which were the old type's. Organizacja offers the shelves and tags of
  * the `OrganisationStore` the page provides. Zdjęcie shows the item's cover, if it has one, and
@@ -88,6 +93,7 @@ const STARS = [1, 2, 3, 4, 5] as const;
 @Component({
   imports: [
     CreditsFields,
+    DuplicateNotice,
     FormField,
     GenresField,
     MatButtonToggle,
@@ -118,6 +124,10 @@ export class ItemFormFields {
   readonly form = input.required<FieldTree<ItemFormModel>>();
   /** The item's cover from its code lookup, shown read-only beside the photo. */
   readonly cover = input<Picture | null>(null);
+  /** The source IDs of the candidate the form was prefilled from, or of the saved item. */
+  readonly externalIds = input<ExternalIds>({});
+  /** The id of the item being edited, which is no duplicate of itself. */
+  readonly itemId = input<string>();
 
   protected readonly sections = SECTIONS;
   protected readonly numbers = SECTION_NUMBERS;
@@ -144,6 +154,13 @@ export class ItemFormFields {
 
   /** The chosen type's fields, which its components edit. */
   protected readonly detailsForm = computed(() => this.form()[this.model().itemType]);
+
+  /** What the duplicate check looks for: nothing until there is a valid ISBN or a release. */
+  protected readonly edition = computed((): DuplicatesQuery | undefined => {
+    const { itemType, [itemType]: details } = this.model();
+    const ids = editionIds(typeIsbn13(itemType, details), this.externalIds());
+    return ids && { ...ids, excludeItemId: this.itemId() };
+  });
 
   /**
    * The sections the index ticks: something in them is filled in and none of their fields has an

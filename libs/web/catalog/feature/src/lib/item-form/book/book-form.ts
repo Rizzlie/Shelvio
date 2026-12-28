@@ -57,6 +57,7 @@ export const BOOK_FORM: ItemTypeForm<'book', BookFormModel> = {
       isbn: text(book.isbn),
     },
   }),
+  isbn13: (book) => normaliseIsbn(book.isbn),
   fromDetails: (book) => ({
     subtitle: fromText(book.subtitle),
     publisher: fromText(book.publisher),

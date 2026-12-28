@@ -78,6 +78,7 @@
         <h2 id="section-details-title">{{ t('form.sections.details') }}</h2>
       </header>
       <ng-container *ngComponentOutlet="typeForm().details; inputs: { form: detailsForm() }" />
+      <app-duplicate-notice [edition]="edition()" />
     </section>
 
     <section id="section-status" aria-labelledby="section-status-title">

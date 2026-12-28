@@ -37,6 +37,10 @@ export function typeModelsOf(item: Item | Candidate): ItemTypeModels {
   return { ...emptyTypeModels(), [type]: ITEM_TYPE_FORMS[type].fromDetails(details) };
 }
 
+/** The ISBN-13 `type`'s fields hold, `null` without a valid one or when the type has none. */
+export const typeIsbn13 = <T extends ItemType>(type: T, model: ItemTypeModels[T]): string | null =>
+  ITEM_TYPE_FORMS[type].isbn13?.(model) ?? null;
+
 /** The request part for `type` from the form's fields for it. */
 export const typeRequest = <T extends ItemType>(
   type: T,

@@ -73,6 +73,9 @@ export class AddFromSearch {
   private readonly candidateModel = signal<ItemFormModel>(emptyItemForm('book', 'owned'));
   protected readonly candidateForm = form(this.candidateModel, itemFormSchema);
 
+  /** The source IDs of the chosen candidate, which the form prefilled from it checks. */
+  protected readonly candidateIds = computed(() => this.lookup.selected()?.externalIds ?? {});
+
   /** The preview's "Zapisz" on its way. */
   protected readonly saving = signal(false);
   /** The chosen candidate, once it suggests genres: their type's list is then asked for. */
