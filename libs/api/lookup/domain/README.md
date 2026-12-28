@@ -1,6 +1,6 @@
 # api-lookup-domain
 
-`@shelvio/api/lookup/domain` (`scope:api`, `type:domain`): the Metadata Lookup module's domain operations (ADR-0001, map ticket 22). Candidates from the metadata sources that prefill a new item once (ADR-0004). Plain TypeScript with no Nest imports; the REST adapter is in `@shelvio/api/lookup/feature`. Nothing here is stored: Catalog stores what the person saves.
+`@shelvio/api/lookup/domain` (`scope:api`, `type:domain`): the Metadata Lookup module's domain operations (ADR-0001, map ticket 22). Candidates from the metadata sources that prefill a new item once (ADR-0004). Plain TypeScript with no Nest imports; the REST adapter is in `@shelvio/api/lookup/feature`. Answers are kept in memory for 10 minutes and never stored: Catalog stores what the person saves.
 
 ## Operations
 
@@ -42,6 +42,10 @@
 - **Benching**: after `SourceBusy` the source isn't asked until its `Retry-After` has passed. A request within 2 s of that moment waits for it; any other is `skipped`, and so is one that was already waiting for an earlier turn.
 - **Budget**: a whole search answers within 12 s (`SEARCH_BUDGET_MS`): the source being asked then is `failed`, those after it `skipped`. Nothing is retried.
 
+## Cache (`answer-cache.ts`)
+
+`AnswerCache` keeps what the sources answered for 10 minutes, at most 1000 answers (the one used longest ago goes first), in process memory and shared by everyone. The key is source, operation and normalised input: `bn:searchByCode:9788308049181`; a text ignores case and spacing. Misses are kept, failures and skips are not. A kept answer costs none of the source's rate and is given even while the source is benched, so saving an item reads the previewed candidate from here.
+
 ## Genre suggestions (`genre-suggestions.ts`)
 
 `suggestGenres(source, hints)` maps a record's genre hints onto Shelvio genre slugs with in-code tables (map ticket 06): Discogs genres by exact name, a deciding style replacing the broad genre (Rock + Heavy Metal → `metal`; `rock` kept only beside a plainly rock style such as Hard Rock; "Folk, World, & Country" without a deciding style → `folk`); MusicBrainz genres by exact name; Open Library subjects by keyword rules over normalised text (lowercase, no diacritics; whole words, or a stem such as `fantast*` starting a word). BN and e-ISBN gain their tables with their adapters. Unmatched values are dropped and logged through `logger.log`; source genre names never leave the module.
@@ -50,4 +54,4 @@
 
 ## Tests
 
-`lookup.spec.ts` runs the operations over fake sources: routing for every kind of input, stopping at the first hit, two BN printings, text ordering and the ISBN collapse, the exact barcode filter and "have" ordering, the MusicBrainz fallback, the statuses, and the genres a full candidate suggests. `resilience.spec.ts` runs them on Vitest's fake time: waiting and skipping by rate, the remaining count, benching, timeouts and the 12 s budget. `genre-suggestions.spec.ts` covers the mapping tables: Discogs' deciding styles, MusicBrainz names, Open Library keyword rules and unmatched values dropped. Run `nx test api-lookup-domain`.
+`lookup.spec.ts` runs the operations over fake sources: routing for every kind of input, stopping at the first hit, two BN printings, text ordering and the ISBN collapse, the exact barcode filter and "have" ordering, the MusicBrainz fallback, the statuses, and the genres a full candidate suggests. `resilience.spec.ts` runs them on Vitest's fake time: the cache, waiting and skipping by rate, the remaining count, benching, timeouts and the 12 s budget. `genre-suggestions.spec.ts` covers the mapping tables: Discogs' deciding styles, MusicBrainz names, Open Library keyword rules and unmatched values dropped. Run `nx test api-lookup-domain`.
