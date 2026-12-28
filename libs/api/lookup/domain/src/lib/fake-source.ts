@@ -1,3 +1,4 @@
+import { sleep } from '@shelvio/api/clock';
 import { type Candidate, parseCandidateRef } from '@shelvio/shared/contracts';
 import type { GenreHints } from './genre-suggestions';
 import {
@@ -7,7 +8,6 @@ import {
   type SourceCall,
   type SourceResult,
 } from './metadata-source';
-import { sleep } from './timing';
 
 /** One record a fake source holds: its full candidate and what finds it. */
 export interface FakeRecord {

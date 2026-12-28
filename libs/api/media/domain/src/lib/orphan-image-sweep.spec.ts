@@ -32,6 +32,7 @@ describe('Media: sweepOrphanImages', () => {
       storage,
       clock,
       imageReferences: references,
+      isCoverUrl: () => false,
       imageBaseUrl: IMAGE_BASE_URL,
     });
   });
@@ -128,6 +129,7 @@ describe('Media: sweepOrphanImages', () => {
       storage,
       clock,
       imageReferences: racing,
+      isCoverUrl: () => false,
     });
 
     expect(result.images).toBe(0);
@@ -209,6 +211,7 @@ describe('Media: sweepOrphanImages', () => {
       storage: refusing,
       clock,
       imageReferences: references,
+      isCoverUrl: () => false,
     });
 
     await expect(run).rejects.toThrow(

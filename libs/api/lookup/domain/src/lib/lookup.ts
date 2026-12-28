@@ -1,4 +1,4 @@
-import type { Clock } from '@shelvio/api/clock';
+import { type Clock, withDeadline } from '@shelvio/api/clock';
 import { NotFound } from '@shelvio/api/errors';
 import type { Actor } from '@shelvio/api/identity/domain';
 import {
@@ -25,7 +25,6 @@ import { type PlanStep, planSearch, type SearchPlan } from './routing';
 import { SearchLimit } from './search-limit';
 import { COVER_BUDGET_MS, SEARCH_BUDGET_MS } from './source-policies';
 import { SourceSkipped, ThrottledSource } from './throttled-source';
-import { withDeadline } from './timing';
 
 /**
  * Where Metadata Lookup reports what the operator should know about: unmapped source genres and

@@ -1,4 +1,4 @@
-import type { Clock } from '@shelvio/api/clock';
+import { type Clock, sleep, unlessAborted, withDeadline } from '@shelvio/api/clock';
 import type { LookupSource } from '@shelvio/shared/contracts';
 import {
   type MetadataSource,
@@ -9,7 +9,6 @@ import {
 } from './metadata-source';
 import { MovingWindow } from './moving-window';
 import { MAX_WAIT_MS, SOURCE_POLICIES } from './source-policies';
-import { sleep, unlessAborted, withDeadline } from './timing';
 
 /** The source was not asked: its turn is too far away, it is benched, or no time is left. */
 export class SourceSkipped extends Error {
