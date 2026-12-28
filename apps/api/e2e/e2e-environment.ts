@@ -14,6 +14,8 @@ export interface E2eEnvironment {
   runId: string;
   /** The fake Google's origin on loopback. */
   providerUrl: string;
+  /** The origin of the fake sources' covers on loopback. */
+  coversUrl: string;
 }
 
 export class E2eEnvironmentError extends Error {
@@ -39,10 +41,23 @@ export function assertE2eRun(env: Record<string, string | undefined>): string {
   return runId;
 }
 
+/** The origin in the variable `name`, which must be plain HTTP on 127.0.0.1. */
+function loopbackOrigin(
+  env: Record<string, string | undefined>,
+  name: string,
+  what: string,
+): string {
+  const url = parseUrl(env[name]);
+  if (!url || url.protocol !== 'http:' || url.hostname !== '127.0.0.1') {
+    throw new E2eEnvironmentError(`${name} must be ${what} on 127.0.0.1`);
+  }
+  return url.origin;
+}
+
 /**
  * Throws unless this process runs in test mode, against this run's own database on 127.0.0.1
- * (`shelvio_e2e_<runId>`), with MinIO and the fake provider on 127.0.0.1. Messages never contain the
- * offending values, because the database URL carries a password.
+ * (`shelvio_e2e_<runId>`), with MinIO, the fake provider and the cover server on 127.0.0.1.
+ * Messages never contain the offending values, because the database URL carries a password.
  */
 export function assertE2eEnvironment(env: Record<string, string | undefined>): E2eEnvironment {
   const runId = assertE2eRun(env);
@@ -59,17 +74,10 @@ export function assertE2eEnvironment(env: Record<string, string | undefined>): E
     );
   }
 
-  const storage = parseUrl(env['S3_ENDPOINT']);
-  if (!storage || storage.protocol !== 'http:' || storage.hostname !== '127.0.0.1') {
-    throw new E2eEnvironmentError("S3_ENDPOINT must be this run's MinIO on 127.0.0.1");
-  }
-
-  const provider = parseUrl(env['SHELVIO_E2E_PROVIDER_URL']);
-  if (!provider || provider.protocol !== 'http:' || provider.hostname !== '127.0.0.1') {
-    throw new E2eEnvironmentError(
-      'SHELVIO_E2E_PROVIDER_URL must be the fake provider on 127.0.0.1',
-    );
-  }
-
-  return { runId, providerUrl: provider.origin };
+  loopbackOrigin(env, 'S3_ENDPOINT', "this run's MinIO");
+  return {
+    runId,
+    providerUrl: loopbackOrigin(env, 'SHELVIO_E2E_PROVIDER_URL', 'the fake provider'),
+    coversUrl: loopbackOrigin(env, 'SHELVIO_E2E_COVERS_URL', "this run's cover server"),
+  };
 }

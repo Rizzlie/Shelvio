@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { createCollection, uniqueName } from './collections';
 import { expect, test } from './fixtures';
 import { openAddItem, saveAndView } from './item-form';
+import { expectLoaded } from './pictures';
 
 /*
  * Szukaj on the fake metadata sources the E2E API runs with (`LOOKUP_SOURCES=fake`): the codes and
@@ -182,4 +183,52 @@ test('the preview says a book is already in a collection, and "Zobacz" opens it'
   await preview.getByRole('link', { name: 'Zobacz' }).click();
   await expect(owner.getByRole('heading', { name: 'Księgi Jakubowe', level: 1 })).toBeVisible();
   await expect(owner.getByRole('link', { name: 'Dom' }).first()).toBeVisible();
+});
+
+test('the owner sees a book’s cover while choosing it, then its copy on the item page and in the list', async ({
+  actors,
+}) => {
+  const owner = await actors.login('owner');
+  const collection = uniqueName('Półka');
+  const collectionUrl = await createCollection(owner, collection);
+  await openAddItem(owner);
+
+  // From BN, whose cover is e-ISBN's: 1000 × 1500 at its source.
+  await search(owner, '9788308049181');
+  const cover = 'Okładka: Księgi Jakubowe';
+  await expectLoaded(candidates(owner).getByAltText(cover), 1000);
+  await candidates(owner).click();
+  const preview = owner.locator('app-candidate-preview');
+  await expectLoaded(preview.getByAltText(cover), 1000);
+  await preview.getByRole('button', { name: 'Edytuj szczegóły' }).click();
+  await expectLoaded(owner.locator('app-photo-field').getByAltText(cover), 1000);
+  await saveAndView(owner, collection);
+
+  // Shelvio's own copy: the `large` variant is 1200 px tall, `thumb` 480.
+  const pageCover = owner.locator('aside').getByAltText(cover);
+  await expectLoaded(pageCover, 800);
+  expect(await pageCover.getAttribute('src')).toContain('/shelvio/');
+  await owner.getByRole('link', { name: collection }).first().click();
+  await expect(owner).toHaveURL(collectionUrl);
+  await expectLoaded(owner.locator('ul.items').getByAltText(cover), 320);
+});
+
+test('the owner saves a book whose cover never comes, without it', async ({ actors }) => {
+  // Saving waits 10 seconds for the cover before it goes on without it.
+  test.slow();
+  const owner = await actors.login('owner');
+  const collection = uniqueName('Półka');
+  await createCollection(owner, collection);
+  await openAddItem(owner);
+
+  await search(owner, '9788308060209');
+  await expect(owner.getByText('Znaleziono 1 wynik')).toBeVisible();
+  await candidates(owner).click();
+  const preview = owner.locator('app-candidate-preview');
+  await expect(preview.locator('app-item-picture .placeholder')).toBeVisible();
+  await saveAndView(owner, collection, { timeout: 20_000 });
+
+  await expect(owner.getByRole('heading', { name: 'Empuzjon', level: 1 })).toBeVisible();
+  await expect(owner.locator('aside app-item-picture')).toHaveCount(1);
+  await expect(owner.locator('aside app-item-picture img')).toHaveCount(0);
 });

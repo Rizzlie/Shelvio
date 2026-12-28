@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
 import { mkdir, open, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { createCovers } from './covers.mjs';
 import { createFrontend } from './frontend.mjs';
 import { close, listen, poll, run, start, stop, waitForReadyFile, waitForUrl } from './process.mjs';
 import {
@@ -81,8 +82,8 @@ const generateSecret = () => randomBytes(24).toString('hex');
 
 /**
  * Creates one isolated Shelvio stack under a random run id: Postgres and MinIO containers, the
- * fake Google, the e2e API (which migrates and seeds first) and the built web app on one origin.
- * On any failure it cleans up what it created and rethrows. Call `cleanup()` when done.
+ * fake Google, the fake sources' covers, the e2e API (which migrates and seeds first) and the
+ * built web app on one origin. On any failure it cleans up what it created and rethrows. Call `cleanup()` when done.
  */
 export async function startStack() {
   const runId = randomBytes(12).toString('hex');
@@ -90,7 +91,13 @@ export async function startStack() {
   await mkdir(directory, { recursive: true });
 
   // What this run owns so far; cleanup releases whatever is set.
-  const owned = { processes: [], logs: [], frontend: undefined, reservation: undefined };
+  const owned = {
+    processes: [],
+    logs: [],
+    frontend: undefined,
+    reservation: undefined,
+    covers: undefined,
+  };
   const cidFile = (role) => resolve(directory, `${role}.cid`);
 
   /** `docker inspect` for this run's `role` container, refusing anything this run doesn't own. */
@@ -123,6 +130,7 @@ export async function startStack() {
         () => close(owned.frontend),
         ...owned.processes.toReversed().map((child) => () => stop(child)),
         () => close(owned.reservation),
+        () => close(owned.covers),
         ...Object.keys(CONTAINERS).map((role) => () => removeContainer(role)),
         ...owned.logs.map((log) => () => log.close()),
       ]) {
@@ -231,7 +239,13 @@ export async function startStack() {
     };
 
     const fakeGoogle = await startBundle('fake-google', env);
-    const api = await startBundle('main', { ...env, SHELVIO_E2E_PROVIDER_URL: fakeGoogle.url });
+    owned.covers = await createCovers();
+    const coversUrl = await listen(owned.covers);
+    const api = await startBundle('main', {
+      ...env,
+      SHELVIO_E2E_PROVIDER_URL: fakeGoogle.url,
+      SHELVIO_E2E_COVERS_URL: coversUrl,
+    });
     await waitForUrl(api.label, `${api.url}/api/health`, { child: api.child });
 
     owned.frontend = createFrontend(WEB_BUNDLE, api.url);
@@ -246,6 +260,7 @@ export async function startStack() {
       apiUrl: api.url,
       providerUrl: fakeGoogle.url,
       minioUrl: minio.url,
+      coversUrl,
     };
     await writeFile(resolve(directory, 'stack.json'), JSON.stringify(addresses, null, 2));
     return { ...addresses, directory, cleanup };

@@ -107,6 +107,8 @@ test('the owner moves a tagged item on a shelf to another collection', async ({ 
   await owner.getByRole('option', { name: 'lektura', exact: true }).click();
   await tagSearch.fill('klasyka');
   await owner.getByRole('option', { name: 'Utwórz tag „klasyka”' }).click();
+  // The new tag is on the item only once the API has created it.
+  await expect(owner.locator('app-tags-field mat-chip-row')).toHaveText(['lektura', 'klasyka']);
   await owner.getByRole('button', { name: 'Zapisz' }).click();
   await owner.locator('mat-snack-bar-container').getByRole('button', { name: 'Zobacz' }).click();
   await expect(owner.getByRole('heading', { name: 'Faraon', level: 1 })).toBeVisible();

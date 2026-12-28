@@ -7,11 +7,13 @@
 | `fake-google.js` | Starts the fake OIDC provider (`@shelvio/api/testing/fake-oidc`) on a random loopback port with the synthetic accounts from `accounts.ts`.                                                                                        |
 | `main.js`        | Applies the migrations, runs the seed (`seed/`), then starts the real `AppModule` with Google's `openid-client` metadata swapped for the fake provider's (issuer still `https://accounts.google.com`), on a random loopback port. |
 
+`main.js` also gives the fake metadata sources covers from the runner's cover server (`SHELVIO_E2E_COVERS_URL`), and allows covers from that origin alone, in place of the live sources'. Nothing else lets covers come from loopback.
+
 Each reports its URL by writing `{ runId, url }` to `SHELVIO_E2E_READY_FILE`.
 
 ## The guard
 
-Before anything else, both entries pass `e2e-environment.ts`: they refuse to start unless `NODE_ENV=test` and `SHELVIO_E2E_RUN_ID` is a run id; `main.js` also requires `DATABASE_URL` to be `127.0.0.1/shelvio_e2e_<runId>` and `SHELVIO_E2E_PROVIDER_URL` to be on `127.0.0.1`. The refusals are unit-tested in `e2e-environment.spec.ts` (part of `nx test api`).
+Before anything else, both entries pass `e2e-environment.ts`: they refuse to start unless `NODE_ENV=test` and `SHELVIO_E2E_RUN_ID` is a run id; `main.js` also requires `DATABASE_URL` to be `127.0.0.1/shelvio_e2e_<runId>` and `SHELVIO_E2E_PROVIDER_URL`, `SHELVIO_E2E_COVERS_URL` and `S3_ENDPOINT` to be on `127.0.0.1`. The refusals are unit-tested in `e2e-environment.spec.ts` (part of `nx test api`).
 
 ## Synthetic accounts and the seed
 

@@ -3,12 +3,14 @@ import { Test } from '@nestjs/testing';
 import type { Config } from '@shelvio/api/config';
 import { parseConfig } from '@shelvio/api/config';
 import { runMigrations } from '@shelvio/api/db';
-import { createPublicBucket } from '@shelvio/api/media/domain';
 import type { GoogleOidc } from '@shelvio/api/identity/domain';
+import { type CoverOrigins, fakeSources } from '@shelvio/api/lookup/domain';
+import { createPublicBucket } from '@shelvio/api/media/domain';
 import * as client from 'openid-client';
 import { AppModule } from '../src/app/app.module';
 import { configureApp } from '../src/app/configure-app';
 import { GOOGLE_OIDC } from '../src/app/identity/identity.wiring';
+import { ALLOWED_COVER_ORIGINS, METADATA_SOURCES } from '../src/app/lookup/lookup.wiring';
 import { e2eAccounts } from './accounts';
 import { assertE2eEnvironment } from './e2e-environment';
 import { writeReadyFile } from './ready-file';
@@ -19,6 +21,7 @@ import { seed } from './seed';
  * of the normal API build. It is the one place that points `openid-client` at the fake Google:
  * the metadata's endpoints are on loopback, its issuer is still Google's, so ID tokens are
  * verified exactly as in production. Production has no switch, flag or endpoint for this.
+ * It is also the one place that lets covers come from loopback: the runner's cover server.
  */
 
 /** Copied next to this bundle by `webpack.e2e.config.js`. */
@@ -42,8 +45,17 @@ async function fakeGoogle(config: Config, providerUrl: string): Promise<GoogleOi
   return { redirectUri: config.GOOGLE_REDIRECT_URI, configuration: async () => configuration };
 }
 
+/** Every fake source's covers are on the runner's cover server, and nowhere else. */
+const coversFrom = (origin: string): CoverOrigins => ({
+  bn: [origin],
+  eisbn: [origin],
+  openlibrary: [origin],
+  discogs: [origin],
+  musicbrainz: [origin],
+});
+
 async function bootstrap(): Promise<void> {
-  const { runId, providerUrl } = assertE2eEnvironment(process.env);
+  const { runId, providerUrl, coversUrl } = assertE2eEnvironment(process.env);
   // The e2e allowlist is part of the seed's story (`accounts.ts`), so it is set here, not by the
   // runner; lookups always answer from the scripted catalogue, never from live services.
   const config = parseConfig({
@@ -63,6 +75,10 @@ async function bootstrap(): Promise<void> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(config)] })
     .overrideProvider(GOOGLE_OIDC)
     .useValue(await fakeGoogle(config, providerUrl))
+    .overrideProvider(METADATA_SOURCES)
+    .useValue(fakeSources({ coverOrigin: coversUrl }))
+    .overrideProvider(ALLOWED_COVER_ORIGINS)
+    .useValue(coversFrom(coversUrl))
     .compile();
   const app = configureApp(moduleRef.createNestApplication({ bufferLogs: true }));
   // A kernel-assigned port, reported through the ready file; `API_PORT` is not used here.

@@ -1,9 +1,10 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import sharp from 'sharp';
 import { createCollection, uniqueName } from './collections';
 import { expect, test } from './fixtures';
 import { addByHand, saveAndView } from './item-form';
 import { itemAction } from './item-page';
+import { expectLoaded } from './pictures';
 
 /** A plain JPEG of one colour, as a phone's camera would hand over (larger than `large`). */
 const jpeg = async (name: string, background: string, width: number, height: number) => ({
@@ -18,14 +19,6 @@ const jpeg = async (name: string, background: string, width: number, height: num
 async function choosePhoto(page: Page, file: Awaited<ReturnType<typeof jpeg>>) {
   await page.locator('app-photo-field input[type="file"]').setInputFiles(file);
   await expect(page.locator('app-photo-field mat-progress-bar')).toHaveCount(0);
-}
-
-/** The picture's image has loaded from storage, and with this natural width. */
-async function expectLoaded(image: Locator, width: number) {
-  await expect(image).toBeVisible();
-  await expect
-    .poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
-    .toBe(width);
 }
 
 test('the owner adds a book with a photo, sees it on its page and in the collection, then replaces and removes it', async ({
