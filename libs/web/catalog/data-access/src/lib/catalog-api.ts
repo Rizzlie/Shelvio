@@ -1,3 +1,5 @@
+import type { DuplicatesQuery } from '@shelvio/shared/contracts';
+
 /** One item on the API. */
 export const itemUrl = (id: string) => `/api/items/${encodeURIComponent(id)}`;
 
@@ -28,3 +30,11 @@ export const lookupSearchUrl = '/api/lookups/search';
 
 /** One candidate, in full, by its reference (`source:sourceId`). */
 export const candidateUrl = (ref: string) => `/api/lookups/candidates/${encodeURIComponent(ref)}`;
+
+/** The person's items of one edition, by its IDs. */
+export const duplicatesUrl = (query: DuplicatesQuery) =>
+  `/api/duplicates?${new URLSearchParams(
+    Object.entries(query).flatMap(([name, value]) =>
+      value === undefined ? [] : [[name, String(value)]],
+    ),
+  )}`;

@@ -1,0 +1,13 @@
+<ng-container *transloco="let t; prefix: 'catalog'">
+  <div class="region" role="status">
+    @if (duplicate(); as duplicate) {
+    <p class="notice">
+      <mat-icon fontIcon="info" aria-hidden="true" />
+      <span>
+        {{ t(keys[duplicate.ownershipStatus], { name: duplicate.collection.name }) }}
+        <a [routerLink]="itemLink(duplicate.itemId)">{{ t('duplicate.view') }}</a>
+      </span>
+    </p>
+    }
+  </div>
+</ng-container>

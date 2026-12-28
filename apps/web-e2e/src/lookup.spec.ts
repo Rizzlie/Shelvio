@@ -164,3 +164,22 @@ test('the owner saves a record with the genres suggested, one taken off, onto a 
   await expect(organisation).toContainText('Metal z PRL');
   await expect(organisation.locator('.genres li')).toHaveText(['Metal']);
 });
+
+test('the preview says a book is already in a collection, and "Zobacz" opens it', async ({
+  actors,
+}) => {
+  const owner = await actors.login('owner');
+  await createCollection(owner, uniqueName('Półka'));
+  await openAddItem(owner);
+
+  // The seed's "Dom" owns this ISBN, and the oldest owned copy is the one named.
+  await search(owner, '9788308049181');
+  await candidates(owner).click();
+  const preview = owner.locator('app-candidate-preview');
+  await expect(preview.getByText('Masz już tę pozycję w kolekcji Dom')).toBeVisible();
+  await expect(preview.getByRole('button', { name: 'Zapisz' })).toBeEnabled();
+
+  await preview.getByRole('link', { name: 'Zobacz' }).click();
+  await expect(owner.getByRole('heading', { name: 'Księgi Jakubowe', level: 1 })).toBeVisible();
+  await expect(owner.getByRole('link', { name: 'Dom' }).first()).toBeVisible();
+});

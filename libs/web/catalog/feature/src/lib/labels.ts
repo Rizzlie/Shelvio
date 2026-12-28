@@ -38,6 +38,12 @@ export const OWNERSHIP_STATUS_ICONS = {
   wanted: 'bookmark',
 } as const satisfies Record<OwnershipStatus, string>;
 
+/** The duplicate notice, by the ownership status of the item found. */
+export const DUPLICATE_KEYS = {
+  owned: marker('duplicate.owned', undefined, 'catalog'),
+  wanted: marker('duplicate.wanted', undefined, 'catalog'),
+} as const satisfies Record<OwnershipStatus, string>;
+
 export const PRIORITY_KEYS = {
   low: marker('values.priority.low', undefined, 'catalog'),
   medium: marker('values.priority.medium', undefined, 'catalog'),

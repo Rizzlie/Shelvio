@@ -19,6 +19,8 @@
     }
   </div>
 
+  <app-duplicate-notice [edition]="duplicateQuery()" />
+
   @if (edition().length) {
   <dl class="details">
     @for (row of edition(); track row.label) {

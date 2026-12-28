@@ -1,4 +1,9 @@
-import { provideHttpClient } from '@angular/common/http';
+import {
+  type HttpInterceptorFn,
+  HttpResponse,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import type { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
@@ -16,6 +21,7 @@ import {
   type Collection,
   type CreateItemRequest,
   type Creator,
+  type Duplicate,
   type Genre,
   type Item,
   type OrganisationList,
@@ -25,6 +31,7 @@ import {
   type UpdateItemRequest,
   Picture,
 } from '@shelvio/shared/contracts';
+import { of } from 'rxjs';
 import { provideDateFormat, toIsoDate } from '@shelvio/web/shared/formatting';
 import { provideI18n } from '@shelvio/web/shared/i18n';
 import { addItemRoutes, itemRoutes } from './catalog.routes';
@@ -163,6 +170,17 @@ describe('catalog', () => {
   let page: HarnessLoader;
   let overlay: HarnessLoader;
 
+  /** What the duplicate check answers, by the query it is asked, and the queries asked. */
+  let duplicates: Readonly<Record<string, readonly Duplicate[]>>;
+  let duplicateChecks: string[];
+  /** Answers the duplicate check at once: it runs beside whatever a test is about. */
+  const answerDuplicates: HttpInterceptorFn = (request, next) => {
+    const [path, query] = request.urlWithParams.split('?');
+    if (path !== '/api/duplicates') return next(request);
+    duplicateChecks.push(query);
+    return of(new HttpResponse({ status: 200, body: duplicates[query] ?? [] }));
+  };
+
   beforeEach(async () => {
     // jsdom has neither; the form only uses them to follow and scroll to sections.
     vi.stubGlobal(
@@ -173,11 +191,13 @@ describe('catalog', () => {
       },
     );
     Element.prototype.scrollIntoView = vi.fn();
+    duplicates = {};
+    duplicateChecks = [];
     TestBed.configureTestingModule({
       providers: [
         provideI18n(),
         provideDateFormat(),
-        provideHttpClient(),
+        provideHttpClient(withInterceptors([answerDuplicates])),
         provideHttpClientTesting(),
         provideRouter(
           [
@@ -243,6 +263,25 @@ describe('catalog', () => {
   }
 
   const save = () => press('Zapisz');
+
+  /** An item of the same edition the duplicate check finds in Dom. */
+  const duplicateIn = (ownershipStatus: Duplicate['ownershipStatus']): Duplicate => ({
+    itemId: common.id,
+    title: 'Bieguni',
+    collection: { id: dom.id, name: dom.name },
+    ownershipStatus,
+  });
+
+  /** The duplicate notice's text and where its "Zobacz" leads, or `null` without one. */
+  const duplicateNotice = () => {
+    const notice = root().querySelector('app-duplicate-notice .notice span');
+    return (
+      notice && {
+        text: notice.textContent?.replace(/\s+/g, ' ').trim(),
+        href: notice.querySelector('a')?.getAttribute('href'),
+      }
+    );
+  };
 
   /** The rows of "Twórcy", in order. */
   const creditRows = () => [...root().querySelectorAll<HTMLElement>('app-credit-row')];
@@ -1328,6 +1367,66 @@ describe('catalog', () => {
         });
         await vi.waitFor(() => expect(searchInput()?.value).toBe(''));
         expect(root().querySelector('[role="tablist"]')).not.toBeNull();
+      });
+
+      describe('duplicates', () => {
+        const isbnQuery = 'isbn13=9788308039441';
+
+        /** Searches and shows Bieguni in the preview, in full. */
+        async function previewBieguni() {
+          await openSearch(`/add?collection=${dom.id}`);
+          searchFor('Bieguni');
+          await answerSearch(
+            {
+              candidates: [bieguni('b0000004302511', 2007, 'summary')],
+              sources: [{ source: 'bn', status: 'hit' }],
+            },
+            bieguni('b0000004302511', 2007, 'full'),
+          );
+        }
+
+        it.each([
+          ['owned', 'Masz już tę pozycję w kolekcji Dom Zobacz'],
+          ['wanted', 'Ta pozycja jest na liście życzeń w kolekcji Dom Zobacz'],
+        ] as const)(
+          'says when the book is already %s, and still saves it',
+          async (status, says) => {
+            duplicates = { [isbnQuery]: [duplicateIn(status)] };
+            await previewBieguni();
+
+            expect(duplicateNotice()).toEqual({ text: says, href: `/items/${common.id}` });
+            // The summary and the full candidate are one edition: asked once.
+            expect(duplicateChecks).toEqual([isbnQuery]);
+
+            press('Zapisz');
+            const body = await answerCreate(dom, {
+              ...common,
+              itemType: 'book',
+              title: 'Bieguni',
+              book: emptyBook,
+            });
+            expect(body.title).toBe('Bieguni');
+          },
+        );
+
+        it('says nothing about a book the person has not got', async () => {
+          await previewBieguni();
+
+          expect(duplicateChecks).toEqual([isbnQuery]);
+          expect(duplicateNotice()).toBeNull();
+        });
+
+        it('checks a record by its release', async () => {
+          duplicates = { 'discogsReleaseId=1563251': [duplicateIn('owned')] };
+          await openSearch(`/add?collection=${plyty.id}&itemType=vinyl`);
+          searchFor('Komeda Astigmatic');
+          await answerSearch({
+            candidates: [astigmatic],
+            sources: [{ source: 'discogs', status: 'hit' }],
+          });
+
+          expect(duplicateNotice()?.text).toBe('Masz już tę pozycję w kolekcji Dom Zobacz');
+        });
       });
 
       describe('suggested genres', () => {
