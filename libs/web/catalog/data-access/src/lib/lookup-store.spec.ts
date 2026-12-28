@@ -100,6 +100,25 @@ describe('LookupStore', () => {
     expect(store.state()).toBe('unavailable');
   });
 
+  it('says when the person searched too often, and searches again when asked', async () => {
+    store.search({ itemType: 'book', query: 'Bieguni' });
+    await answerSearch(
+      {
+        type: 'about:blank',
+        title: 'Too Many Requests',
+        status: 429,
+        code: 'lookup.tooManySearches',
+        params: {},
+      },
+      429,
+    );
+    expect(store.state()).toBe('tooManySearches');
+
+    store.search({ itemType: 'book', query: 'Bieguni' });
+    await answerSearch({ candidates: [summary], sources: [{ source: 'bn', status: 'hit' }] });
+    expect(store.state()).toBe('found');
+  });
+
   it('names an ISBN the API refused, and forgets everything on clear', async () => {
     store.search({ itemType: 'book', code: '9788308039442' });
     await answerSearch(

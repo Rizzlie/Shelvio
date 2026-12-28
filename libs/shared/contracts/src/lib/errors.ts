@@ -57,6 +57,8 @@ export const ErrorCode = z.enum([
   'image.notLinkable',
   /** A code searched as a book that is neither a valid ISBN-10 nor a valid ISBN-13. */
   'lookup.invalidIsbn',
+  /** The person searched the metadata sources too often in the last minute. */
+  'lookup.tooManySearches',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 

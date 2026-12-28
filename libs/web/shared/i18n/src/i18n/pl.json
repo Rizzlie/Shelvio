@@ -43,7 +43,8 @@
         "notLinkable": "Nie można dodać tego zdjęcia. Wybierz plik ponownie."
       },
       "lookup": {
-        "invalidIsbn": "Ten ISBN jest nieprawidłowy. Sprawdź cyfry."
+        "invalidIsbn": "Ten ISBN jest nieprawidłowy. Sprawdź cyfry.",
+        "tooManySearches": "Zbyt wiele wyszukiwań, spróbuj za chwilę."
       },
       "unknown": "Coś poszło nie tak. Spróbuj ponownie za chwilę."
     },

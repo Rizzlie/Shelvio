@@ -1340,6 +1340,27 @@ describe('catalog', () => {
         expect(searchInput()?.value).toBe('awaria');
       });
 
+      it('asks the person to wait when they searched too often', async () => {
+        await openSearch(`/add?collection=${dom.id}`);
+        searchFor('Bieguni');
+        await vi.waitFor(() =>
+          api.expectOne({ method: 'POST', url: '/api/lookups/search' }).flush(
+            {
+              type: 'about:blank',
+              title: 'Too Many Requests',
+              status: 429,
+              code: 'lookup.tooManySearches',
+              params: {},
+            },
+            { status: 429, statusText: 'Too Many Requests' },
+          ),
+        );
+        await harness.fixture.whenStable();
+
+        expect(text()).toContain('Zbyt wiele wyszukiwań, spróbuj za chwilę.');
+        expect(text()).not.toContain('Wyszukiwanie jest chwilowo niedostępne');
+      });
+
       it('opens the full form from the preview, and "Anuluj" goes back to it', async () => {
         await openSearch(`/add?collection=${dom.id}`);
         searchFor('Bieguni');

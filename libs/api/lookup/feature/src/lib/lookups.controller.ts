@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, UseGuards } from '@nestjs/common';
-import { SessionGuard } from '@shelvio/api/auth';
+import { type Actor, CurrentActor, SessionGuard } from '@shelvio/api/auth';
 import { Lookup } from '@shelvio/api/lookup/domain';
 import {
   type Candidate,
@@ -26,12 +26,16 @@ export class LookupsController {
 
   /**
    * Summary candidates and each asked source's status; 400 `lookup.invalidIsbn` for a book code
-   * that isn't an ISBN. Changes nothing, so 200.
+   * that isn't an ISBN, 429 `lookup.tooManySearches` for a person who searches too often. Changes
+   * nothing, so 200.
    */
   @Post('search')
   @HttpCode(200)
-  search(@Body() body: SearchCandidatesDto): Promise<CandidateSearch> {
-    return this.lookup.searchCandidates(body as SearchCandidates);
+  search(
+    @CurrentActor() actor: Actor,
+    @Body() body: SearchCandidatesDto,
+  ): Promise<CandidateSearch> {
+    return this.lookup.searchCandidates(actor, body as SearchCandidates);
   }
 
   /** The full candidate behind a reference; 404 `common.notFound` for an unknown one. */

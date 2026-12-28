@@ -1,5 +1,6 @@
 import { systemClock } from '@shelvio/api/clock';
-import { NotFound } from '@shelvio/api/errors';
+import { NotFound, TooManyRequests, ValidationFailed } from '@shelvio/api/errors';
+import type { Actor } from '@shelvio/api/identity/domain';
 import {
   type CandidateSearch,
   LookupSource,
@@ -41,8 +42,13 @@ function lookupWith(behaviour: Partial<Record<LookupSource, FakeBehaviour>> = {}
   return { lookup, sources };
 }
 
-const search = (lookup: Lookup, body: SearchCandidatesRequest) =>
-  lookup.searchCandidates(SearchCandidates.parse(body));
+/** Someone searching, nobody else in the test having searched as them. */
+let people = 0;
+const someone = (): Actor => ({ userId: `person-${++people}` });
+
+/** Searches as `actor`; by default a new person each time, whose own limit never matters. */
+const search = (lookup: Lookup, body: SearchCandidatesRequest, actor = someone()) =>
+  lookup.searchCandidates(actor, SearchCandidates.parse(body));
 
 const isbn = (code: string): SearchCandidatesRequest => ({ itemType: 'book', code });
 const vinyl = (query: string): SearchCandidatesRequest => ({ itemType: 'vinyl', query });
@@ -256,6 +262,40 @@ describe('Lookup under load and outages', () => {
 
       expect(statuses(await search(lookup, vinyl('awaria')))[0]).toBe('discogs failed');
       expect(statuses(await search(lookup, vinyl('Astigmatic')))).toEqual(['discogs hit']);
+    });
+  });
+
+  describe('the limit per person', () => {
+    const TOO_MANY = new TooManyRequests('lookup.tooManySearches');
+
+    it('refuses a 31st search within a minute, until the first is a minute old', async () => {
+      const { lookup } = lookupWith();
+      const ala = someone();
+      await search(lookup, isbn(POLISH), ala);
+      await vi.advanceTimersByTimeAsync(10_000);
+      for (let index = 0; index < 29; index++) await search(lookup, isbn(POLISH), ala);
+
+      await expect(search(lookup, isbn(POLISH), ala)).rejects.toEqual(TOO_MANY);
+      await vi.advanceTimersByTimeAsync(49_999);
+      await expect(search(lookup, isbn(POLISH), ala)).rejects.toEqual(TOO_MANY);
+
+      // The first search is a minute old; the refused ones never counted.
+      await vi.advanceTimersByTimeAsync(1);
+      expect(statuses(await search(lookup, isbn(POLISH), ala))).toEqual(['bn hit']);
+      await expect(search(lookup, isbn(POLISH), ala)).rejects.toEqual(TOO_MANY);
+    });
+
+    it('counts each person apart, and neither candidate reads nor invalid ISBNs', async () => {
+      const { lookup } = lookupWith();
+      const [ala, ola] = [someone(), someone()];
+      await expect(search(lookup, isbn('9788308049182'), ala)).rejects.toBeInstanceOf(
+        ValidationFailed,
+      );
+      for (let index = 0; index < 30; index++) await search(lookup, isbn(POLISH), ala);
+
+      await expect(search(lookup, isbn(POLISH), ala)).rejects.toEqual(TOO_MANY);
+      expect((await lookup.getCandidate('bn:b1')).ref).toBe('bn:b1');
+      expect(statuses(await search(lookup, isbn(POLISH), ola))).toEqual(['bn hit']);
     });
   });
 

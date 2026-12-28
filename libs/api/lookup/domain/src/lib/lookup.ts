@@ -1,5 +1,6 @@
 import type { Clock } from '@shelvio/api/clock';
 import { NotFound } from '@shelvio/api/errors';
+import type { Actor } from '@shelvio/api/identity/domain';
 import {
   type Candidate,
   type CandidateSearch,
@@ -18,6 +19,7 @@ import type {
   SourceResult,
 } from './metadata-source';
 import { type PlanStep, planSearch, type SearchPlan } from './routing';
+import { SearchLimit } from './search-limit';
 import { SEARCH_BUDGET_MS } from './source-policies';
 import { SourceSkipped, ThrottledSource } from './throttled-source';
 import { withDeadline } from './timing';
@@ -30,7 +32,7 @@ export interface LookupLogger {
 export interface LookupDependencies {
   /** One adapter per source: the real ones, or the fakes (`LOOKUP_SOURCES`). */
   sources: MetadataSources;
-  /** Paces the sources and ages the cache; tests move it. */
+  /** Paces the sources, ages the cache and counts searches; tests move it. */
   clock: Clock;
   /** Where unmapped source genres go. */
   logger: LookupLogger;
@@ -54,9 +56,11 @@ export class Lookup {
   private readonly sources: Readonly<Record<LookupSource, ThrottledSource>>;
 
   private readonly answers: AnswerCache;
+  private readonly limit: SearchLimit;
 
   constructor(private readonly deps: LookupDependencies) {
     this.answers = new AnswerCache(deps.clock);
+    this.limit = new SearchLimit(deps.clock);
     this.sources = Object.fromEntries(
       LookupSource.options.map((name) => [
         name,
@@ -69,10 +73,12 @@ export class Lookup {
    * Summary candidates for a code or a text, routed as `planSearch` says, with what each source
    * asked answered. A source that throws or takes too long is `failed`, one not asked (over its
    * rate, benched, or no time left) is `skipped`, and the search carries on without it. Answers
-   * within `SEARCH_BUDGET_MS`. A book code that isn't an ISBN is `lookup.invalidIsbn`.
+   * within `SEARCH_BUDGET_MS`. A book code that isn't an ISBN is `lookup.invalidIsbn`;
+   * more than `SEARCHES_PER_PERSON` is `lookup.tooManySearches`, before any source is asked.
    */
-  async searchCandidates(input: SearchCandidates): Promise<CandidateSearch> {
+  async searchCandidates(actor: Actor, input: SearchCandidates): Promise<CandidateSearch> {
     const plan = planSearch(input);
+    this.limit.count(actor);
     return withDeadline(SEARCH_BUDGET_MS, (budget) => this.follow(plan, budget));
   }
 
